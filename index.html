@@ -216,7 +216,7 @@ function setBadge(cls, text) {
 // ---- live data ----
 async function refresh() {
   try {
-    var resp = await fetch('status.json?_=' + Date.now());
+    var resp = await fetch('https://mtplx-host.taild96075.ts.net/status/status.json?_=' + Date.now());
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     var data = await resp.json();
     if (data.ok === false) {
