@@ -167,6 +167,14 @@
       </div>
     </div>
 
+    <div class="section-title">▶️ Active Requests</div>
+    <div class="learn">
+      Requests currently being served (admitted from the queue, response not
+      finished yet). Users are shown by initials; time shown is how long the
+      request has been running.
+    </div>
+    <div id="active-table"><div class="empty">Nothing running right now.</div></div>
+
     <div class="section-title">⏳ Queue Right Now</div>
     <div class="learn">
       Requests are served strictly first-in-first-out: nobody can jump the line, no matter who
@@ -293,6 +301,18 @@ async function refresh() {
         q.map(function(x, i) {
           return '<tr><td>#' + (i + 1) + '</td><td><strong>' + (x.client || '?') + '</strong></td><td>' +
             x.model + '</td><td>' + x.tokens + '</td><td>' + fmtTime(x.waiting_s) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    var active = data.active || [];
+    var at = document.getElementById('active-table');
+    if (active.length === 0) {
+      at.innerHTML = '<div class="empty">Nothing running right now — no requests in flight.</div>';
+    } else {
+      at.innerHTML = '<table><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th>Running for</th></tr></thead><tbody>' +
+        active.map(function(x) {
+          return '<tr><td><strong>' + (x.client || '?') + '</strong></td><td>' +
+            x.model + '</td><td>' + (x.path || '') + '</td><td>' + fmtTime(x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
