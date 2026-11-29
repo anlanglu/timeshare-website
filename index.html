@@ -45,6 +45,7 @@
 
   .tabs {
     display: flex; gap: 0.25rem; padding: 1rem 2rem 0;
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
   }
   .tab {
     padding: 0.6rem 1.3rem; border: none; cursor: pointer;
@@ -87,7 +88,7 @@
     padding: 0.7rem 0.9rem; border-radius: 6px; font-size: 0.83rem;
     color: #b8c4dc; margin-bottom: 0.9rem;
   }
-  iframe { width: 100%; height: 82vh; border: 1px solid #26304f; border-radius: 10px; background: #0b1020; }
+  iframe { width: 100%; height: 1400px; border: 1px solid #26304f; border-radius: 10px; background: #0b1020; }
   .updated { color: var(--muted); font-size: 0.75rem; margin-top: 1rem; }
   .empty { color: var(--muted); font-style: italic; padding: 0.8rem 0; }
 </style>
@@ -205,7 +206,21 @@ document.querySelectorAll('.tab').forEach(function(btn) {
     btn.classList.add('active');
     document.getElementById('panel-live').style.display = btn.dataset.tab === 'live' ? '' : 'none';
     document.getElementById('panel-stats').style.display = btn.dataset.tab === 'stats' ? '' : 'none';
+    // Same starting point in both tabs, so switching feels consistent.
+    window.scrollTo(0, 0);
   });
+});
+
+// ---- stats iframe: grow it to the full height of the dashboard so both
+// tabs scroll as one page (the frame posts its content height). Accept
+// messages from the stats host only.
+window.addEventListener('message', function(e) {
+  if (!/(\.ts\.net|localhost)$/.test(new URL(e.origin).hostname)) return;
+  var h = e.data && e.data.mtplxStatsHeight;
+  if (typeof h === 'number' && h > 200 && h < 40000) {
+    var frame = document.getElementById('stats-frame');
+    if (frame) frame.style.height = (h + 24) + 'px';
+  }
 });
 
 // ---- helpers ----
