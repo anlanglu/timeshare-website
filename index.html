@@ -105,6 +105,25 @@
   .setup ul { margin: 0.4rem 0 0.8rem 1.2rem; }
   .setup li { margin: 0.25rem 0; }
   .setup .card p, .setup li { font-size: 0.88rem; }
+
+  .dl {
+    display: inline-block; margin: 0.2rem 0.6rem 0.2rem 0;
+    padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none;
+    background: rgba(96,165,250,.12); border: 1px solid var(--accent);
+    color: var(--accent); font-weight: 600; font-size: 0.88rem;
+  }
+  #key-input {
+    width: 100%; padding: 0.6rem 0.8rem; margin-top: 0.5rem;
+    background: #0e1326; border: 1px solid #26304f; border-radius: 8px;
+    color: var(--text); font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 0.9rem; letter-spacing: 0.02em;
+  }
+  #key-input:focus { outline: none; border-color: var(--accent); }
+  .copy {
+    background: var(--panel2); border: 1px solid #26304f; color: var(--text);
+    border-radius: 6px; padding: 0.3rem 0.8rem; font-size: 0.78rem; cursor: pointer;
+  }
+  .copy:hover { border-color: var(--accent); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -217,45 +236,48 @@
     <div class="section-title">🖥️ Use the models from your own machine</div>
     <div class="learn">
       Anyone with an API key can point their own local OpenCode at these shared
-      models over Tailscale using the installer in the <code>mtplx-client</code>
-      repo. You only ever install scripts — the models stay on the host. Only
-      prompts and streamed tokens cross the wire; your session, files and tool
-      output stay on your machine.
+      models over Tailscale using the installer scripts hosted below. You only
+      ever install scripts — the models stay on the host. Only prompts and
+      streamed tokens cross the wire; your session, files and tool output stay
+      on your machine.
     </div>
 
-    <div class="section-title">Step 1 — Ask the host admin for a key</div>
+    <div class="section-title">Step 1 — Get a key</div>
     <div class="card">
-      <p>They run <code>./mtplx-router.sh key add &lt;Your Name&gt;</code> and
-      give you the <code>mtr_…</code> value (shown once). You also need to be
+      <p>No key? <strong>Request one from Lucky or Sourdough</strong>. They
+      run <code>./mtplx-router.sh key add &lt;Your Name&gt;</code> and give
+      you the <code>mtr_…</code> value (shown once). You also need to be
       added to their Tailscale network — same conversation.</p>
     </div>
 
-    <div class="section-title">Step 2 — Copy the installer to your machine</div>
+    <div class="section-title">Step 2 — Download the installer</div>
     <div class="card">
-      <p>Clone the <code>mtplx-client</code> repo, or grab
-      <code>mtplx-client-install.sh</code> (macOS/Linux) or
-      <code>mtplx-client-install.ps1</code> (Windows) however is easy —
-      AirDrop, scp, USB.</p>
+      <p>Hosted right here — no GitHub needed:</p>
+      <p>
+        <a class="dl" href="/mtplx-client-install.sh" download>⬇️ Download for macOS / Linux (.sh)</a>
+        <a class="dl" href="/mtplx-client-install.ps1" download>⬇️ Download for Windows (.ps1)</a>
+      </p>
     </div>
 
-    <div class="section-title">Step 3 — Run it</div>
+    <div class="section-title">Step 3 — Paste your key, copy the command</div>
+    <div class="card">
+      <p>Enter the <code>mtr_…</code> key you got from Lucky or Sourdough —
+      the commands below update as you type. Nothing is sent anywhere; the
+      command is built in your browser.</p>
+      <input id="key-input" placeholder="Paste your mtr_… key here" spellcheck="false" autocomplete="off">
+    </div>
     <div class="grid">
       <div class="card">
         <div class="label">macOS / Linux</div>
-        <pre><code>cd /tmp   # or wherever you put it
-chmod +x mtplx-client-install.sh
-./mtplx-client-install.sh \
-  --base https://mtplx-host.taild96075.ts.net \
-  --key mtr_XXXXXXX</code></pre>
+        <p class="sub">Download the <code>.sh</code> file, open Terminal, then:</p>
+        <pre><code id="cmd-sh"></code></pre>
+        <button class="copy" data-target="cmd-sh">📋 Copy</button>
       </div>
       <div class="card">
         <div class="label">Windows</div>
-        <pre><code>Copy-Item mtplx-client-install.ps1 `
-  C:\Users\&lt;user&gt;\Downloads\
-cd C:\Users\&lt;user&gt;\Downloads
-.\mtplx-client-install.ps1 `
-  -Base "https://mtplx-host.taild96075.ts.net" `
-  -Key "mtr_XXXXXXX"</code></pre>
+        <p class="sub">Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <pre><code id="cmd-win"></code></pre>
+        <button class="copy" data-target="cmd-win">📋 Copy</button>
       </div>
     </div>
     <div class="learn">
@@ -449,6 +471,46 @@ async function refresh() {
 }
 refresh();
 setInterval(refresh, 30000);
+
+// ---- client setup: build the install command from the entered key ----
+function setupCmds() {
+  var key = document.getElementById('key-input').value.trim();
+  if (!/^mtr_[A-Za-z0-9_-]+$/.test(key)) key = 'mtr_XXXXXXX';
+  document.getElementById('cmd-sh').textContent =
+    'cd ~/Downloads   # or wherever the file is\n' +
+    'chmod +x mtplx-client-install.sh\n' +
+    './mtplx-client-install.sh \\\n' +
+    '  --base https://mtplx-host.taild96075.ts.net \\\n' +
+    '  --key ' + key;
+  document.getElementById('cmd-win').textContent =
+    'cd $env:USERPROFILE\\Downloads\n' +
+    '.\\mtplx-client-install.ps1 `\n' +
+    '  -Base "https://mtplx-host.taild96075.ts.net" `\n' +
+    '  -Key "' + key + '"';
+}
+document.getElementById('key-input').addEventListener('input', setupCmds);
+setupCmds();
+
+// copy buttons (clipboard API with a select-and-copy fallback)
+document.querySelectorAll('.copy').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var text = document.getElementById(btn.dataset.target).innerText;
+    function done(ok) {
+      btn.textContent = ok ? '✓ Copied' : '⚠️ Select & copy manually';
+      setTimeout(function() { btn.textContent = '📋 Copy'; }, 1800);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function() { done(true); }, function() { done(false); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      done(ok);
+    }
+  });
+});
 </script>
 </body>
 </html>
