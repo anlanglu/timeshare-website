@@ -137,15 +137,22 @@
 
     <div class="section-title">🧠 Memory</div>
     <div class="learn">
-      This server fits large models into one 128 GB machine. The queue router reserves a memory
-      <em>budget</em> for model weights; when a big model is requested it swaps other models out
-      first, so requests queue instead of running the Mac out of RAM.
+      This server fits large models into one 128 GB machine. Model weights are loaded on
+      demand: a model that sits idle is either stopped or will soon be evicted, so its
+      memory is counted as <em>usable</em> even while still loaded. "RAM actually usable"
+      below is free RAM plus whatever idle models are currently sitting on — the real
+      headroom available to the next request.
     </div>
     <div class="grid">
       <div class="card">
-        <div class="label">System Available</div>
+        <div class="label">RAM Actually Usable</div>
         <div class="value" id="avail-gb">—</div>
-        <div class="sub">free RAM the OS can hand out</div>
+        <div class="sub" id="avail-sub">free RAM + weights held by idle models</div>
+      </div>
+      <div class="card">
+        <div class="label">Idle-Reclaimable</div>
+        <div class="value" id="reclaim-gb">—</div>
+        <div class="sub">loaded but unused — free on demand</div>
       </div>
       <div class="card">
         <div class="label">Swap Used</div>
@@ -156,11 +163,6 @@
         <div class="label">Margin Kept</div>
         <div class="value" id="margin-gb">—</div>
         <div class="sub">safety headroom under budget</div>
-      </div>
-      <div class="card">
-        <div class="label">Idle Eviction</div>
-        <div class="value" id="idle-timeout">—</div>
-        <div class="sub">models unused this long are stopped</div>
       </div>
     </div>
 
@@ -247,11 +249,27 @@ async function refresh() {
 
     document.getElementById('pressure').textContent = (data.pressure_level || '—');
     document.getElementById('pressure-sub').textContent = 'system memory headroom';
-    document.getElementById('avail-gb').textContent = fmtGb(data.available_gb);
+
+    // RAM that is really available: free RAM + weights held by models that are
+    // loaded-but-idle (a queued request can evict them). Active models don't count.
+    var reclaim = 0;
+    Object.values(data.models || {}).forEach(function(m) {
+      if ((m.status === 'ready' || m.status === 'loaded') && m.active === 0 && m.base_gb > 0) {
+        reclaim += m.base_gb;
+      }
+    });
+    var effective = (data.available_gb || 0) + reclaim;
+    document.getElementById('avail-gb').textContent = fmtGb(effective);
+    document.getElementById('reclaim-gb').textContent = fmtGb(reclaim);
+
     document.getElementById('swap-gb').textContent = fmtGb(data.swap_used_gb);
     document.getElementById('margin-gb').textContent = fmtGb(data.margin_gb);
-    document.getElementById('idle-timeout').textContent =
-      data.idle_timeout_s ? Math.round(data.idle_timeout_s / 60) + ' min' : '—';
+    if (reclaim > 0) {
+      document.getElementById('avail-sub').textContent =
+        fmtGb(data.available_gb) + ' free + ' + fmtGb(reclaim) + ' held by idle models';
+    } else {
+      document.getElementById('avail-sub').textContent = fmtGb(data.available_gb) + ' free (nothing idle)';
+    }
 
     var qt = document.getElementById('queue-table');
     if (q.length === 0) {
@@ -269,11 +287,13 @@ async function refresh() {
       var name = e[0], m = e[1];
       var st = m.status;
       var cls = (st === 'ready' || st === 'loaded') ? 'ready' : st === 'loading' ? 'loading' : st === 'error' ? 'error' : 'stopped';
+      var idle = (st === 'ready' || st === 'loaded') && m.active === 0 && m.base_gb > 0;
+      var weights = fmtGb(m.base_gb) + (idle ? ' <span style="color:var(--muted);font-size:.75rem">· idle</span>' : '');
       return '<tr><td><strong>' + name + '</strong><br><span style="color:var(--muted);font-size:.75rem">' + (m.model_id || '') + '</span></td>' +
         '<td>' + m.port + '</td>' +
         '<td><span class="pill ' + cls + '">' + st + '</span></td>' +
         '<td>' + m.active + '</td>' +
-        '<td>' + fmtGb(m.base_gb) + '</td>' +
+        '<td>' + weights + '</td>' +
         '<td>' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
     }).join('');
 
