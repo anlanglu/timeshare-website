@@ -91,6 +91,20 @@
   iframe { width: 100%; height: 1400px; border: 1px solid #26304f; border-radius: 10px; background: #0b1020; }
   .updated { color: var(--muted); font-size: 0.75rem; margin-top: 1rem; }
   .empty { color: var(--muted); font-style: italic; padding: 0.8rem 0; }
+
+  pre {
+    background: #0e1326; border: 1px solid #26304f; border-radius: 8px;
+    padding: 0.8rem 1rem; font-size: 0.83rem; overflow-x: auto;
+    margin: 0.5rem 0 0.8rem; line-height: 1.5;
+  }
+  code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :not(pre) > code {
+    background: #0e1326; border: 1px solid #26304f; border-radius: 4px;
+    padding: 0.08rem 0.35rem; font-size: 0.85em;
+  }
+  .setup ul { margin: 0.4rem 0 0.8rem 1.2rem; }
+  .setup li { margin: 0.25rem 0; }
+  .setup .card p, .setup li { font-size: 0.88rem; }
 </style>
 </head>
 <body>
@@ -107,6 +121,7 @@
 <div class="tabs">
   <button class="tab active" data-tab="live">Live Status</button>
   <button class="tab" data-tab="stats">Usage Stats</button>
+  <button class="tab" data-tab="setup">Client Setup</button>
 </div>
 
 <main>
@@ -196,6 +211,83 @@
   <div class="panel" id="panel-stats" style="display:none">
     <iframe id="stats-frame" src="https://mtplx-host.taild96075.ts.net/status/stats.html" title="Usage statistics"></iframe>
   </div>
+
+  <!-- ============ CLIENT SETUP ============ -->
+  <div class="panel setup" id="panel-setup" style="display:none">
+    <div class="section-title">🖥️ Use the models from your own machine</div>
+    <div class="learn">
+      Anyone with an API key can point their own local OpenCode at these shared
+      models over Tailscale using the installer in the <code>mtplx-client</code>
+      repo. You only ever install scripts — the models stay on the host. Only
+      prompts and streamed tokens cross the wire; your session, files and tool
+      output stay on your machine.
+    </div>
+
+    <div class="section-title">Step 1 — Ask the host admin for a key</div>
+    <div class="card">
+      <p>They run <code>./mtplx-router.sh key add &lt;Your Name&gt;</code> and
+      give you the <code>mtr_…</code> value (shown once). You also need to be
+      added to their Tailscale network — same conversation.</p>
+    </div>
+
+    <div class="section-title">Step 2 — Copy the installer to your machine</div>
+    <div class="card">
+      <p>Clone the <code>mtplx-client</code> repo, or grab
+      <code>mtplx-client-install.sh</code> (macOS/Linux) or
+      <code>mtplx-client-install.ps1</code> (Windows) however is easy —
+      AirDrop, scp, USB.</p>
+    </div>
+
+    <div class="section-title">Step 3 — Run it</div>
+    <div class="grid">
+      <div class="card">
+        <div class="label">macOS / Linux</div>
+        <pre><code>cd /tmp   # or wherever you put it
+chmod +x mtplx-client-install.sh
+./mtplx-client-install.sh \
+  --base https://mtplx-host.taild96075.ts.net \
+  --key mtr_XXXXXXX</code></pre>
+      </div>
+      <div class="card">
+        <div class="label">Windows</div>
+        <pre><code>Copy-Item mtplx-client-install.ps1 `
+  C:\Users\&lt;user&gt;\Downloads\
+cd C:\Users\&lt;user&gt;\Downloads
+.\mtplx-client-install.ps1 `
+  -Base "https://mtplx-host.taild96075.ts.net" `
+  -Key "mtr_XXXXXXX"</code></pre>
+      </div>
+    </div>
+    <div class="learn">
+      The installer installs Tailscale and OpenCode, adds all five MTPLX
+      providers plus the host-side image/video plugins to your OpenCode config,
+      and verifies the connection. Use <code>--fresh</code> /
+      <code>-Fresh</code> for a clean MTPLX-only config, or omit it to merge
+      into your existing config. Re-run it any time to repair or to pick up
+      models the host has added — it discovers the model list from the host,
+      so you don't need to do anything unless the config changed.
+    </div>
+
+    <div class="section-title">Step 4 — Chat</div>
+    <div class="card">
+      <p>Run <code>opencode</code> in a new terminal. It starts on MTPLX 27B;
+      switch models with <code>/models</code>. You can also ask for an image
+      or a short clip — <code>generate_image</code> takes ~30 s plus queue
+      wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
+      the session open and confirm before firing one. A 503 on your first
+      Flash-Next request is normal: it loads ~99 GB and evicts the other
+      models; later requests are fast.</p>
+    </div>
+
+    <div class="section-title">Troubleshooting</div>
+    <div class="card">
+      <p>“NeedsLogin” or “Could not connect” → open the Tailscale app and log
+      in. 401 key rejected → ask the admin to <code>key rm</code> then
+      <code>key add</code> you, and re-run the installer with the new key.
+      503 on model requests → the router is busy or loading Flash-Next; wait
+      and retry.</p>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -206,6 +298,7 @@ document.querySelectorAll('.tab').forEach(function(btn) {
     btn.classList.add('active');
     document.getElementById('panel-live').style.display = btn.dataset.tab === 'live' ? '' : 'none';
     document.getElementById('panel-stats').style.display = btn.dataset.tab === 'stats' ? '' : 'none';
+    document.getElementById('panel-setup').style.display = btn.dataset.tab === 'setup' ? '' : 'none';
     // Same starting point in both tabs, so switching feels consistent.
     window.scrollTo(0, 0);
   });
