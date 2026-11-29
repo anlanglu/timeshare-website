@@ -105,7 +105,7 @@
 
 <div class="tabs">
   <button class="tab active" data-tab="live">Live Status</button>
-  <button class="tab" data-tab="stats">Stats</button>
+  <button class="tab" data-tab="stats">Usage Stats</button>
 </div>
 
 <main>
@@ -147,6 +147,7 @@
       <div class="card">
         <div class="label">RAM Actually Usable</div>
         <div class="value" id="avail-gb">—</div>
+        <div class="meter"><div id="avail-bar" style="width:0%;background:var(--good)"></div></div>
         <div class="sub" id="avail-sub">free RAM + weights held by idle models</div>
       </div>
       <div class="card">
@@ -184,7 +185,7 @@
 
   <!-- ============ STATS ============ -->
   <div class="panel" id="panel-stats" style="display:none">
-    <iframe id="stats-frame" src="stats.html" title="Usage statistics"></iframe>
+    <iframe id="stats-frame" src="https://mtplx-host.taild96075.ts.net/status/stats.html" title="Usage statistics"></iframe>
   </div>
 </main>
 
@@ -228,10 +229,15 @@ async function refresh() {
     }
     var q = data.queue || [];
     var waited = q.length ? Math.max.apply(null, q.map(function(x) { return x.waiting_s || 0; })) : 0;
-    var loading = Object.values(data.models || {}).some(function(m) { return m.status === 'loading'; });
+    var models = Object.values(data.models || {});
+    var loading = models.some(function(m) { return m.status === 'loading'; });
+    var running = models.reduce(function(t, m) { return t + (m.active || 0); }, 0);
 
-    if (q.length === 0 && !loading) setBadge('ok', 'Idle — no queue');
-    else if (q.length === 0 && loading) setBadge('warn', 'Loading a model…');
+    // "Idle" must mean nothing in flight — a model with active requests or a
+    // load in progress is NOT idle, even with an empty queue.
+    if (running > 0) setBadge('ok', 'Running — ' + running + ' active');
+    else if (loading) setBadge('warn', 'Loading a model…');
+    else if (q.length === 0) setBadge('ok', 'Idle — no queue');
     else if (waited > 120) setBadge('warn', 'Backed up (' + q.length + ' queued)');
     else setBadge('ok', 'Healthy — ' + q.length + ' queued');
 
@@ -262,13 +268,21 @@ async function refresh() {
     document.getElementById('avail-gb').textContent = fmtGb(effective);
     document.getElementById('reclaim-gb').textContent = fmtGb(reclaim);
 
+    // Usable RAM relative to the model budget: high is good (green).
+    var budget = data.budget_gb || 1;
+    var availPct = Math.min(100, effective / budget * 100);
+    var availBar = document.getElementById('avail-bar');
+    availBar.style.width = availPct + '%';
+    availBar.style.background = availPct >= 60 ? 'var(--good)' : availPct >= 30 ? 'var(--warn)' : 'var(--bad)';
+
     document.getElementById('swap-gb').textContent = fmtGb(data.swap_used_gb);
     document.getElementById('margin-gb').textContent = fmtGb(data.margin_gb);
     if (reclaim > 0) {
       document.getElementById('avail-sub').textContent =
-        fmtGb(data.available_gb) + ' free + ' + fmtGb(reclaim) + ' held by idle models';
+        'vs ' + fmtGb(budget) + ' model budget — includes ' + fmtGb(reclaim) + ' idle';
     } else {
-      document.getElementById('avail-sub').textContent = fmtGb(data.available_gb) + ' free (nothing idle)';
+      document.getElementById('avail-sub').textContent =
+        'vs ' + fmtGb(budget) + ' model budget — nothing idle';
     }
 
     var qt = document.getElementById('queue-table');
