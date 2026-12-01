@@ -283,6 +283,32 @@
         <button class="copy" data-target="cmd-win">📋 Copy</button>
       </div>
     </div>
+
+    <div class="section-title">Step 3b — Already set up? Just update</div>
+    <div class="card">
+      <p>If you ran the installer before and only need to refresh the plugins
+      or config, download the latest installer and run it with
+      <code>--update</code> (PowerShell: <code>-Update</code>) — it reads
+      your existing key from <code>~/.config/opencode/opencode.jsonc</code>
+      so you don't have to paste it again.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="label">macOS / Linux</div>
+        <p class="sub">Download the <code>.sh</code> file, open Terminal, then:</p>
+        <pre><code id="cmd-sh-update">cd ~/Downloads   # or wherever the file is
+chmod +x mtplx-client-install.sh
+./mtplx-client-install.sh --update</code></pre>
+        <button class="copy" data-target="cmd-sh-update">📋 Copy</button>
+      </div>
+      <div class="card">
+        <div class="label">Windows</div>
+        <p class="sub">Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
+.\mtplx-client-install.ps1 -Update</code></pre>
+        <button class="copy" data-target="cmd-win-update">📋 Copy</button>
+      </div>
+    </div>
     <div class="learn">
       The installer installs Tailscale and OpenCode, adds all five MTPLX
       providers plus the host-side image/video plugins to your OpenCode config,
