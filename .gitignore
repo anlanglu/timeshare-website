@@ -1,3 +1,6 @@
 # Generated artifacts — refreshed in place by backend scripts in
-# ~/repos/mtplx-host (see README.md). Not tracked in git.
+# ~/repos/mtplx-host (see README.md). Not tracked in git: the stats
+# formatting source is stats.html (committed); stats.json is generated data
+# written from the host's logs every hour. Never edit stats.json by hand.
 status.json
+stats.json
