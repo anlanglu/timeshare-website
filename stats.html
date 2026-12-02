@@ -231,18 +231,11 @@ var modelInfo = function (key) {
   return MODELS[key] || { name: "Other", color: "var(--other)", port: null };
 };
 
-// People are shown by initials (the page is public). Collisions get a number.
+// People arrive from stats.json already as initials (the generator aliases
+// them, because that file is public). Nothing to map here.
 function aliases(names) {
-  var seen = {}, out = {};
-  names.forEach(function (n) {
-    var a;
-    if (n === "admin") a = "Admin";
-    else {
-      a = n.replace(/[()]/g, " ").trim().split(/\s+/).map(function (w) { return w[0].toUpperCase(); }).join("");
-    }
-    seen[a] = (seen[a] || 0) + 1;
-    out[n] = seen[a] > 1 ? a + seen[a] : a;
-  });
+  var out = {};
+  names.forEach(function (n) { out[n] = n; });
   return out;
 }
 
