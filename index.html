@@ -219,7 +219,7 @@
     </div>
     <div id="queue-table"><div class="empty">No requests waiting — the queue is empty.</div></div>
 
-    <div class="section-title">📦 Models</div>
+    <div class="section-title">📦 Models and media generation</div>
     <table>
       <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Weights</th><th>Last Used</th></tr></thead>
       <tbody id="model-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
@@ -502,6 +502,28 @@ async function refresh() {
         '<td>' + m.active + '</td>' +
         '<td>' + weights + '</td>' +
         '<td>' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
+    }).join('');
+
+    // Media services (image / video / 3D) sit in the same table: they reserve
+    // memory from the same budget as the chat models, so they appear as rows.
+    var MEDIA_NAMES = {
+      'image': ['Image generation', 'MiniMax H3-Image'],
+      'video': ['Video generation', 'MiniMax H3-Video'],
+      '3d':    ['3D generation', 'Microsoft TRELLIS.2-4B']
+    };
+    mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
+      var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];
+      var st = m.state;
+      var cls = st === 'generating' ? 'ready'
+              : (st === 'waiting for memory' || st === 'downloading weights' || st === 'queued') ? 'loading'
+              : (st === 'offline' || st === 'not set up') ? 'error' : 'stopped';
+      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <span style="color:var(--muted);font-size:.75rem">· reserved</span>' : '—';
+      return '<tr><td><strong>' + info[0] + '</strong><br><span style="color:var(--muted);font-size:.75rem">' + info[1] + '</span></td>' +
+        '<td>' + m.port + '</td>' +
+        '<td><span class="pill ' + cls + '">' + st + '</span></td>' +
+        '<td>' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <span style="color:var(--muted);font-size:.75rem">+' + m.queue + ' queued</span>' : '') + '</td>' +
+        '<td>' + weights + '</td>' +
+        '<td>' + (m.held_s != null ? fmtTime(m.held_s) + ' running' : '—') + '</td></tr>';
     }).join('');
 
     document.getElementById('updated-at').textContent =
