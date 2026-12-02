@@ -174,16 +174,18 @@
     <div class="learn">
       This server fits large models into one 128 GB machine. Model weights are loaded on
       demand: a model that sits idle is either stopped or will soon be evicted, so its
-      memory is counted as <em>usable</em> even while still loaded. "RAM actually usable"
-      below is free RAM plus whatever idle models are currently sitting on — the real
-      headroom available to the next request.
+      memory is counted as <em>usable</em> even while still loaded. "Room for models"
+      below is what a new request could really get: the smaller of the model budget
+      still unspent and the RAM that is actually free, after the safety margin.
+      (macOS reports more free RAM than the budget allows, because the budget leaves
+      room for the system and growing caches.)
     </div>
     <div class="grid">
       <div class="card">
-        <div class="label">RAM Actually Usable</div>
+        <div class="label">Room for Models</div>
         <div class="value" id="avail-gb">—</div>
         <div class="meter"><div id="avail-bar" style="width:0%;background:var(--good)"></div></div>
-        <div class="sub" id="avail-sub">free RAM + weights held by idle models</div>
+        <div class="sub" id="avail-sub">budget left or free RAM, whichever is smaller</div>
       </div>
       <div class="card">
         <div class="label">Idle-Reclaimable</div>
@@ -439,26 +441,30 @@ async function refresh() {
         reclaim += m.base_gb;
       }
     });
+    // Free RAM as macOS reports it (free + cache), plus idle models' weights.
     var effective = (data.available_gb || 0) + reclaim;
-    document.getElementById('avail-gb').textContent = fmtGb(effective);
+    var margin = data.margin_gb || 0;
+    // What a new request can really get is limited twice: by the router's
+    // budget (used includes running models and media-job leases) and by RAM
+    // that is actually free once the safety margin is kept. Take the smaller.
+    var budgetLeft = Math.max(0, budget - used + reclaim);
+    var ramLeft = Math.max(0, effective - margin);
+    var room = Math.min(budgetLeft, ramLeft);
+    document.getElementById('avail-gb').textContent = fmtGb(room);
     document.getElementById('reclaim-gb').textContent = fmtGb(reclaim);
 
-    // Usable RAM relative to the model budget: high is good (green).
-    var budget = data.budget_gb || 1;
-    var availPct = Math.min(100, effective / budget * 100);
+    // Room relative to the model budget: high is good (green).
+    var availPct = Math.min(100, room / budget * 100);
     var availBar = document.getElementById('avail-bar');
     availBar.style.width = availPct + '%';
     availBar.style.background = availPct >= 60 ? 'var(--good)' : availPct >= 30 ? 'var(--warn)' : 'var(--bad)';
 
     document.getElementById('swap-gb').textContent = fmtGb(data.swap_used_gb);
     document.getElementById('margin-gb').textContent = fmtGb(data.margin_gb);
-    if (reclaim > 0) {
-      document.getElementById('avail-sub').textContent =
-        'vs ' + fmtGb(budget) + ' model budget — includes ' + fmtGb(reclaim) + ' idle';
-    } else {
-      document.getElementById('avail-sub').textContent =
-        'vs ' + fmtGb(budget) + ' model budget — nothing idle';
-    }
+    document.getElementById('avail-sub').textContent =
+      (budgetLeft <= ramLeft ? 'limited by the ' + fmtGb(budget) + ' budget' : 'limited by free RAM') +
+      ' · ' + fmtGb(effective) + ' free + cache' +
+      (reclaim > 0 ? ', ' + fmtGb(reclaim) + ' of it idle models' : '');
 
     var qt = document.getElementById('queue-table');
     if (q.length === 0) {
