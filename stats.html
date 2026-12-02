@@ -3,798 +3,566 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MTPLX Host — Performance Dashboard</title>
+<title>MTPLX Host — Usage</title>
 <!--
-  Formatting page for the Usage Stats tab. This file is hand-written and
-  committed to git — edit it from any computer. It renders whatever is in
-  stats.json, which the host machine regenerates from its logs (never edit
-  stats.json by hand; it is untracked generated output).
+  Usage tab. Hand-written and committed; edit it from any computer. It renders
+  whatever is in stats.json, which the host regenerates hourly from its logs
+  (generate_dashboard.py). Never edit stats.json by hand.
+
+  The page is embedded in index.html as an iframe and reports its own height
+  to the parent (see postHeight at the bottom) so both tabs scroll as one page.
+
+  Colors: the categorical slots are the validated dark palette (blue, orange,
+  aqua, yellow, magenta, green) checked against the card surface #141a2e.
+  A model keeps its slot everywhere on this page; people and counts use a
+  single hue (blue) because there the order, not identity, is the point.
 -->
 <style>
   :root {
-    --bg: #0f172a;
-    --card: #1e293b;
-    --border: #334155;
-    --text: #e2e8f0;
-    --muted: #94a3b8;
-    --accent: #818cf8;
-    --green: #34d399;
-    --yellow: #fbbf24;
-    --red: #f87171;
-    --blue: #60a5fa;
-    --purple: #c084fc;
+    --bg: #0b1020;
+    --panel: #141a2e;
+    --panel2: #1b2340;
+    --grid: #232b47;
+    --text: #e6ebf5;
+    --text2: #b4bfd6;
+    --muted: #8b97b0;
+    --accent: #3987e5;        /* series 1: counts, people */
+    --accent-soft: #86b6ef;
+    --accent-pale: #cde2fb;
+    --other: #5b6584;
+    /* categorical slots, assigned to models in fixed order */
+    --m-flashnext: #3987e5;
+    --m-27b: #d95926;
+    --m-35b: #199e70;
+    --m-inkling: #c98500;
+    --m-9b: #d55181;
+    --m-sushi: #0ca30c;
   }
-  * { margin:0; padding:0; box-sizing:border-box; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
     color: var(--text);
-    line-height: 1.6;
-    padding: 2rem;
-    max-width: 1400px;
+    line-height: 1.45;
+    padding: 1.25rem 1.25rem 2rem;
+    max-width: 1100px;
     margin: 0 auto;
+    font-variant-numeric: tabular-nums;
   }
-  h1 {
-    font-size: 2.2rem;
-    font-weight: 700;
-    margin-bottom: 0.25rem;
-    background: linear-gradient(135deg, var(--accent), var(--blue));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .subtitle { color: var(--muted); margin-bottom: 2rem; font-size: 1.05rem; }
-  .section { margin-bottom: 2.5rem; }
-  .section-title {
-    font-size: 1.35rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 2px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .section-title .icon { font-size: 1.4rem; }
-  .card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
+  h2 { font-size: 1.05rem; font-weight: 650; }
+  .lede { color: var(--muted); font-size: 0.85rem; margin: 0.15rem 0 1rem; }
   .card {
-    background: var(--card);
-    border: 1px solid var(--border);
+    background: var(--panel);
     border-radius: 12px;
-    padding: 1.25rem;
-    transition: transform 0.2s, box-shadow 0.2s;
+    padding: 1.1rem 1.25rem 1.2rem;
+    margin-bottom: 1rem;
   }
-  .card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+  .card header { margin-bottom: 0.9rem; }
+  .card header .lede { margin: 0.15rem 0 0; }
+  .muted { color: var(--muted); }
+
+  /* ---- top bar ---- */
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .top h1 { font-size: 1.35rem; font-weight: 700; }
+  .top .range { color: var(--muted); font-size: 0.82rem; }
+
+  /* ---- KPI tiles ---- */
+  .kpis { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+  .kpi { background: var(--panel); border-radius: 12px; padding: 0.95rem 1.1rem 1rem; min-width: 0; }
+  .kpi .label { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .value { font-size: 1.75rem; font-weight: 700; margin-top: 0.2rem; line-height: 1.15; }
+  .kpi.hero .value { font-size: 3.1rem; letter-spacing: -0.02em; }
+  .kpi .sub { color: var(--text2); font-size: 0.78rem; margin-top: 0.3rem; }
+  @media (max-width: 900px) {
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .kpi.hero { grid-column: 1 / -1; }
   }
-  .card-label { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
-  .card-value { font-size: 2rem; font-weight: 700; }
-  .card-unit { font-size: 0.9rem; color: var(--muted); font-weight: 400; }
-  .card-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
-  .chart-container {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
+
+  /* ---- columns charts (activity) ---- */
+  .plot { position: relative; padding-left: 2.6rem; }
+  .plot .gridline { position: absolute; left: 2.6rem; right: 0; border-top: 1px solid var(--grid); }
+  .plot .ytick { position: absolute; left: 0; width: 2.2rem; text-align: right; font-size: 0.7rem; color: var(--muted); transform: translateY(-50%); }
+  .cols { position: relative; display: flex; align-items: stretch; height: 170px; gap: 0; }
+  .col { flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
+  .col .bar { width: 100%; max-width: 24px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; margin: 0 1px; }
+  .col.peak .bar { background: var(--accent); }
+  .col.dim .bar { opacity: 0.55; }
+  .col:hover .bar { background: var(--accent-soft); }
+  .col .peaklabel { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: var(--text); white-space: nowrap; padding-bottom: 3px; }
+  .xaxis { display: flex; margin-top: 0.4rem; }
+  .xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: visible; }
+  .twocol { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1rem; }
+  .twocol .card { margin-bottom: 0; }
+  @media (max-width: 900px) { .twocol { grid-template-columns: 1fr; } .twocol .card { margin-bottom: 1rem; } }
+
+  /* ---- people (ranked bars) ---- */
+  .rank { display: grid; grid-template-columns: 4.2rem 1fr auto; align-items: center; gap: 0.5rem 0.75rem; }
+  .rank .who { font-weight: 600; font-size: 0.88rem; color: var(--text); }
+  .rank .track { height: 18px; position: relative; }
+  .rank .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .rank .num { font-size: 0.82rem; color: var(--text); text-align: right; white-space: nowrap; }
+  .rank .num small { color: var(--muted); font-size: 0.74rem; margin-left: 0.5rem; }
+  .rank .row { display: contents; }
+  .rank .row:hover .fill { background: var(--accent-soft); }
+
+  /* ---- segmented bars ---- */
+  .seg { display: flex; height: 14px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--panel); }
+  .seg > div { height: 100%; min-width: 3px; }
+  .seg.tall { height: 36px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.7rem; font-size: 0.8rem; color: var(--text2); }
+  .legend .it { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+
+  /* ---- models table ---- */
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0.75rem 0.5rem 0; white-space: nowrap; }
+  td { padding: 0.55rem 0.75rem 0.55rem 0; border-top: 1px solid var(--grid); vertical-align: middle; white-space: nowrap; }
+  td.name { font-weight: 600; }
+  td.name .sw { margin-right: 0.5rem; vertical-align: -1px; }
+  th.r, td.r { text-align: right; }
+  .minibar { display: flex; align-items: center; gap: 0.5rem; min-width: 150px; }
+  .minibar .t { flex: 1; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+  .minibar .t i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .minibar .v { min-width: 3.4rem; text-align: right; }
+  td small { color: var(--muted); font-size: 0.74rem; }
+  tr:hover td { background: rgba(255,255,255,0.025); }
+
+  /* ---- responsiveness ---- */
+  .facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; margin-top: 0.8rem; font-size: 0.82rem; color: var(--text2); }
+  .facts b { color: var(--text); font-weight: 650; }
+  .bigstat { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .bigstat small { font-size: 0.9rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 0.4rem; }
+  .spacer { height: 0.9rem; }
+
+  /* ---- misc ---- */
+  details { margin-top: 0.9rem; }
+  summary { cursor: pointer; font-size: 0.78rem; color: var(--muted); }
+  summary:hover { color: var(--text2); }
+  details table { margin-top: 0.5rem; max-width: 520px; }
+  details td, details th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .foot { color: var(--muted); font-size: 0.75rem; margin-top: 0.5rem; line-height: 1.6; }
+  .err { background: var(--panel); border-radius: 12px; padding: 2rem; text-align: center; color: var(--text2); }
+
+  #tip {
+    position: fixed; z-index: 20; pointer-events: none; display: none;
+    background: #0b1020; border: 1px solid #323b5c; border-radius: 8px;
+    padding: 0.45rem 0.7rem; font-size: 0.78rem; color: var(--text);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45); max-width: 260px;
   }
-  .chart-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 1rem; }
-  .bar-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.6rem;
-  }
-  .bar-label {
-    min-width: 140px;
-    font-size: 0.85rem;
-    color: var(--muted);
-    text-align: right;
-    flex-shrink: 0;
-  }
-  .bar-track {
-    flex: 1;
-    background: #1a2332;
-    border-radius: 6px;
-    height: 28px;
-    overflow: hidden;
-    position: relative;
-  }
-  .bar-fill {
-    height: 100%;
-    border-radius: 6px;
-    transition: width 0.8s ease;
-    min-width: 2px;
-  }
-  .bar-text {
-    position: absolute;
-    left: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #fff;
-    pointer-events: none;
-  }
-  .bar-value {
-    min-width: 80px;
-    font-size: 0.85rem;
-    color: var(--muted);
-    text-align: right;
-    flex-shrink: 0;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
-  }
-  th, td {
-    padding: 0.65rem 0.75rem;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  th {
-    color: var(--muted);
-    font-weight: 600;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  td { color: var(--text); }
-  tr:hover td { background: rgba(129,140,248,0.05); }
-  .learn {
-    background: rgba(129,140,248,0.08);
-    border-left: 3px solid var(--accent);
-    padding: 1rem 1.25rem;
-    border-radius: 0 8px 8px 0;
-    margin: 1rem 0;
-    font-size: 0.9rem;
-    color: var(--muted);
-    line-height: 1.7;
-  }
-  .learn strong { color: var(--text); }
-  .histogram {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 120px;
-    padding: 0.5rem 0;
-  }
-  .hist-bar {
-    flex: 1;
-    border-radius: 3px 3px 0 0;
-    min-width: 4px;
-    position: relative;
-    transition: height 0.5s;
-    opacity: 0.8;
-  }
-  .hist-bar:hover { opacity: 1; }
-  .hist-bar:hover::after {
-    content: attr(data-val);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #0f172a;
-    border: 1px solid var(--border);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.7rem;
-    white-space: nowrap;
-    color: var(--text);
-  }
-  .hist-labels {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.7rem;
-    color: var(--muted);
-    margin-top: 0.25rem;
-  }
-  .footer {
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.8rem;
-    margin-top: 3rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border);
-  }
+  #tip b { display: block; font-size: 0.8rem; margin-bottom: 0.1rem; }
+  #tip span { color: var(--text2); }
 </style>
 </head>
 <body>
+<div id="app"><div class="err">Loading usage…</div></div>
+<div id="tip" role="tooltip"></div>
 
-<h1>MTPLX Host Performance Dashboard</h1>
-<p class="subtitle" id="subtitle">
-  Shared AI model server &mdash; 5 models on a 128 GB MacBook via FIFO queue router (port 8100)
-  &middot; Loading data…
-</p>
-
-<!-- OVERVIEW -->
-<div class="section">
-  <div class="section-title"><span class="icon">📊</span> Overview</div>
-  <div class="card-grid">
-    <div class="card">
-      <div class="card-label">Total Requests (completed)</div>
-      <div class="card-value" id="ov-totalReqs">—</div>
-      <div class="card-sub" id="ov-logEntries">—</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Total Tokens Processed</div>
-      <div class="card-value" id="ov-totalTokens">—</div>
-      <div class="card-sub"><span id="ov-promptTokens">—</span> prompt &middot; <span id="ov-outputTokens">—</span> output</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Unique Users</div>
-      <div class="card-value" id="ov-uniqueUsers">—</div>
-      <div class="card-sub">Active across 5 models</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Avg Duration (completed)</div>
-      <div class="card-value" id="ov-avgDur">—</div>
-      <div class="card-sub">
-        P50: <span id="ov-durP50">—</span> &middot;
-        P95: <span id="ov-durP95">—</span>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-label">Avg Throughput</div>
-      <div class="card-value"><span id="ov-avgTps">—</span> <span class="card-unit">tok/s</span></div>
-      <div class="card-sub">
-        P50: <span id="ov-tpsP50">—</span> &middot;
-        P95: <span id="ov-tpsP95">—</span> tok/s
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-label">Errors</div>
-      <div class="card-value" id="ov-errors">—</div>
-      <div class="card-sub"><span id="ov-errorPct">—</span>% of all entries</div>
-    </div>
-    <div class="card" style="border-left: 3px solid var(--green)">
-      <div class="card-label">Top User</div>
-      <div class="card-value" style="font-size:1.4rem" id="ov-topUser">—</div>
-      <div class="card-sub" id="ov-topUserSub">—</div>
-    </div>
-  </div>
-</div>
-
-<!-- WHO'S USING THE MACHINE -->
-<div class="section">
-  <div class="section-title"><span class="icon">👥</span> Who's Using the Machine</div>
-  <div class="learn">
-    <strong>Usage breakdown by user.</strong> The router tracks every request by the API key used.
-    <em id="who-topUser">—</em> is the heaviest user with <span id="who-topReqs">—</span>
-    requests (<span id="who-topPct">—</span>% of all traffic),
-    consuming <span id="who-topOut">—</span> output tokens.
-    The FIFO queue ensures no user can jump ahead — but heavy users naturally occupy more time on the machine.
-  </div>
-  <div class="chart-container">
-    <div class="chart-title">Requests by User (ranked by volume)</div>
-    <div id="who-reqBars"></div>
-  </div>
-
-  <div class="chart-container">
-    <div class="chart-title">Output Tokens by User</div>
-    <div id="who-tokenBars"></div>
-  </div>
-</div>
-
-<!-- QUEUE WAIT TIMES -->
-<div class="section">
-  <div class="section-title"><span class="icon">⏳</span> Queue Wait Times</div>
-  <div class="learn">
-    <strong>How the queue works:</strong> When a request arrives, the router checks if there's enough memory
-    for the model. If not, the request joins a strict FIFO queue. The router evicts idle models to free
-    memory until the waiting request can be admitted. <em>Queue wait = admission_time minus request_start</em>.
-    Flash-Next (125B, ~99 GB) often causes other models to wait while it loads.
-  </div>
-  <div class="card-grid">
-    <div class="card">
-      <div class="card-label">Avg Queue Wait</div>
-      <div class="card-value" id="queue-avg">—</div>
-      <div class="card-sub"><span id="queue-count">—</span> requests waited in queue</div>
-    </div>
-    <div class="card">
-      <div class="card-label">P50 Queue Wait</div>
-      <div class="card-value" id="queue-p50">—</div>
-      <div class="card-sub">Half of waits were shorter</div>
-    </div>
-    <div class="card">
-      <div class="card-label">P95 Queue Wait</div>
-      <div class="card-value" id="queue-p95">—</div>
-      <div class="card-sub">95% of waits were shorter</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Max Queue Wait</div>
-      <div class="card-value" id="queue-max">—</div>
-      <div class="card-sub">Longest single wait</div>
-    </div>
-  </div>
-
-  <div class="chart-container">
-    <div class="chart-title">Queue Wait Distribution</div>
-    <div class="histogram" id="queue-hist"></div>
-    <div class="hist-labels" id="queue-histLabels"></div>
-  </div>
-</div>
-
-<!-- TTFT -->
-<div class="section">
-  <div class="section-title"><span class="icon">⚡</span> Time to First Token (TTFT)</div>
-  <div class="learn">
-    <strong>TTFT = Time to First Token</strong> &mdash; the time from when a request is submitted to when the
-    first token appears on screen. This is dominated by <em>prefill</em>: the model reading and encoding
-    your entire prompt. Shorter prompts = faster TTFT. Cached prompts (from previous conversations)
-    can be much faster. Users perceive TTFT as "how long until the AI starts responding."
-  </div>
-  <div class="card-grid">
-    <div class="card">
-      <div class="card-label">Avg TTFT (router)</div>
-      <div class="card-value" id="ttft-avg">—</div>
-      <div class="card-sub"><span id="ttft-count">—</span> ttft measurements</div>
-    </div>
-    <div class="card">
-      <div class="card-label">P50 TTFT</div>
-      <div class="card-value" id="ttft-p50">—</div>
-      <div class="card-sub">Median first-token delay</div>
-    </div>
-    <div class="card">
-      <div class="card-label">P95 TTFT</div>
-      <div class="card-value" id="ttft-p95">—</div>
-      <div class="card-sub">95% of first tokens arrived faster</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Avg TTFT (model daemon)</div>
-      <div class="card-value" id="ttft-daemonP50">—</div>
-      <div class="card-sub">From raw model logs (P50)</div>
-    </div>
-  </div>
-</div>
-
-<!-- THROUGHPUT -->
-<div class="section">
-  <div class="section-title"><span class="icon">🚀</span> Throughput &mdash; How Fast the Server Runs</div>
-  <div class="learn">
-    <strong>Throughput</strong> is measured in tokens per second (tok/s). Think of a token as roughly
-    3/4 of an English word. A fast coding model streams at 30&ndash;80 tok/s on Apple Silicon &mdash; fast enough
-    to feel instantaneous to a human. The router measures throughput on <em>completed</em> requests.
-    The model daemons measure <em>decode</em> throughput (token generation only, excluding prefill).
-  </div>
-  <div class="card-grid">
-    <div class="card">
-      <div class="card-label">Router Throughput (avg)</div>
-      <div class="card-value"><span id="th-avg">—</span> <span class="card-unit">tok/s</span></div>
-      <div class="card-sub">P50: <span id="th-p50">—</span> &middot; P95: <span id="th-p95">—</span></div>
-    </div>
-    <div class="card">
-      <div class="card-label">Decode TPS (P50, model)</div>
-      <div class="card-value"><span id="th-decodeP50">—</span> <span class="card-unit">tok/s</span></div>
-      <div class="card-sub">Pure generation speed, excluding prefill</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Prefill TPS (P50, model)</div>
-      <div class="card-value"><span id="th-prefillP50">—</span> <span class="card-unit">tok/s</span></div>
-      <div class="card-sub">How fast the model reads your prompt</div>
-    </div>
-    <div class="card">
-      <div class="card-label">Avg Output per Request</div>
-      <div class="card-value" id="th-avgOut">—</div>
-      <div class="card-sub">Avg completion tokens per request</div>
-    </div>
-  </div>
-</div>
-
-<!-- PER-MODEL BREAKDOWN -->
-<div class="section">
-  <div class="section-title"><span class="icon">🤖</span> Per-Model Performance</div>
-  <div class="learn">
-    Each model has a different size and speed profile. Smaller models (9B) are faster but less capable;
-    larger models (125B) are slower but produce higher-quality code. The router uses a FIFO queue to
-    manage memory &mdash; only one model runs at a time, and switching between them requires loading/unloading
-    weights from RAM.
-  </div>
-  <div class="chart-container">
-    <div class="chart-title">Requests by Model (router &ldquo;done&rdquo; records)</div>
-    <div id="model-volumeBars"></div>
-  </div>
-
-  <div class="chart-container">
-    <div class="chart-title">Avg Duration per Model</div>
-    <div id="model-durationBars"></div>
-  </div>
-</div>
-
-<!-- PER-PORT MODEL DAEMON METRICS -->
-<div class="section">
-  <div class="section-title"><span class="icon">📈</span> Per-Model Daemon Metrics (from request logs)</div>
-  <div class="learn">
-    Each model runs as a separate daemon on its own port. The <em>request logs</em> capture low-level
-    MLX metrics: prefill throughput (how fast the model reads your prompt), decode throughput (how fast
-    it generates tokens), and cache hit rates (how often previous context was reused).
-  </div>
-  <div id="ports-container">
-    <div class="chart-container"><div class="chart-title">No daemon data yet</div></div>
-  </div>
-</div>
-
-<!-- HOURLY TRAFFIC -->
-<div class="section">
-  <div class="section-title"><span class="icon">📅</span> Hourly Request Volume</div>
-  <div class="learn">
-    This chart shows how many requests the router processed each hour. Spikes indicate active usage
-    periods. The FIFO queue means that during busy periods, later requests wait for earlier ones to
-    complete &mdash; this is by design to prevent large requests from being starved.
-  </div>
-  <div class="chart-container">
-    <div class="chart-title">Requests per Hour</div>
-    <div class="histogram" id="hourly-hist"></div>
-    <div class="hist-labels" id="hourly-histLabels"></div>
-  </div>
-</div>
-
-<!-- USER BREAKDOWN -->
-<div class="section">
-  <div class="section-title"><span class="icon">👥</span> User Breakdown</div>
-  <div class="learn">
-    Each user has their own API key and is tracked independently. The router enforces fair queuing &mdash;
-    no single user can jump ahead of others in the FIFO line. Users who run multiple models (e.g.,
-    both 27B and 35B) will see queue waits when switching between models.
-  </div>
-  <div class="chart-container">
-    <table>
-      <thead>
-        <tr>
-          <th>User</th>
-          <th>Requests</th>
-          <th>Output Tokens</th>
-          <th>Prompt Tokens</th>
-          <th>Avg Duration</th>
-          <th>Queue Wait P50</th>
-          <th>Models Used</th>
-        </tr>
-      </thead>
-      <tbody id="user-tableBody">
-        <tr><td colspan="7">Loading…</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<!-- REQUEST DURATION DISTRIBUTION -->
-<div class="section">
-  <div class="section-title"><span class="icon">📉</span> Request Duration Distribution</div>
-  <div class="learn">
-    This histogram shows how request durations are distributed. Most requests are short (a few seconds),
-    but a tail of longer requests pulls the average up. Long requests are typically those with large
-    prompts (the model spends more time reading) or those that request many output tokens.
-  </div>
-  <div class="chart-container">
-    <div class="chart-title">Request Duration (seconds)</div>
-    <div class="histogram" id="duration-hist"></div>
-    <div class="hist-labels" id="duration-histLabels"></div>
-  </div>
-</div>
-
-<!-- THROUGHPUT DISTRIBUTION -->
-<div class="section">
-  <div class="section-title"><span class="icon">🔥</span> Throughput Distribution</div>
-  <div class="learn">
-    Throughput varies based on model size, prompt length, and system load. Smaller models and shorter
-    prompts tend to have higher throughput. The P95 value is more representative of typical experience
-    than the average, which can be pulled down by edge cases.
-  </div>
-  <div class="chart-container">
-    <div class="chart-title">Throughput (tokens/second)</div>
-    <div class="histogram" id="throughput-hist"></div>
-    <div class="hist-labels" id="throughput-histLabels"></div>
-  </div>
-</div>
-
-<div class="footer" id="footer">
-  MTPLX Shared Model Server &middot; 128 GB MacBook &middot; 5 Models &middot; FIFO Queue Router
-</div>
-
-<!-- RENDERING -->
 <script>
-// All chart markup is built from stats.json, which the host machine
-// regenerates from its logs. This page itself never changes when data
-// changes — only its numbers do.
-function fmtTime(seconds) {
-  if (seconds < 1) return (seconds * 1000).toFixed(0) + " ms";
-  if (seconds < 60) return seconds.toFixed(1) + " s";
-  var m = Math.floor(seconds / 60), s = Math.round(seconds % 60);
-  return m + "m " + s + "s";
-}
+"use strict";
 
-function setText(id, text) {
-  var el = document.getElementById(id);
-  if (el) el.textContent = text;
-}
-
-// Horizontal labelled bar row (same layout as the old generated markup)
-function barRow(label, value, valueText, color, max) {
-  var pct = Math.max((value / Math.max(max, 1)) * 100, 2);
-  var wrap = document.createElement("div");
-  wrap.className = "bar-row";
-  wrap.innerHTML =
-    '<div class="bar-label"></div>' +
-    '<div class="bar-track"><div class="bar-fill" style="background:' + color + '"></div>' +
-    '<span class="bar-text"></span></div>' +
-    '<div class="bar-value"></div>';
-  wrap.querySelector(".bar-label").textContent = label;
-  wrap.querySelector(".bar-fill").style.width = pct + "%";
-  wrap.querySelector(".bar-text").textContent = valueText;
-  wrap.querySelector(".bar-value").textContent = "";
-  return wrap;
-}
-
-// Chart from a {labels, values, maxVal, unit, color} histogram block
-function buildHistogram(containerId, labelsId, block) {
-  var container = document.getElementById(containerId);
-  var labelsEl = document.getElementById(labelsId);
-  if (!container) return;
-  container.innerHTML = "";
-  if (!block) return;
-  var bins = block.values.length;
-  var maxCount = Math.max.apply(null, block.values.concat([1]));
-  block.values.forEach(function (count, i) {
-    var bar = document.createElement("div");
-    bar.className = "hist-bar";
-    bar.style.height = Math.max((count / maxCount) * 100, 2) + "%";
-    bar.style.background = block.color;
-    bar.setAttribute("data-val",
-      block.labels[i] + "–" + block.labels[i + 1] +
-      (block.unit || "") + ": " + count);
-    container.appendChild(bar);
+// ───────────────────────────── helpers ─────────────────────────────
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var esc = function (s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
   });
-  if (labelsEl) {
-    labelsEl.innerHTML = "";
-    block.labels.forEach(function (l) {
-      var s = document.createElement("span");
-      s.textContent = l;
-      labelsEl.appendChild(s);
-    });
+};
+var fmtInt = function (n) { return Math.round(n).toLocaleString("en-US"); };
+var fmtCompact = function (n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+  if (n >= 1e4) return (n / 1e3).toFixed(0) + "K";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(Math.round(n));
+};
+var fmtDur = function (s) {
+  if (s == null || isNaN(s)) return "—";
+  if (s < 1) return Math.round(s * 1000) + " ms";
+  if (s < 60) return (s < 10 ? s.toFixed(1) : Math.round(s)) + " s";
+  var m = Math.floor(s / 60), r = Math.round(s % 60);
+  if (m < 60) return m + "m" + (r ? " " + r + "s" : "");
+  return Math.floor(m / 60) + "h " + (m % 60) + "m";
+};
+// "2m 11s" / "4.2 s" / "436 ms" / "1h 2m" -> seconds; null if unparseable
+var parseDur = function (str) {
+  if (str == null) return null;
+  var s = String(str).trim(), t = 0, hit = false, m;
+  if ((m = s.match(/([\d.]+)\s*h/))) { t += parseFloat(m[1]) * 3600; hit = true; }
+  if ((m = s.match(/([\d.]+)\s*m(?!s)/))) { t += parseFloat(m[1]) * 60; hit = true; }
+  if ((m = s.match(/([\d.]+)\s*s\b/))) { t += parseFloat(m[1]); hit = true; }
+  if ((m = s.match(/([\d.]+)\s*ms/))) { t += parseFloat(m[1]) / 1000; hit = true; }
+  return hit ? t : null;
+};
+var parseNum = function (str) {
+  if (str == null) return null;
+  var s = String(str).replace(/,/g, "").trim(), m = s.match(/^([\d.]+)\s*([KM])?/i);
+  if (!m) return null;
+  var n = parseFloat(m[1]);
+  if (m[2] && m[2].toUpperCase() === "K") n *= 1e3;
+  if (m[2] && m[2].toUpperCase() === "M") n *= 1e6;
+  return n;
+};
+// "a / b / c" -> [a, b, c] using fn
+var parts = function (str, fn) { return String(str || "").split("/").map(function (p) { return fn(p.trim()); }); };
+var niceMax = function (v) {
+  if (v <= 0) return 1;
+  var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  var n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 8 ? 8 : 10;
+  return n * p;
+};
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var dayLabel = function (d) { return MONTHS[d.getMonth()] + " " + d.getDate(); };
+var hourLabel = function (h) { return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? "a" : "p"); };
+var hourRange = function (h) { return hourLabel(h) + "–" + hourLabel((h + 1) % 24); };
+var pad2 = function (n) { return (n < 10 ? "0" : "") + n; };
+var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
+
+// ───────────────────────────── model identity ─────────────────────────────
+// A model keeps the same color everywhere. Order = fixed palette slot order.
+var MODELS = {
+  "mtplx-flashnext": { name: "Qwen3.8 Flash-Next 125B", color: "var(--m-flashnext)", port: 8004 },
+  "mtplx-27b":       { name: "Qwen3.8 27B",             color: "var(--m-27b)",       port: 8001 },
+  "mtplx-35b":       { name: "Qwen3.6 35B-A3B",         color: "var(--m-35b)",       port: 8002 },
+  "mtplx-inkling":   { name: "Inkling 2 Mini",          color: "var(--m-inkling)",   port: 8003 },
+  "mtplx":           { name: "Qwen3.5 9B",              color: "var(--m-9b)",        port: 8000 },
+  "mtplx-sushi":     { name: "Flash-Next Uncensored",   color: "var(--m-sushi)",     port: null }
+};
+var modelInfo = function (key) {
+  return MODELS[key] || { name: "Other", color: "var(--other)", port: null };
+};
+
+// People are shown by initials (the page is public). Collisions get a number.
+function aliases(names) {
+  var seen = {}, out = {};
+  names.forEach(function (n) {
+    var a;
+    if (n === "admin") a = "Admin";
+    else {
+      a = n.replace(/[()]/g, " ").trim().split(/\s+/).map(function (w) { return w[0].toUpperCase(); }).join("");
+    }
+    seen[a] = (seen[a] || 0) + 1;
+    out[n] = seen[a] > 1 ? a + seen[a] : a;
+  });
+  return out;
+}
+
+// ───────────────────────────── tooltip ─────────────────────────────
+var tip = $("#tip");
+function showTip(e, title, body) {
+  tip.innerHTML = "<b>" + esc(title) + "</b><span>" + esc(body) + "</span>";
+  tip.style.display = "block";
+  moveTip(e);
+}
+function moveTip(e) {
+  var w = tip.offsetWidth, h = tip.offsetHeight;
+  var x = e.clientX + 14, y = e.clientY - h - 12;
+  if (x + w > window.innerWidth - 6) x = e.clientX - w - 14;
+  if (y < 4) y = e.clientY + 18;
+  tip.style.left = Math.max(4, x) + "px";
+  tip.style.top = y + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+// Delegated: any element with data-tip="Title|Body" gets a hover tooltip.
+document.addEventListener("mousemove", function (e) {
+  var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+  if (!el) { hideTip(); return; }
+  var p = el.getAttribute("data-tip").split("|");
+  showTip(e, p[0], p[1] || "");
+});
+document.addEventListener("mouseleave", hideTip);
+document.addEventListener("scroll", hideTip, true);
+
+// ───────────────────────────── chart builders ─────────────────────────────
+// Column chart as plain HTML: items = [{label, value, tip:[title, body], peak}]
+function columns(items, opts) {
+  var max = niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
+  var ticks = [0, max / 2, max];
+  var html = '<div class="plot" role="img" aria-label="' + esc(opts.aria) + '">';
+  ticks.forEach(function (t) {
+    var top = (1 - t / max) * 170;
+    html += '<div class="gridline" style="top:' + top + 'px"></div>' +
+            '<div class="ytick" style="top:' + top + 'px">' + (t === 0 ? "0" : fmtCompact(t)) + '</div>';
+  });
+  html += '<div class="cols">';
+  items.forEach(function (it) {
+    var h = it.value / max * 100;
+    html += '<div class="col' + (opts.dim && it.dim ? " dim" : "") + '" data-tip="' + esc(it.tip[0] + "|" + it.tip[1]) + '">' +
+            '<div class="bar" style="height:' + h + '%"></div>' +
+            (it.peak ? '<div class="peaklabel">' + esc(fmtInt(it.value)) + '</div>' : "") +
+            '</div>';
+  });
+  html += '</div><div class="xaxis">';
+  items.forEach(function (it, i) {
+    var show = !opts.every || i % opts.every === 0 || (i === items.length - 1 && i % opts.every >= 2);
+    html += '<span>' + (show ? esc(it.label) : "") + '</span>';
+  });
+  html += '</div></div>';
+  return html;
+}
+
+function segmented(segs, tall) {
+  return '<div class="seg' + (tall ? " tall" : "") + '" role="img" aria-label="' +
+    esc(segs.map(function (s) { return s.name + " " + s.pct.toFixed(1) + "%"; }).join(", ")) + '">' +
+    segs.map(function (s) {
+      return '<div style="flex:' + Math.max(s.value, 0.0001) + ';background:' + s.color + '" data-tip="' +
+        esc(s.name + "|" + s.tipBody) + '"></div>';
+    }).join("") + '</div>';
+}
+function legend(segs) {
+  return '<div class="legend">' + segs.map(function (s) {
+    return '<span class="it"><i class="sw" style="background:' + s.color + '"></i>' + esc(s.name) +
+      ' <span class="muted">' + esc(s.legendNote) + '</span></span>';
+  }).join("") + '</div>';
+}
+
+// ───────────────────────────── render ─────────────────────────────
+function render(d) {
+  var ov = d.overview || {};
+  var app = $("#app");
+  var html = "";
+
+  // --- activity series (browser's local time) from the hourly UTC buckets
+  var hours = [];
+  (d.hourly.labels || []).forEach(function (lab, i) {
+    var m = lab.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):/);
+    if (!m) return;
+    hours.push({ t: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])), n: d.hourly.values[i] });
+  });
+  hours.sort(function (a, b) { return a.t - b.t; });
+  var perDay = {}, perHour = new Array(24).fill(0);
+  hours.forEach(function (h) {
+    var k = dayKey(h.t);
+    perDay[k] = (perDay[k] || 0) + h.n;
+    perHour[h.t.getHours()] += h.n;
+  });
+  var days = [];
+  if (hours.length) {
+    var cur = new Date(hours[0].t.getFullYear(), hours[0].t.getMonth(), hours[0].t.getDate());
+    var end = new Date(hours[hours.length - 1].t.getFullYear(), hours[hours.length - 1].t.getMonth(), hours[hours.length - 1].t.getDate());
+    while (cur <= end) {
+      days.push({ date: new Date(cur), n: perDay[dayKey(cur)] || 0 });
+      cur.setDate(cur.getDate() + 1);
+    }
   }
-}
+  var activeDays = Math.max(1, days.length);
+  var totalReqs = ov.totalReqs ? parseNum(ov.totalReqs) : d.total_requests;
+  var perDayAvg = totalReqs / activeDays;
 
-function render(data) {
-  // Subtitle
-  setText("subtitle",
-    "Shared AI model server — 5 models on a 128 GB MacBook via FIFO queue router (port 8100)" +
-    " · Data from " + data.data_start + " to " + data.data_end +
-    " · " + data.span_days + " days of activity");
+  // --- queue wait
+  var qv = (d.queue.hist || {}).values || [];
+  var qTotal = qv.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var instant = qv[0] || 0, longWait = qv[qv.length - 1] || 0;
+  var shortWait = Math.max(0, qTotal - instant - longWait);
+  var pctInstant = instant / qTotal * 100;
 
-  // Overview cards
-  var ov = data.overview;
-  setText("ov-totalReqs", ov.totalReqs);
-  setText("ov-logEntries", ov.logEntries + " total log entries (incl. queued/admitted/ttft)");
-  setText("ov-totalTokens", ov.totalTokens);
-  setText("ov-promptTokens", ov.promptTokens);
-  setText("ov-outputTokens", ov.outputTokens);
-  setText("ov-uniqueUsers", ov.uniqueUsers);
-  setText("ov-avgDur", ov.avgDur);
-  setText("ov-durP50", ov.durP50);
-  setText("ov-durP95", ov.durP95);
-  setText("ov-avgTps", ov.avgTps);
-  setText("ov-tpsP50", ov.tpsP50);
-  setText("ov-tpsP95", ov.tpsP95);
-  setText("ov-errors", data.error_count);
-  setText("ov-errorPct", ov.errorPct);
+  var errs = d.error_count || 0;
+  var okPct = totalReqs ? (1 - errs / totalReqs) * 100 : 100;
 
-  // Top user
-  var who = data.who;
-  setText("ov-topUser", who.topUser);
-  setText("ov-topUserSub", who.topReqs + " requests · " + who.topOut + " output tokens");
-  setText("who-topUser", who.topUser);
-  setText("who-topReqs", who.topReqs);
-  setText("who-topPct", who.topPct);
-  setText("who-topOut", who.topOut);
+  // ================= header =================
+  var span = hours.length
+    ? dayLabel(hours[0].t) + " – " + dayLabel(hours[hours.length - 1].t) + " · " + activeDays + " days"
+    : "";
+  html += '<div class="top"><h1>Usage</h1><div class="range">' + esc(span) +
+          (d.generated_at ? ' · updated ' + esc(d.generated_at) : "") + '</div></div>';
 
-  // User bar charts (JSON preserves the order the generator wrote)
-  var users = Object.values(data.users);
-  var maxUserReqs = Math.max(1, ...users.map(function (u) { return u.requests; }));
-  // "1.1K"-style formatted strings must keep their unit, so scale
-  // K/M suffixes when comparing bar values.
-  function parseTokens(s) {
-    var m = String(s).match(/^([\d.]+)([KM]?)$/);
-    if (!m) return 0;
-    var v = parseFloat(m[1]);
-    return m[2] === "M" ? v * 1e6 : (m[2] === "K" ? v * 1000 : v);
-  }
-  var maxUserTokens = Math.max(1, ...users.map(function (u) {
-    return parseTokens(u.out);
-  }));
-  var reqsEl = document.getElementById("who-reqBars");
-  var tokensEl = document.getElementById("who-tokenBars");
-  reqsEl.innerHTML = "";
-  tokensEl.innerHTML = "";
-  var userColors = ["#60a5fa", "#818cf8", "#34d399", "#f472b6", "#fbbf24"];
-  users.forEach(function (u, i) {
-    reqsEl.appendChild(barRow(u.label, u.requests, String(u.requests),
-      userColors[i % userColors.length], maxUserReqs));
-    reqsEl.lastChild.querySelector(".bar-value").textContent = u.out + " out";
-    tokensEl.appendChild(barRow(u.label, parseTokens(u.out), u.out,
-      userColors[i % userColors.length], maxUserTokens));
-    tokensEl.lastChild.querySelector(".bar-value").textContent = u.requests + " requests";
+  // ================= KPIs =================
+  html += '<div class="kpis">' +
+    '<div class="kpi hero"><div class="label">Requests served</div><div class="value">' + fmtInt(totalReqs) +
+      '</div><div class="sub">about ' + fmtInt(perDayAvg) + ' a day on average</div></div>' +
+    '<div class="kpi"><div class="label">Tokens written</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
+      '</div><div class="sub">~' + esc((d.throughput || {}).avgOut || "—") + ' per answer</div></div>' +
+    '<div class="kpi"><div class="label">Typical answer</div><div class="value">' + esc(ov.durP50 || "—") +
+      '</div><div class="sub">slowest 5% take ' + esc(ov.durP95 || "—") + '</div></div>' +
+    '<div class="kpi"><div class="label">No waiting</div><div class="value">' + pctInstant.toFixed(0) +
+      '%</div><div class="sub">started straight away</div></div>' +
+    '<div class="kpi"><div class="label">Succeeded</div><div class="value">' + okPct.toFixed(okPct > 99.9 ? 2 : 1) +
+      '%</div><div class="sub">' + errs + ' failed request' + (errs === 1 ? "" : "s") + '</div></div>' +
+    '</div>';
+
+  // ================= activity =================
+  var peakDay = days.reduce(function (a, b) { return b.n > a.n ? b : a; }, { n: -1 });
+  var dayItems = days.map(function (x) {
+    return {
+      label: dayLabel(x.date), value: x.n, peak: x === peakDay && x.n > 0,
+      tip: [x.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
+            fmtInt(x.n) + " requests"]
+    };
   });
-
-  // Queue / TTFT / throughput scalars
-  setText("queue-avg", data.queue.avg);
-  setText("queue-count", data.queue.count);
-  setText("queue-p50", data.queue.p50);
-  setText("queue-p95", data.queue.p95);
-  setText("queue-max", data.queue.max);
-  buildHistogram("queue-hist", "queue-histLabels",
-    Object.assign({}, data.queue.hist, { maxVal: 10, unit: "s", color: "#818cf8" }));
-
-  setText("ttft-avg", data.ttft.avg);
-  setText("ttft-count", data.ttft.count);
-  setText("ttft-p50", data.ttft.p50);
-  setText("ttft-p95", data.ttft.p95);
-  setText("ttft-daemonP50", data.ttft.daemonP50);
-
-  setText("th-avg", data.throughput.avg);
-  setText("th-p50", data.throughput.p50);
-  setText("th-p95", data.throughput.p95);
-  setText("th-decodeP50", data.throughput.decodeP50);
-  setText("th-prefillP50", data.throughput.prefillP50);
-  setText("th-avgOut", data.throughput.avgOut);
-  buildHistogram("throughput-hist", "throughput-histLabels",
-    Object.assign({}, data.throughput.hist, { maxVal: 80, unit: " tok/s", color: "#fbbf24" }));
-
-  // Per-model bar charts
-  var modelColors = {
-    "mtplx": "#60a5fa",
-    "mtplx-27b": "#818cf8",
-    "mtplx-35b": "#c084fc",
-    "mtplx-inkling": "#f472b6",
-    "mtplx-flashnext": "#fbbf24"
-  };
-  var vol = data.modelSections.volume;
-  var dur = data.modelSections.duration;
-  var volMax = Math.max(1, ...vol.order.map(function (m) { return vol.by[m].count; }));
-  var volEl = document.getElementById("model-volumeBars");
-  var durEl = document.getElementById("model-durationBars");
-  volEl.innerHTML = "";
-  durEl.innerHTML = "";
-  vol.order.forEach(function (m) {
-    var b = vol.by[m];
-    volEl.appendChild(barRow(m, b.count, String(b.count),
-      modelColors[m] || "#6366f1", volMax));
-    volEl.lastChild.querySelector(".bar-value").textContent = b.out + " out";
+  var narrow = window.innerWidth < 560;
+  var every = narrow ? Math.ceil(days.length / 5)
+            : days.length > 24 ? Math.ceil(days.length / 12) : days.length > 12 ? 2 : 0;
+  var maxHour = Math.max.apply(null, perHour);
+  var hourItems = perHour.map(function (n, h) {
+    return { label: hourLabel(h), value: n, peak: n === maxHour && n > 0,
+             tip: [hourRange(h), fmtInt(n) + " requests in total at this hour"] };
   });
-  // Bar widths come from parsing each formatted duration back to seconds.
-  function durToSeconds(s) {
-    var mm = s.match(/^(\d+(?:\.\d+)?)\s*(ms|s|m)\b/);
-    if (!mm) return 0;
-    var v = parseFloat(mm[1]);
-    return mm[2] === "ms" ? v / 1000 : (mm[2] === "s" ? v : v * 60);
-  }
-  var durMax = Math.max(1, ...dur.order.map(function (m) {
-    return durToSeconds(dur.by[m].dur);
-  }));
-  dur.order.forEach(function (m) {
-    var b = dur.by[m];
-    var v = durToSeconds(b.dur);
-    var pct = Math.max((v / durMax) * 100, 2);
-    var row = document.createElement("div");
-    row.className = "bar-row";
-    row.innerHTML =
-      '<div class="bar-label"></div>' +
-      '<div class="bar-track"><div class="bar-fill" style="background:' + (modelColors[m] || "#6366f1") + '"></div>' +
-      '<span class="bar-text"></span></div>' +
-      '<div class="bar-value"></div>';
-    row.querySelector(".bar-label").textContent = m;
-    row.querySelector(".bar-fill").style.width = pct + "%";
-    row.querySelector(".bar-text").textContent = b.dur;
-    row.querySelector(".bar-value").textContent = b.count + " requests";
-    durEl.appendChild(row);
+  var busiest = perHour.indexOf(maxHour);
+
+  html += '<div class="twocol" style="margin-bottom:1rem">' +
+    '<div class="card"><header><h2>Requests per day</h2><div class="lede">Days in your local time' +
+      (peakDay.n > 0 ? ' · busiest was ' + esc(dayLabel(peakDay.date)) : "") + '</div></header>' +
+      columns(dayItems, { aria: "Requests per day", every: every }) +
+      '<details><summary>Table view</summary><table><thead><tr><th>Day</th><th class="r">Requests</th></tr></thead><tbody>' +
+      days.map(function (x) { return '<tr><td>' + esc(dayLabel(x.date)) + '</td><td class="r">' + fmtInt(x.n) + '</td></tr>'; }).join("") +
+      '</tbody></table></details></div>' +
+    '<div class="card"><header><h2>When people use it</h2><div class="lede">Requests by hour of day, your local time' +
+      (maxHour > 0 ? ' · peak ' + esc(hourRange(busiest)) : "") + '</div></header>' +
+      columns(hourItems, { aria: "Requests by hour of day", every: narrow ? 6 : 3 }) +
+      '<details><summary>Table view</summary><table><thead><tr><th>Hour</th><th class="r">Requests</th></tr></thead><tbody>' +
+      perHour.map(function (n, h) { return '<tr><td>' + esc(hourRange(h)) + '</td><td class="r">' + fmtInt(n) + '</td></tr>'; }).join("") +
+      '</tbody></table></details></div>' +
+    '</div>';
+
+  // ================= people =================
+  var names = Object.keys(d.users || {});
+  names.sort(function (a, b) { return d.users[b].requests - d.users[a].requests; });
+  var alias = aliases(names);
+  var maxReq = Math.max.apply(null, names.map(function (n) { return d.users[n].requests; }).concat([1]));
+  var sumReq = names.reduce(function (a, n) { return a + d.users[n].requests; }, 0) || 1;
+  html += '<div class="card"><header><h2>Who is using it</h2><div class="lede">Requests per person' +
+    (names.length ? ' · <b style="color:var(--text)">' + esc(alias[names[0]]) + '</b> sent ' +
+      Math.round(d.users[names[0]].requests / sumReq * 100) + '% of all requests' : "") + '</div></header>' +
+    '<div class="rank">' +
+    names.map(function (n) {
+      var u = d.users[n];
+      var tipb = fmtInt(u.requests) + " requests · " + u.out + " tokens written · avg answer " + u.avgDur;
+      return '<div class="row" data-tip="' + esc(alias[n] + "|" + tipb) + '">' +
+        '<div class="who">' + esc(alias[n]) + '</div>' +
+        '<div class="track"><div class="fill" style="width:' + (u.requests / maxReq * 100) + '%"></div></div>' +
+        '<div class="num">' + fmtInt(u.requests) + '<small>' + esc(u.out) + ' tokens</small></div></div>';
+    }).join("") + '</div></div>';
+
+  // ================= models =================
+  var vol = (d.modelSections || {}).volume || { by: {}, order: [] };
+  var dur = (d.modelSections || {}).duration || { by: {} };
+  var keys = (vol.order || Object.keys(vol.by)).filter(function (k) { return k !== "unknown" && vol.by[k]; });
+  var other = vol.by.unknown ? vol.by.unknown.count : 0;
+  var totalModelReqs = keys.reduce(function (a, k) { return a + vol.by[k].count; }, 0) + other || 1;
+  var segs = keys.map(function (k) {
+    var c = vol.by[k].count, mi = modelInfo(k);
+    return { name: mi.name, color: mi.color, value: c, pct: c / totalModelReqs * 100,
+             tipBody: fmtInt(c) + " requests · " + (c / totalModelReqs * 100).toFixed(1) + "%",
+             legendNote: (c / totalModelReqs * 100 < 0.1 ? "<0.1" : (c / totalModelReqs * 100).toFixed(c / totalModelReqs * 100 < 10 ? 1 : 0)) + "%" };
   });
+  if (other) segs.push({ name: "Other", color: "var(--other)", value: other, pct: other / totalModelReqs * 100,
+    tipBody: fmtInt(other) + " requests", legendNote: "<0.1%" });
 
-  // Port cards
-  var portsEl = document.getElementById("ports-container");
-  portsEl.innerHTML = "";
-  Object.entries(data.ports).forEach(function (entry) {
-    var port = entry[0], pm = entry[1];
-    var card = document.createElement("div");
-    card.className = "chart-container";
-    card.innerHTML =
-      '<div class="chart-title"></div>' +
-      '<div class="card-grid" style="margin-bottom:1rem">' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">Duration P50 / P95 / P99</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div></div>' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">TTFT P50 / P95 / P99</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div></div>' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">Decode TPS P50 / P95</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div></div>' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">Prefill TPS P50 / P95</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div></div>' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">Avg Prompt / Output Tokens</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div></div>' +
-      '<div class="card" style="padding:0.75rem"><div class="card-label">Cache Hit Rate</div>' +
-      '<div style="font-size:1.1rem;font-weight:600"></div>' +
-      '<div class="card-sub">Cached tokens / total prompt tokens</div></div>' +
-      "</div>";
-    card.querySelector(".chart-title").textContent =
-      pm.model + " (port " + port + ") — " + pm.count + " requests";
-    var values = card.querySelectorAll(".card > div:nth-child(2)");
-    var texts = [pm.dur, pm.ttft, pm.decode + " tok/s", pm.prefill + " tok/s",
-                pm.tokens, pm.cache];
-    card.querySelectorAll(".card").forEach(function (c, i) {
-      c.querySelector("div:nth-child(2)").textContent = texts[i];
-    });
-    portsEl.appendChild(card);
+  // per-model speed from the model servers' own logs (ports)
+  var perf = {};
+  Object.keys(MODELS).forEach(function (k) {
+    var port = MODELS[k].port;
+    var p = port && (d.ports || {})[port];
+    if (!p) return;
+    perf[k] = {
+      dur: parts(p.dur, parseDur), ttft: parts(p.ttft, parseDur),
+      decode: parts(p.decode, parseNum), cache: parseNum(String(p.cache).replace("%", ""))
+    };
   });
+  var maxDecode = Math.max.apply(null, Object.keys(perf).map(function (k) { return perf[k].decode[0] || 0; }).concat([1]));
+  var rows = keys.map(function (k) {
+    var mi = modelInfo(k), v = vol.by[k], p = perf[k];
+    var share = v.count / totalModelReqs * 100;
+    var cells = '<td class="name"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
+      '<td class="r">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
+      '<td class="r">' + esc(v.out) + '</td>';
+    if (p) {
+      cells += '<td class="r">' + fmtDur(p.dur[0]) + ' <small>slowest 5%: ' + fmtDur(p.dur[1]) + '</small></td>' +
+        '<td class="r">' + fmtDur(p.ttft[0]) + '</td>' +
+        '<td><div class="minibar"><div class="t"><i style="width:' + (p.decode[0] / maxDecode * 100) + '%"></i></div><div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
+        '<td><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
+    } else {
+      cells += '<td class="r muted" colspan="4">no speed data yet</td>';
+    }
+    return '<tr>' + cells + '</tr>';
+  }).join("");
 
-  // Hourly traffic
-  buildHistogram("hourly-hist", "hourly-histLabels",
-    Object.assign({}, data.hourly, { color: "#60a5fa" }));
+  html += '<div class="card"><header><h2>Models</h2><div class="lede">How requests split across the models, and how fast each one answers</div></header>' +
+    segmented(segs, true) + legend(segs) +
+    '<div class="spacer"></div><div class="tablewrap"><table><thead><tr>' +
+    '<th>Model</th><th class="r">Requests</th><th class="r">Tokens out</th><th class="r">Typical answer</th><th class="r">First word</th><th>Writing speed</th><th>Prompt reuse</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="foot"><b style="color:var(--text2)">First word</b> is how long until the answer starts appearing. ' +
+    '<b style="color:var(--text2)">Writing speed</b> is the median tokens per second once it starts. ' +
+    '<b style="color:var(--text2)">Prompt reuse</b> is the share of each prompt the server already had cached, so it skipped reading it again. ' +
+    'Speed columns come from the model servers\' own logs; request counts come from the router.</div></div>';
 
-  // User table
-  var tbody = document.getElementById("user-tableBody");
-  tbody.innerHTML = "";
-  users.forEach(function (u) {
-    var tr = document.createElement("tr");
-    [u.label, u.requests, u.out, u.prompt, u.avgDur, u.waitP50, u.models]
-      .forEach(function (v, idx) {
-        var td = document.createElement("td");
-        if (idx === 0) {
-          var b = document.createElement("strong");
-          b.textContent = v;
-          td.appendChild(b);
-        } else {
-          td.textContent = v;
-        }
-        tr.appendChild(td);
-      });
-    tbody.appendChild(tr);
+  // ================= responsiveness =================
+  var waitSegs = [
+    { name: "Started straight away", color: "#3987e5", value: instant, pct: instant / qTotal * 100 },
+    { name: "Waited a few seconds", color: "#86b6ef", value: shortWait, pct: shortWait / qTotal * 100 },
+    { name: "Waited 9 s or more", color: "#cde2fb", value: longWait, pct: longWait / qTotal * 100 }
+  ].map(function (s) {
+    s.tipBody = fmtInt(s.value) + " requests · " + s.pct.toFixed(1) + "%";
+    s.legendNote = (s.pct < 0.1 ? "<0.1" : s.pct.toFixed(s.pct < 10 ? 1 : 0)) + "%";
+    return s;
   });
+  var dh = ((d.duration || {}).hist || {});
+  var dvals = dh.values || [], dlabs = dh.labels || [];
+  var dtotal = dvals.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var durItems = dvals.map(function (v, i) {
+    var lo = +dlabs[i], last = i === dvals.length - 1, hi = lo + (+dlabs[1] - +dlabs[0] || 2);
+    return { label: last ? lo + "s+" : lo + "s", value: v,
+             tip: [last ? lo + " s or longer" : lo + "–" + hi + " s", fmtInt(v) + " requests · " + (v / dtotal * 100).toFixed(1) + "%"] };
+  });
+  var under10 = 0;
+  dvals.forEach(function (v, i) { if (+dlabs[i] < 10) under10 += v; });
 
-  // Duration histogram
-  buildHistogram("duration-hist", "duration-histLabels",
-    Object.assign({}, data.duration.hist, { unit: "s", color: "#34d399" }));
+  html += '<div class="twocol">' +
+    '<div class="card"><header><h2>Waiting in line</h2><div class="lede">How long a request waited before the host started on it</div></header>' +
+      '<div class="bigstat">' + pctInstant.toFixed(0) + '%<small>started straight away</small></div><div class="spacer"></div>' +
+      segmented(waitSegs, false) + legend(waitSegs) +
+      '<div class="facts"><span>Median wait <b>' + esc(d.queue.p50) + '</b></span><span>Slowest 5% waited <b>' + esc(d.queue.p95) +
+      '</b></span><span>Longest <b>' + esc(d.queue.max) + '</b></span></div>' +
+      '<div class="foot" style="margin-top:1rem">Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly waits for a model to load.</div></div>' +
+    '<div class="card"><header><h2>How long answers take</h2><div class="lede">Time for the model to finish one request · ' +
+      Math.round(under10 / dtotal * 100) + '% finish within 10 s</div></header>' +
+      columns(durItems, { aria: "Distribution of request durations", every: 5 }) +
+      '<details><summary>Table view</summary><table><thead><tr><th>Duration</th><th class="r">Requests</th></tr></thead><tbody>' +
+      durItems.map(function (x) { return '<tr><td>' + esc(x.label) + '</td><td class="r">' + fmtInt(x.value) + '</td></tr>'; }).join("") +
+      '</tbody></table></details></div>' +
+    '</div>';
 
-  // Footer
-  setText("footer", "Generated " + data.generated_at +
-    " · MTPLX Shared Model Server · 128 GB MacBook · 5 Models · FIFO Queue Router");
+  html += '<div class="foot">Server logs since ' + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
+          ' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.</div>';
 
-  // Re-measure height now that charts exist (see auto-height script below)
+  app.innerHTML = html;
   postHeight();
 }
 
-function showError(message) {
-  setText("subtitle", message);
+function showError(msg) {
+  $("#app").innerHTML = '<div class="err">' + esc(msg) + '</div>';
   postHeight();
 }
 
-// ── load data, then render, then report height ────────────────────────────
-// Fetch from the host's route with an absolute URL so this works even when
-// stats.html itself is served from GitHub Pages — which only ever has the
-// committed formatting, never the generated stats.json. serve_site.py on
-// 8198 sends Access-Control-Allow-Origin: *, so cross-origin is fine.
-fetch("https://mtplx-host.taild96075.ts.net/status/stats.json", { cache: "no-store" })
-  .then(function (r) {
+// ───────────────────────────── load ─────────────────────────────
+// Absolute URL so this works when stats.html itself comes from GitHub Pages,
+// which only has the committed formatting, never the generated stats.json.
+// serve_site.py (8198) sends Access-Control-Allow-Origin: *.
+var DATA_URL = "https://mtplx-host.taild96075.ts.net/status/stats.json";
+function load(url) {
+  return fetch(url, { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
+  });
+}
+load(DATA_URL)
+  .catch(function (e) {
+    // Local preview: fall back to a stats.json next to this file.
+    if (location.protocol === "file:" || /^(localhost|127\.)/.test(location.hostname)) return load("stats.json");
+    throw e;
   })
   .then(render)
   .catch(function (e) {
     showError("No stats data available yet — the host generates stats.json from its logs. (" + e.message + ")");
   });
 
-// ── auto-height: report our real content height to the embedding page so
-// the dashboard scrolls with the host page instead of in a fixed-height
-// window ────────────────────────────────────────────────────────────────────
+// ── auto-height: report our real content height to the embedding page so the
+// dashboard scrolls with the host page instead of in a fixed-height window.
+// Use the <body> box: it tracks the real content height and shrinks when
+// content shrinks; documentElement stretches to the viewport and would ratchet.
 function contentHeight() {
   var b = document.body;
   if (!b) return 0;
-  // Use the <body> box: it tracks the real content height and shrinks
-  // when content shrinks. documentElement (the <html> root) stretches to
-  // the viewport, so including it lets the height ratchet up past the
-  // content and never come back down, leaving empty space below.
   var h = Math.ceil(b.getBoundingClientRect().height);
   if (!h || h < 1) h = b.scrollHeight || 0;
   return h;
@@ -812,6 +580,5 @@ window.addEventListener("load", function () {
 });
 window.addEventListener("resize", postHeight);
 </script>
-
 </body>
 </html>
