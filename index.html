@@ -281,6 +281,10 @@
         <p class="sub">Download the <code>.ps1</code> file, open PowerShell, then:</p>
         <pre><code id="cmd-win"></code></pre>
         <button class="copy" data-target="cmd-win">📋 Copy</button>
+        <p class="sub">If Windows says the script "is not digitally signed", run
+        <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
+        from the internet are blocked by default), or run it once with
+        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
       </div>
     </div>
 
@@ -307,6 +311,10 @@ chmod +x mtplx-client-install.sh
         <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
 .\mtplx-client-install.ps1 -Update</code></pre>
         <button class="copy" data-target="cmd-win-update">📋 Copy</button>
+        <p class="sub">If Windows says the script "is not digitally signed", run
+        <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
+        from the internet are blocked by default), or run it once with
+        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
       </div>
     </div>
     <div class="learn">
