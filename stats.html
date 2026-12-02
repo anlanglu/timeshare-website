@@ -515,6 +515,55 @@ function render(d) {
       '</tbody></table></details></div>' +
     '</div>';
 
+  // ================= request sizes =================
+  var cx = d.context;
+  if (cx && cx.count > 0) {
+    var cxItems = cx.labels.map(function (lab, i) {
+      var v = cx.buckets[i];
+      return { label: lab, value: v, tip: [lab + " tokens", fmtInt(v) + " requests · " + (v / cx.count * 100).toFixed(1) + "%"] };
+    });
+    var cxNames = Object.keys(cx.models).sort(function (a, b) { return cx.models[b].n - cx.models[a].n; });
+    var tk = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); };
+    html += '<div class="card"><header><h2>How much each request carries</h2><div class="lede">Size of the conversation sent with each request (tokens), since ' +
+        esc(cx.since) + ' · ' + fmtInt(cx.count) + ' requests</div></header>' +
+      columns(cxItems, { aria: "Requests by prompt size", every: 1 }) +
+      '<div class="facts"><span>Model had to load <b>' + fmtInt(cx.coldStarts) + '</b> times</span><span>Other models stopped to make room <b>' +
+        fmtInt(cx.evictions) + '</b> times</span><span>Requests with images <b>' + fmtInt(cx.withImages) + '</b></span></div>' +
+      '<details open><summary>By model</summary><table><thead><tr><th>Model</th><th class="r">Requests</th><th class="r">Typical</th>' +
+      '<th class="r">Largest 5%</th><th class="r">Largest</th><th class="r">Limit</th><th class="r">Near limit</th><th class="r">Reused from cache</th></tr></thead><tbody>' +
+      cxNames.map(function (m) {
+        var x = cx.models[m];
+        return '<tr><td>' + esc(m) + '</td><td class="r">' + fmtInt(x.n) + '</td><td class="r">' + tk(x.p50) + '</td><td class="r">' + tk(x.p95) +
+          '</td><td class="r">' + tk(x.max) + '</td><td class="r">' + tk(x.limit) + '</td><td class="r">' + fmtInt(x.over80) +
+          '</td><td class="r">' + (x.cachePct == null ? "—" : x.cachePct + "%") + '</td></tr>';
+      }).join("") + '</tbody></table></details>' +
+      '<div class="foot" style="margin-top:1rem">“Near limit” counts requests that used 80% or more of the model’s context window. If it stays at zero for a model, its window is larger than anyone needs.</div></div>';
+  }
+
+  // ================= host load =================
+  var hs = d.host;
+  if (hs && hs.hours && hs.hours.length) {
+    var hLabel = function (h) { return h.slice(5, 10) + " " + h.slice(11, 13) + "h"; };
+    var memItems = hs.hours.map(function (h, i) {
+      return { label: hLabel(h), value: hs.memUsedPeak[i], tip: [hLabel(h) + " (UTC)", "Memory in use: peak " + hs.memUsedPeak[i] + " GB · average " + hs.memUsedAvg[i] + " GB · reserved by router, peak " + hs.reservedPeak[i] + " GB"] };
+    });
+    var gpuItems = hs.hours.map(function (h, i) {
+      return { label: hLabel(h), value: hs.gpuAvg[i], tip: [hLabel(h) + " (UTC)", "GPU busy: average " + hs.gpuAvg[i] + "% · peak " + hs.gpuPeak[i] + "% · CPU average " + hs.cpuAvg[i] + "%"] };
+    });
+    var every2 = Math.max(1, Math.round(hs.hours.length / (narrow ? 4 : 8)));
+    var sm = hs.summary;
+    html += '<div class="twocol">' +
+      '<div class="card"><header><h2>Memory in use</h2><div class="lede">Peak GB each hour, out of ' + hs.ramGb + ' GB · ' + esc(hs.chip) + '</div></header>' +
+        columns(memItems, { aria: "Memory in use per hour", every: every2 }) +
+        '<div class="facts"><span>Highest <b>' + sm.memUsedMax + ' GB</b></span><span>95% of the time under <b>' + sm.memUsedP95 +
+        ' GB</b></span><span>Swap peak <b>' + sm.swapMax + ' GB</b></span><span>Memory-pressure warnings <b>' + fmtInt(sm.pressureSamples) + '</b></span></div></div>' +
+      '<div class="card"><header><h2>GPU busy</h2><div class="lede">Average % each hour · busy with a request ' + sm.busyPct + '% of the time</div></header>' +
+        columns(gpuItems, { aria: "GPU busy per hour", every: every2 }) +
+        '<div class="facts"><span>Router reservation peak <b>' + sm.reservedMax + (sm.budget ? ' of ' + sm.budget : '') + ' GB</b></span><span>Throttled by heat <b>' +
+        fmtInt(sm.throttledSamples) + '</b> samples</span></div></div>' +
+      '</div>';
+  }
+
   html += '<div class="foot">Server logs since ' + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
           ' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.</div>';
 
