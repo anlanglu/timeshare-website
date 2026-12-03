@@ -166,9 +166,6 @@
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh">Download for macOS (.sh)</a>
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1">Download for Windows (.ps1)</a>
       </div>
-      <!-- TEMP test build: remove this block once v2026-12-02-2256 is promoted to "latest" (gh release edit v2026-12-02-2256 --prerelease=false --latest) -->
-      <div class="sub"><b>Windows test build.</b> If the Windows installer above stopped with a Python error, or you were asked to test the fix, use this one instead. It checks for a real Python 3 and installs it for you if missing. Everything else (the commands below, your key) is the same.</div>
-      <div class="btns"><a class="btn" href="https://github.com/anlanglu/mtplx-client/releases/download/v2026-12-02-2256/mtplx-client-install.ps1">Download Windows test build (.ps1)</a></div>
     </div>
 
     <div class="card">
@@ -227,7 +224,7 @@ chmod +x mtplx-client-install.sh
       </div>
     </div>
     <div class="card">
-      <p>The installer installs Tailscale and OpenCode, adds all six MTPLX
+      <p>The installer installs Tailscale and OpenCode (and, on Windows, Python if it is missing), adds all six MTPLX
       providers plus the host-side image, video and 3D plugins to your OpenCode config,
       and verifies the connection. Use <code>--fresh</code> /
       <code>-Fresh</code> for a clean MTPLX-only config, or omit it to merge
