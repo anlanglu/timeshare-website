@@ -303,6 +303,8 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 
 .stages { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .stage { padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; background: var(--panel2); color: var(--muted); border: 1px solid transparent; }
+button.stage { font: inherit; font-size: 0.78rem; cursor: pointer; min-height: 32px; }
+button.stage:hover { color: var(--text); border-color: var(--grid); }
 .stage.done { color: var(--text2); }
 .stage.on { color: var(--text); background: rgba(57,135,229,.18); border-color: var(--accent); font-weight: 650; }
 

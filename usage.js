@@ -423,7 +423,9 @@ function render(d, mount) {
   }
 
   html += '<div class="foot">Server logs since ' + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
-          ' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.</div>';
+          ' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.' +
+          (d.enhancer && d.enhancer.calls ? ' Automatic prompt rewrites (image enhancer): ' + fmtInt(d.enhancer.calls) + ' calls, excluded from request counts.' : '') +
+          '</div>';
 
   app.innerHTML = html;
   if (api.onRender) api.onRender();
