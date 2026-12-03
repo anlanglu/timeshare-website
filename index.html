@@ -31,6 +31,7 @@
   <button class="tab active" data-tab="live" role="tab"><span class="long">Live Status</span><span class="short">Live</span></button>
   <button class="tab" data-tab="stats" role="tab"><span class="long">Usage Stats</span><span class="short">Usage</span></button>
   <button class="tab" data-tab="setup" role="tab"><span class="long">Client Setup</span><span class="short">Setup</span></button>
+  <button class="tab" data-tab="learn" role="tab"><span class="long">How it works</span><span class="short">How</span></button>
 </div></div></nav>
 
 <main class="wrap">
@@ -252,13 +253,93 @@ chmod +x mtplx-client-install.sh
       and retry.</p>
     </div>
   </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="panel" id="panel-learn" hidden>
+    <div class="top"><h1>How it works</h1><div class="range">a hands-on tour, about five minutes</div></div>
+
+    <div class="card">
+      <header><h2>One Mac, many models</h2></header>
+      <p>Everything on this site runs on a single laptop-class Mac with 128 GB of memory. Language models are big: each one has to sit in that memory to answer, and several friends want different models at the same time. Most of this system exists to share that one pool of memory fairly, so that nobody’s request breaks someone else’s. Tap and drag the pieces below to see how.</p>
+    </div>
+
+    <div class="card">
+      <header><h2>The parts</h2><div class="lede">Tap a part to see what it does and where to watch it on this site.</div></header>
+      <div id="learn-map"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Follow one request</h2><div class="lede">From pressing enter to the log line, step by step.</div></header>
+      <div id="learn-journey"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>The memory budget</h2><div class="lede">The router may use 100 GB of the Mac’s 128 GB for models; the rest is left for macOS and everything else. Send requests and watch it make room, keep order and say no.</div></header>
+      <div id="learn-memory"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>What a conversation costs</h2><div class="lede">Besides the model itself, every request reserves memory that grows with how much text is in the conversation.</div></header>
+      <div id="learn-context"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Why the first word can be slow</h2><div class="lede">A model first reads everything it was sent, then writes. Reading a long conversation from scratch takes a while; a follow-up is quick because the server remembers it.</div></header>
+      <div id="learn-speed"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Images, video and 3D</h2><div class="lede">These are jobs, not chats, and they are much heavier.</div></header>
+      <div class="cast">
+        <div class="cast-i"><b>Image</b><span class="muted small">about 20–30 s once running</span><p>Draws a picture from a description, or edits pictures you give it. Needs about 52 GB set aside while it runs.</p></div>
+        <div class="cast-i"><b>3D</b><span class="muted small">about 1–2.5 min</span><p>Turns one picture into a 3D model file. Needs 24–37 GB, depending on the quality you choose.</p></div>
+        <div class="cast-i"><b>Video</b><span class="muted small">a 5-second clip takes 2–2.5 hours</span><p>The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs.</p></div>
+      </div>
+      <p class="muted small" style="margin-top:.8rem">Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way.</p>
+    </div>
+
+    <div class="card">
+      <header><h2>The models today</h2><div class="lede">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
+      <div class="cast">
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i>Qwen3.5 9B</b><span class="muted small">17 GB · 128k window</span><p>Small and quick. Good for light questions, and small enough to sit next to other work.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window</span><p>A denser model that reads long prompts slowly: a cold 128k conversation takes about four minutes to read.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window</span><p>A “mixture of experts”: it holds 35 billion parameters but only uses about 3 billion per word, so it is fast for its size. It thinks before it answers.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window</span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i>Flash-Next 125B</b><span class="muted small">87 GB · 96k window</span><p>The largest. It needs nearly the whole budget, so loading it means stopping the other models.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i>Flash-Next Uncensored</b><span class="muted small">71.5 GB · 256k window</span><p>A Flash-Next variant with a very long window that can also look at images.</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><h2>Words you will meet</h2></header>
+      <details><summary>Token</summary><p>A piece of text, a bit under a word on average; a long word like “tokenization” is often two or three. Models read and write in tokens, and sizes and speeds are measured in them.</p></details>
+      <details><summary>Context window</summary><p>The most tokens a model can look at in one conversation: your messages, its answers and any files or tool output. Past it, the model cannot continue the same conversation.</p></details>
+      <details><summary>Prefill and decode</summary><p>Prefill is the model reading your conversation. Decode is it writing the answer, one token at a time. Prefill is fast per token but there may be a lot to read; decode is slower per token.</p></details>
+      <details><summary>KV cache (“conversation memory”)</summary><p>Numbers the model keeps for every token it has read so it does not re-read the whole conversation for each new word. It is the part of memory that grows with conversation length.</p></details>
+      <details><summary>Prompt reuse</summary><p>When a follow-up starts with the same text as a recent request, the server skips re-reading that part. Follow-ups in a long session can be ten to a hundred times faster than the first message.</p></details>
+      <details><summary>Eviction</summary><p>Stopping a loaded model to free its memory. The router evicts the model that was used longest ago, and only one that is not answering anyone. An idle model is also stopped after 15 minutes.</p></details>
+      <details><summary>Lease</summary><p>A temporary claim on memory. Image, video and 3D jobs take a lease before they start and give it back when they finish.</p></details>
+      <details><summary>Quantization</summary><p>Storing a model’s numbers with fewer bits (for example 8 or 4 instead of 16), so it takes a half to a quarter of the memory for a small loss in quality. That is how a 125-billion-parameter model fits in 87 GB.</p></details>
+      <details><summary>First-in, first-out (FIFO)</summary><p>Requests are served in the order they arrive, no matter who sent them. A request that needs a model that is still loading can make the ones behind it wait.</p></details>
+    </div>
+
+    <div class="card">
+      <header><h2>See it for real</h2><div class="lede">Everything above is live on this site.</div></header>
+      <div class="btns">
+        <button type="button" class="btn" data-goto="live">Live Status: the queue and memory right now</button>
+        <button type="button" class="btn" data-goto="stats">Usage Stats: who uses what, and how fast</button>
+        <button type="button" class="btn" data-goto="setup">Client Setup: connect your own OpenCode</button>
+      </div>
+    </div>
+  </section>
 </main>
 
 <div id="tip" role="tooltip"></div>
 <script src="usage.js"></script>
+<script src="learn.js"></script>
 <script>
 // ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
-var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup" };
+var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn" };
 var usageStarted = false;
 function showTab(name, pushHash) {
   document.querySelectorAll('.tab').forEach(function(b) {
@@ -266,20 +347,27 @@ function showTab(name, pushHash) {
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  ['live', 'stats', 'setup'].forEach(function(t) {
+  ['live', 'stats', 'setup', 'learn'].forEach(function(t) {
     document.getElementById('panel-' + t).hidden = t !== name;
   });
   if (name === 'stats' && !usageStarted) {
     usageStarted = true;
     MtplxUsage.start(document.getElementById('usage-root'));
   }
-  if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name));
+  if (name === 'learn') MtplxLearn.start();
+  if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name === 'learn' ? 'how' : name));
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('.tab').forEach(function(btn) {
   btn.addEventListener('click', function() { showTab(btn.dataset.tab, true); });
 });
 if (TABS[location.hash.slice(1)]) showTab(TABS[location.hash.slice(1)], false);
+
+// buttons inside the page that jump to another tab
+document.addEventListener('click', function(e) {
+  var g = e.target.closest ? e.target.closest('[data-goto]') : null;
+  if (g) showTab(g.dataset.goto, true);
+});
 
 // ---- helpers ----
 function esc(s) {
