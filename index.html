@@ -113,7 +113,7 @@
     <div class="card">
       <header>
         <h2>Queue right now</h2>
-        <div class="lede">Requests are served strictly first-in-first-out: nobody can jump the line, no matter who they are. Users are shown by initials here.</div>
+        <div class="lede">Chat requests are served strictly first-in-first-out: nobody can jump the line. Image, video and 3D jobs run one at a time in their own queues and take turns between users, so one person’s backlog doesn’t make everyone else wait for all of it. A chat request doesn’t queue behind a backlog of jobs, only the one already running. Users are shown by initials.</div>
       </header>
       <div id="queue-table"><div class="empty">No requests waiting — the queue is empty.</div></div>
     </div>
@@ -402,11 +402,24 @@ async function refresh() {
       document.getElementById('overall-text').textContent = 'Unreachable: ' + (data.error || 'unknown');
       return;
     }
-    var q = data.queue || [];
-    var waited = q.length ? Math.max.apply(null, q.map(function(x) { return x.waiting_s || 0; })) : 0;
+    // Image / video / 3D jobs wait in their own services' queues, not the
+    // router's. Fold them into the same tables so nothing hides.
+    var MEDIA_LABEL = { image: 'Image generation', video: 'Video generation', '3d': '3D generation' };
+    var mediaQueued = [], mediaRunning = [];
+    Object.entries(data.media || {}).forEach(function(e) {
+      var n = 0;
+      (e[1].jobs || []).forEach(function(j) {
+        var row = { client: j.client, label: MEDIA_LABEL[e[0]] || e[0], age_s: j.age_s || 0 };
+        if (j.status === 'running') { row.age_s = e[1].held_s != null ? e[1].held_s : 0; mediaRunning.push(row); }
+        else { row.pos = ++n; mediaQueued.push(row); }
+      });
+    });
+    var chatQ = data.queue || [];
+    var q = chatQ.concat(mediaQueued);
+    var waited = q.length ? Math.max.apply(null, q.map(function(x) { return x.waiting_s != null ? x.waiting_s : (x.age_s || 0); })) : 0;
     var models = Object.values(data.models || {});
     var loading = models.some(function(m) { return m.status === 'loading'; });
-    var running = models.reduce(function(t, m) { return t + (m.active || 0); }, 0);
+    var running = models.reduce(function(t, m) { return t + (m.active || 0); }, 0) + mediaRunning.length;
 
     // "Idle" must mean nothing in flight — a model with active requests or a
     // load in progress is NOT idle, even with an empty queue.
@@ -417,7 +430,8 @@ async function refresh() {
     else setBadge('ok', 'Healthy — ' + q.length + ' queued');
 
     document.getElementById('queue-count').textContent = q.length;
-    document.getElementById('queue-sub').textContent = q.length ? 'requests waiting' : 'nothing waiting';
+    document.getElementById('queue-sub').textContent = !q.length ? 'nothing waiting'
+      : mediaQueued.length ? chatQ.length + ' chat · ' + mediaQueued.length + ' image/video/3D' : 'requests waiting';
     document.getElementById('longest-wait').textContent = q.length ? fmtTime(waited) : '—';
 
     var used = data.used_gb || 0, budget = data.budget_gb || 1;
@@ -470,13 +484,14 @@ async function refresh() {
     } else {
       qt.innerHTML = '<table class="rt"><thead><tr><th>Position</th><th>User</th><th>Model</th><th class="r">Tokens</th><th class="r">Waiting</th></tr></thead><tbody>' +
         q.map(function(x, i) {
-          return '<tr><td class="title" data-label="Position">#' + (i + 1) + '</td>' +
-            '<td data-label="User"><strong>' + esc(x.client || '?') + '</strong></td><td data-label="Model">' + esc(x.model) + '</td>' +
-            '<td class="r" data-label="Tokens">' + esc(x.tokens) + '</td><td class="r" data-label="Waiting">' + fmtTime(x.waiting_s) + '</td></tr>';
+          var media = x.label != null;
+          return '<tr><td class="title" data-label="Position">' + (media ? esc(x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1)) + '</td>' +
+            '<td data-label="User"><strong>' + esc(x.client || '?') + '</strong></td><td data-label="Model">' + esc(media ? x.label : x.model) + '</td>' +
+            '<td class="r" data-label="Tokens">' + (media ? '—' : esc(x.tokens)) + '</td><td class="r" data-label="Waiting">' + fmtTime(media ? x.age_s : x.waiting_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
-    var active = data.active || [];
+    var active = (data.active || []).concat(mediaRunning);
     var at = document.getElementById('active-table');
     if (active.length === 0) {
       at.innerHTML = '<div class="empty">Nothing running right now — no requests in flight.</div>';
@@ -484,8 +499,8 @@ async function refresh() {
       at.innerHTML = '<table class="rt"><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th class="r">Running for</th></tr></thead><tbody>' +
         active.map(function(x) {
           return '<tr><td class="title" data-label="User"><strong>' + esc(x.client || '?') + '</strong></td>' +
-            '<td data-label="Model">' + esc(x.model) + '</td><td data-label="Endpoint">' + esc(x.path || '') + '</td>' +
-            '<td class="r" data-label="Running for">' + fmtTime(x.running_s) + '</td></tr>';
+            '<td data-label="Model">' + esc(x.label || x.model) + '</td><td data-label="Endpoint">' + esc(x.label ? 'job' : (x.path || '')) + '</td>' +
+            '<td class="r" data-label="Running for">' + fmtTime(x.label ? x.age_s : x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
