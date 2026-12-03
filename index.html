@@ -33,6 +33,7 @@
   <button class="tab" data-tab="setup" role="tab"><span class="long">Client Setup</span><span class="short">Setup</span></button>
   <button class="tab" data-tab="learn" role="tab"><span class="long">How it works</span><span class="short">How</span></button>
   <button class="tab" data-tab="media" role="tab"><span class="long">Images, video &amp; 3D</span><span class="short">Media</span></button>
+  <button class="tab" data-tab="privacy" role="tab"><span class="long">Privacy &amp; security</span><span class="short">Privacy</span></button>
 </div></div></nav>
 
 <main class="wrap">
@@ -401,15 +402,74 @@ chmod +x mtplx-client-install.sh
       <details><summary>How many jobs can I queue?</summary><p>Up to 8 queued or running per person for images and 3D, and 2 for video. There is no limit on the line as a whole; jobs take turns between people.</p></details>
     </div>
   </section>
+
+  <section class="panel" id="panel-privacy" hidden>
+    <div class="top"><h1>Privacy &amp; security</h1><div class="range">what the host keeps, how it is locked, and when it is deleted</div></div>
+
+    <div class="card">
+      <header><h2>The short version</h2></header>
+      <p>Your <b>chat</b> lives on your own computer. For <b>pictures, video and 3D</b>, your prompt, anything you attach and the result are <b>locked with a key made from your own API key</b> as soon as the job finishes, and then <b>deleted</b> soon after. Lucky and Sourdough run the host, and the host cannot unlock a finished job without your key.</p>
+      <div class="kpis four" style="margin-top:1rem">
+        <div class="kpi"><div class="label">Locked</div><div class="value">on finish</div><div class="sub">prompt, attached pictures and result</div></div>
+        <div class="kpi"><div class="label">Deleted</div><div class="value">1 hour</div><div class="sub">after you download the result</div></div>
+        <div class="kpi"><div class="label">At most</div><div class="value">48 hours</div><div class="sub">after it finished, even if never downloaded</div></div>
+        <div class="kpi"><div class="label">Chat cache</div><div class="value">48 hours</div><div class="sub">after last use</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><h2>Follow one job</h2><p class="lede">Tap a step to see what is on the host’s disk at that moment.</p></header>
+      <div id="privacy-follow"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>How the lock works</h2></header>
+      <ol class="pipe">
+        <li><b>Your key makes a key pair</b><span>Your API key is turned, with a standard one-way recipe (HKDF), into a private key and a public key. The host stores only a fingerprint (a hash) of your API key, and that cannot be turned back into either one.</span></li>
+        <li><b>The host keeps the public half</b><span>When you send a job, only the public half is saved with it. A public key can lock things but cannot unlock them.</span></li>
+        <li><b>Finished jobs are locked with it</b><span>Each file gets its own fresh lock (X25519 and AES-256-GCM, the same family used by modern messaging apps and web browsers).</span></li>
+        <li><b>Your key opens it</b><span>When your agent downloads the result, your key rebuilds the private half for that one request. Nobody else’s key works, and neither does the admin key.</span></li>
+      </ol>
+      <p class="muted small" style="margin-top:.7rem">You do not have to do anything: your agent already sends your key with every request, and the host does the locking and unlocking. Keep your key private, because it is the only thing that opens your finished jobs.</p>
+    </div>
+
+    <div class="card">
+      <header><h2>Where each kind of data goes</h2></header>
+      <div class="scroll"><table>
+        <thead><tr><th>What</th><th>Kept for</th><th>Protection</th></tr></thead>
+        <tbody>
+          <tr><td>Chat messages</td><td>Not kept. They live on your computer and are sent with each request.</td><td>Travels over Tailscale (encrypted). No transcript on the host.</td></tr>
+          <tr><td>Chat speed-up cache (the model’s memory of a long conversation) and recent reply text</td><td>48 hours after last use, then deleted</td><td>Private folder; <b>not</b> locked with your key (the model needs it to resume quickly)</td></tr>
+          <tr><td>Image, video and 3D: prompt, attached pictures, result</td><td>Deleted 1 hour after you download, or 48 hours after it finished</td><td>Plain while queued or running; <b>locked to your key</b> once finished</td></tr>
+          <tr><td>Job details everyone sees on this site: who (initials), model, size, times</td><td>With the job, then deleted; usage totals are kept</td><td>No prompts and no pictures, ever</td></tr>
+          <tr><td>Usage log</td><td>Kept, for the Usage tab</td><td>Key name, model, token counts, timings. No message text.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <header><h2>What this does not do</h2></header>
+      <p>We would rather say this plainly than oversell it.</p>
+      <details><summary>The host has to read your prompt to answer it</summary><p>The model reads your prompt, and the host sees your key when it handles a request. Someone who controls the running host software could read requests as they arrive. The locking limits what <b>stays behind</b> on the machine; it does not make the host blind.</p></details>
+      <details><summary>Queued and running jobs are not locked yet</summary><p>From the moment you send a job until it finishes, the prompt and any attached pictures are ordinary files in a folder that only the host’s account can open. A long queue means a longer window. The Mac’s disk is encrypted when it is switched off (FileVault).</p></details>
+      <details><summary>Some details stay readable</summary><p>The name of the key that owns a job, its size, model, seed and times stay readable, because the queue and this site need them.</p></details>
+      <details><summary>Chat caches are not locked with your key</summary><p>They are deleted 48 hours after last use, but while they exist they hold the conversation in the model’s own format. They are not locked, because the model needs them instantly.</p></details>
+      <details><summary>Lose your key, lose old results</summary><p>Finished jobs only open with the key that made them. A new key cannot open them. They would be deleted within 48 hours anyway.</p></details>
+      <details><summary>Can Lucky or Sourdough see my pictures?</summary><p>Not from a finished job on disk: the admin key gets a refusal. They run the host, so in principle they could change the software to look at requests as they arrive, the same trust you place in any service you send a prompt to. If that matters for something, ask them.</p></details>
+      <p class="muted small" style="margin-top:.8rem">Full technical description: <code>SECURITY.md</code> in the mtplx-host repository, with the code in <code>mtplx_vault.py</code>.</p>
+    </div>
+  </section>
+
 </main>
 
 <div id="tip" role="tooltip"></div>
 <script src="usage.js"></script>
 <script src="learn.js"></script>
 <script src="media.js"></script>
+<script src="privacy.js"></script>
 <script>
 // ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
-var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn", media: "media" };
+var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn", media: "media", privacy: "privacy" };
 var usageStarted = false;
 function showTab(name, pushHash) {
   document.querySelectorAll('.tab').forEach(function(b) {
@@ -417,7 +477,7 @@ function showTab(name, pushHash) {
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  ['live', 'stats', 'setup', 'learn', 'media'].forEach(function(t) {
+  ['live', 'stats', 'setup', 'learn', 'media', 'privacy'].forEach(function(t) {
     document.getElementById('panel-' + t).hidden = t !== name;
   });
   if (name === 'stats' && !usageStarted) {
@@ -426,6 +486,7 @@ function showTab(name, pushHash) {
   }
   if (name === 'learn') MtplxLearn.start();
   if (name === 'media') MtplxMedia.start();
+  if (name === 'privacy') MtplxPrivacy.start();
   if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name === 'learn' ? 'how' : name));
   window.scrollTo(0, 0);
 }

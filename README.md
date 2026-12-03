@@ -6,10 +6,10 @@ lives in `~/repos/mtplx-host`.
 
 ## Files
 
-- `index.html` — the status page: five tabs (Live Status, Usage Stats, Client
-  Setup, How it works, Images/video/3D) in one document. Polls `status.json` every 30 s; the Usage tab is
+- `index.html` — the status page: six tabs (Live Status, Usage Stats, Client
+  Setup, How it works, Images/video/3D, Privacy &amp; security) in one document. Polls `status.json` every 30 s; the Usage tab is
   rendered in place (no iframe) and loads `stats.json` the first time it is
-  opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`, `#how`, `#media`).
+  opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`, `#how`, `#media`, `#privacy`).
 - `app.css` — the one stylesheet for every tab. Start here for look and feel.
   Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
   code blocks wrap), and tables marked `class="rt"` become stacked cards under
@@ -64,3 +64,4 @@ Source of truth is this repo (for formatting) — edit `index.html`,
 `app.css` or `usage.js`, commit, and push; the host's sync job pulls it in within
 ~10 minutes. Don't edit generated data (`status.json`, `stats.json`)
 anywhere; it comes from the host's logs.
+- `privacy.js` — the Privacy tab’s “follow one job” stepper. The tab mirrors `mtplx-host/SECURITY.md`; update both together (numbers: 48 h cap, 1 h after download).

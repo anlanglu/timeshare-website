@@ -81,6 +81,8 @@ h2 { font-size: 1.05rem; font-weight: 650; }
 @media (min-width: 640px) { .tab { flex: 0 0 auto; padding: 0.6rem 1.4rem; } }
 .tab .short { display: none; }
 @media (max-width: 520px) { .tab .long { display: none; } .tab .short { display: inline; } }
+.tab { white-space: nowrap; }
+@media (max-width: 520px) { .tab { font-size: 0.85rem; padding-left: 0.2rem; padding-right: 0.2rem; } }
 
 main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .panel[hidden] { display: none; }
@@ -412,3 +414,4 @@ ol.pipe li b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font
 ol.pipe li code { margin: 0.2rem 0; }
 ol.pipe li span { display: block; font-size: 0.84rem; color: var(--text2); }
 #panel-media details code, #panel-media p code { background: var(--panel2); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.82rem; }
+@media (max-width: 380px) { .tabs { gap: 0.05rem; } .tab { flex: 1 1 auto; font-size: 0.78rem; padding-left: 0.1rem; padding-right: 0.1rem; } }
