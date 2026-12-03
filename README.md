@@ -6,10 +6,10 @@ lives in `~/repos/mtplx-host`.
 
 ## Files
 
-- `index.html` — the status page: four tabs (Live Status, Usage Stats, Client
-  Setup, How it works) in one document. Polls `status.json` every 30 s; the Usage tab is
+- `index.html` — the status page: five tabs (Live Status, Usage Stats, Client
+  Setup, How it works, Images/video/3D) in one document. Polls `status.json` every 30 s; the Usage tab is
   rendered in place (no iframe) and loads `stats.json` the first time it is
-  opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`).
+  opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`, `#how`, `#media`).
 - `app.css` — the one stylesheet for every tab. Start here for look and feel.
   Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
   code blocks wrap), and tables marked `class="rt"` become stacked cards under
@@ -21,6 +21,12 @@ lives in `~/repos/mtplx-host`.
   budget game, request stepper, conversation cost and reading-time calculators).
   Their numbers are copied from the host's model configs and the 2026-12-02
   benchmark, so update the tables at the top if those change.
+- `media.js` — the interactive explainers in the "Images, video & 3D" tab (tool
+  picker with wait and memory estimates, a which-model-would-the-agent-pick demo,
+  the planned LoRA styles, edit-loop stepper, fair-turns queue demo, pipelines).
+  Numbers come from the services' `LEASE_GB` and `benchmark/results/`; tools and
+  styles tagged "coming soon" follow `IMAGE_GENERATION_PLAN.md` (phases 3 and 4),
+  so flip the tag (the `INSTALLED` map and each tool's `status`) as they ship.
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
 - `status.json` — live snapshot written every 60 s by

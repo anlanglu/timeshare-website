@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b1020">
 <title>MTPLX Server Status — luckysourdough.com</title>
 <!--
-  One page, three tabs (Live Status, Usage, Client Setup), all styled by app.css.
+  One page, five tabs (Live Status, Usage, Client Setup, How it works, Images/video/3D), all styled by app.css.
   The Usage tab is rendered by usage.js from stats.json (generated hourly by the
   host); stats.html is the same view as a standalone page. Edit look and feel in
   app.css, never the generated status.json / stats.json.
@@ -32,6 +32,7 @@
   <button class="tab" data-tab="stats" role="tab"><span class="long">Usage Stats</span><span class="short">Usage</span></button>
   <button class="tab" data-tab="setup" role="tab"><span class="long">Client Setup</span><span class="short">Setup</span></button>
   <button class="tab" data-tab="learn" role="tab"><span class="long">How it works</span><span class="short">How</span></button>
+  <button class="tab" data-tab="media" role="tab"><span class="long">Images, video &amp; 3D</span><span class="short">Media</span></button>
 </div></div></nav>
 
 <main class="wrap">
@@ -297,6 +298,7 @@ chmod +x mtplx-client-install.sh
         <div class="cast-i"><b>Video</b><span class="muted small">a 5-second clip takes 2–2.5 hours</span><p>The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs.</p></div>
       </div>
       <p class="muted small" style="margin-top:.8rem">Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way.</p>
+      <div class="btns" style="margin-top:.7rem"><button type="button" class="btn" data-goto="media">Images, video &amp; 3D: how each tool works, and which model gets picked</button></div>
     </div>
 
     <div class="card">
@@ -333,14 +335,83 @@ chmod +x mtplx-client-install.sh
       </div>
     </div>
   </section>
+
+  <section class="panel" id="panel-media" hidden>
+    <div class="top"><h1>Images, video &amp; 3D</h1><div class="range">how the generation tools work, about five minutes</div></div>
+
+    <div class="card">
+      <header><h2>Three kinds of job, one way of working</h2></header>
+      <p>Besides chatting, your agent can <b>draw pictures</b>, <b>make short videos</b> and <b>turn a picture into a 3D model</b>. You do not call these yourself: you ask in plain words, and your agent (OpenCode) uses a tool. The work happens on the host Mac, then the finished file is saved on <b>your</b> computer.</p>
+      <div class="stages" style="margin-top:.8rem">
+        <span class="stage on">1 Agent calls a tool</span><span class="stage done">2 Job joins the line</span><span class="stage done">3 Memory is set aside</span><span class="stage done">4 The Mac generates</span><span class="stage done">5 File lands on your computer</span>
+      </div>
+      <p class="muted small" style="margin-top:.8rem">These tools are in the “restricted” access class: your key has to have been given them. If a tool says you are not allowed, ask the person who runs the host. Tags like <span class="bd live">live</span> and <span class="bd soon">coming soon</span> below show what is running today and what is being built right now.</p>
+    </div>
+
+    <div class="card">
+      <header><h2>Pick a tool</h2><div class="lede">What each one needs, what you get back, how long it takes, and what it does to the chat model you were using.</div></header>
+      <div id="media-tools"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Which model would your agent pick?</h2><div class="lede">Type what you would say. See the tool, model and settings an agent would likely choose, and why.</div></header>
+      <div id="media-router"></div>
+      <details>
+        <summary>What your agent actually reads</summary>
+        <p>The choice is not made by the host. Each tool comes with a description, and the agent reasons from it. For images it reads, in short: <i>“H3 is the default: best quality and best at rendering text. Use qwen for fast drafts, many variations, or quick edits; it keeps compositions similar across seeds.”</i> For styles (soon) the host adds a one-line “use when” for each style, so the agent can match your wording to a style. The host never keyword-matches your prompt itself, which is why you can always override with a direct instruction.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <header><h2>Styles (LoRAs)</h2><div class="lede">Small add-ons that give the fast model a look. The list below is what is planned; each one is tested on the host before it is switched on.</div></header>
+      <div id="media-styles"></div>
+      <details>
+        <summary>What about hands and feet?</summary>
+        <p>Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest are the “Fix” styles, which target the generic AI look but do not claim to fix anatomy. So the plan is a fair test: the same prompts with the default model, the fast model, the fast model with a negative prompt (“missing fingers, badly drawn hands…”), and with each Fix style. Whatever wins becomes the advice. Today the default model is the safest bet.</p>
+      </details>
+      <details>
+        <summary>Which styles are left out, and why</summary>
+        <p>Speed-up styles (the fast model already is the fast version) and adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <header><h2>The edit loop</h2><div class="lede">Pictures rarely come out right the first time. This is how an agent refines one, step by step.</div></header>
+      <div id="media-loop"></div>
+      <details>
+        <summary>What is a seed?</summary>
+        <p>A seed is the random starting point of a picture. The host always picks one and tells you. The same words with the same seed give the same picture, so you can reproduce a result, or change one setting and compare fairly. A new seed gives a different take on the same idea.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <header><h2>Taking turns</h2><div class="lede">One media job runs at a time. Here is how the line stays fair when someone queues a lot.</div></header>
+      <div id="media-turns"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Chaining tools</h2><div class="lede">The tools hand files to each other by path, so one request can use several.</div></header>
+      <div id="media-pipes"></div>
+    </div>
+
+    <div class="card">
+      <header><h2>Good to know</h2></header>
+      <details><summary>Where do my files go?</summary><p>On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool, or wherever you ask. The host keeps results for about a day, then deletes them.</p></details>
+      <details><summary>Can I cancel a job?</summary><p>Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</p></details>
+      <details><summary>Why did my chat get slow when someone made an image?</summary><p>A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. The small 9B model fits next to almost everything.</p></details>
+      <details><summary>Why is video so slow?</summary><p>A 5-second clip means generating hundreds of frames plus sound, one pass at a time, and the model takes almost all of the Mac’s memory while it works. Two and a half hours is normal. Faster video models are being evaluated, but nothing is promised yet.</p></details>
+      <details><summary>How many jobs can I queue?</summary><p>Up to 8 queued or running per person for images and 3D, and 2 for video. There is no limit on the line as a whole; jobs take turns between people.</p></details>
+    </div>
+  </section>
 </main>
 
 <div id="tip" role="tooltip"></div>
 <script src="usage.js"></script>
 <script src="learn.js"></script>
+<script src="media.js"></script>
 <script>
 // ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
-var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn" };
+var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn", media: "media" };
 var usageStarted = false;
 function showTab(name, pushHash) {
   document.querySelectorAll('.tab').forEach(function(b) {
@@ -348,7 +419,7 @@ function showTab(name, pushHash) {
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  ['live', 'stats', 'setup', 'learn'].forEach(function(t) {
+  ['live', 'stats', 'setup', 'learn', 'media'].forEach(function(t) {
     document.getElementById('panel-' + t).hidden = t !== name;
   });
   if (name === 'stats' && !usageStarted) {
@@ -356,6 +427,7 @@ function showTab(name, pushHash) {
     MtplxUsage.start(document.getElementById('usage-root'));
   }
   if (name === 'learn') MtplxLearn.start();
+  if (name === 'media') MtplxMedia.start();
   if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name === 'learn' ? 'how' : name));
   window.scrollTo(0, 0);
 }
