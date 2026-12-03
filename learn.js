@@ -91,7 +91,7 @@ function initMap(root) {
       '<div class="zone z-you"><div class="zone-h"><b>Your computer</b><small>a friend’s Mac, Windows or Linux machine</small></div>' +
         '<div class="zone-b one">' + nodeBtn("you") + '</div></div>' +
       '<div class="link"><span class="vline" aria-hidden="true"></span>' + nodeBtn("net") + '<span class="vline" aria-hidden="true"></span></div>' +
-      '<div class="zone z-host"><div class="zone-h"><b>The host</b><small>a MacBook Pro in one room · Apple M5 Max</small>' +
+      '<div class="zone z-host"><div class="zone-h"><b>The host</b><small>a MacBook Pro · Apple M5 Max</small>' +
         '<div class="specs"><span>18 CPU cores</span><span>40-core GPU</span><span>128 GB memory, shared</span></div></div>' +
         '<div class="zone-b">' + nodeBtn("router") + nodeBtn("models") + nodeBtn("media") + nodeBtn("site") + '</div>' +
         '<div class="mempool" aria-label="128 GB of memory: up to 100 GB for models and jobs, the rest for macOS"><div class="mp-m" style="flex:100"><span>up to 100 GB: models and jobs</span></div><div class="mp-o" style="flex:28"><span>macOS</span></div></div>' +
