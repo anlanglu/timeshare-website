@@ -2,382 +2,291 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1020">
 <title>MTPLX Server Status — luckysourdough.com</title>
-<style>
-  :root {
-    --bg: #0b1020;
-    --panel: #141a2e;
-    --panel2: #1b2340;
-    --text: #e6ebf5;
-    --muted: #8b97b0;
-    --good: #34d399;
-    --warn: #fbbf24;
-    --bad: #f87171;
-    --accent: #60a5fa;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    min-height: 100vh;
-  }
-  header {
-    padding: 1.5rem 2rem;
-    background: linear-gradient(135deg, #10162c, #191f3d);
-    border-bottom: 1px solid #26304f;
-    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-  }
-  header .logo { font-size: 1.9rem; }
-  header h1 { font-size: 1.25rem; font-weight: 700; }
-  header .sub { color: var(--muted); font-size: 0.8rem; margin-top: 0.15rem; }
-  .status-badge {
-    margin-left: auto; display: flex; align-items: center; gap: 0.5rem;
-    padding: 0.4rem 0.9rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
-  }
-  .status-badge.ok   { background: rgba(52,211,153,.15); color: var(--good); }
-  .status-badge.warn { background: rgba(251,191,36,.15); color: var(--warn); }
-  .status-badge.bad  { background: rgba(248,113,113,.15); color: var(--bad); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-  .dot.pulse { animation: pulse 1.6s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-
-  .tabs {
-    display: flex; gap: 0.25rem; padding: 1rem 2rem 0;
-    position: sticky; top: 0; z-index: 10; background: var(--bg);
-  }
-  .tab {
-    padding: 0.6rem 1.3rem; border: none; cursor: pointer;
-    background: transparent; color: var(--muted);
-    font-size: 0.95rem; font-weight: 600; border-radius: 10px 10px 0 0;
-  }
-  .tab.active { background: var(--panel); color: var(--text); }
-  main { padding: 0 2rem 2rem; }
-  .panel {
-    background: var(--panel); border-radius: 0 12px 12px 12px;
-    padding: 1.5rem; min-height: 60vh;
-  }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
-  .card {
-    background: var(--panel2); border: 1px solid #26304f;
-    border-radius: 12px; padding: 1.1rem 1.2rem;
-  }
-  .card .label { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
-  .card .value { font-size: 1.65rem; font-weight: 700; margin-top: 0.3rem; }
-  .card .sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.25rem; }
-
-  .meter { height: 12px; border-radius: 6px; background: #0e1326; overflow: hidden; margin-top: 0.6rem; }
-  .meter > div { height: 100%; border-radius: 6px; transition: width 0.6s; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  th { text-align: left; color: var(--muted); font-weight: 600; padding: 0.5rem 0.7rem; border-bottom: 1px solid #26304f; }
-  td { padding: 0.55rem 0.7rem; border-bottom: 1px solid #1d2540; }
-  tr:last-child td { border-bottom: none; }
-  .pill { padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-  .pill.ready   { background: rgba(52,211,153,.15); color: var(--good); }
-  .pill.loaded  { background: rgba(96,165,250,.15); color: var(--accent); }
-  .pill.loading { background: rgba(251,191,36,.15); color: var(--warn); }
-  .pill.stopped { background: rgba(139,151,176,.15); color: var(--muted); }
-  .pill.error   { background: rgba(248,113,113,.15); color: var(--bad); }
-
-  .section-title { font-size: 1rem; font-weight: 700; margin: 1.4rem 0 0.7rem; display: flex; align-items: center; gap: 0.5rem; }
-  .section-title:first-of-type { margin-top: 0; }
-  .learn {
-    background: rgba(96,165,250,.08); border-left: 3px solid var(--accent);
-    padding: 0.7rem 0.9rem; border-radius: 6px; font-size: 0.83rem;
-    color: #b8c4dc; margin-bottom: 0.9rem;
-  }
-  iframe { width: 100%; height: 1400px; border: 1px solid #26304f; border-radius: 10px; background: #0b1020; }
-  .updated { color: var(--muted); font-size: 0.75rem; margin-top: 1rem; }
-  .empty { color: var(--muted); font-style: italic; padding: 0.8rem 0; }
-
-  pre {
-    background: #0e1326; border: 1px solid #26304f; border-radius: 8px;
-    padding: 0.8rem 1rem; font-size: 0.83rem; overflow-x: auto;
-    margin: 0.5rem 0 0.8rem; line-height: 1.5;
-  }
-  code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  :not(pre) > code {
-    background: #0e1326; border: 1px solid #26304f; border-radius: 4px;
-    padding: 0.08rem 0.35rem; font-size: 0.85em;
-  }
-  .setup ul { margin: 0.4rem 0 0.8rem 1.2rem; }
-  .setup li { margin: 0.25rem 0; }
-  .setup .card p, .setup li { font-size: 0.88rem; }
-
-  .dl {
-    display: inline-block; margin: 0.2rem 0.6rem 0.2rem 0;
-    padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none;
-    background: rgba(96,165,250,.12); border: 1px solid var(--accent);
-    color: var(--accent); font-weight: 600; font-size: 0.88rem;
-  }
-  #key-input {
-    width: 100%; padding: 0.6rem 0.8rem; margin-top: 0.5rem;
-    background: #0e1326; border: 1px solid #26304f; border-radius: 8px;
-    color: var(--text); font-family: "SF Mono", ui-monospace, Menlo, monospace;
-    font-size: 0.9rem; letter-spacing: 0.02em;
-  }
-  #key-input:focus { outline: none; border-color: var(--accent); }
-  .copy {
-    background: var(--panel2); border: 1px solid #26304f; color: var(--text);
-    border-radius: 6px; padding: 0.3rem 0.8rem; font-size: 0.78rem; cursor: pointer;
-  }
-  .copy:hover { border-color: var(--accent); color: var(--accent); }
-</style>
+<!--
+  One page, three tabs (Live Status, Usage, Client Setup), all styled by app.css.
+  The Usage tab is rendered by usage.js from stats.json (generated hourly by the
+  host); stats.html is the same view as a standalone page. Edit look and feel in
+  app.css, never the generated status.json / stats.json.
+-->
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 
-<header>
-  <div class="logo">🍞</div>
-  <div>
-    <h1>MTPLX Server Status</h1>
-    <div class="sub">luckysourdough.com · shared model server · refreshes automatically</div>
+<header class="site-head"><div class="wrap">
+  <div class="brand">
+    <div class="logo">🍞</div>
+    <div>
+      <div class="name">MTPLX Server Status</div>
+      <div class="sub">luckysourdough.com · shared model server · refreshes automatically</div>
+    </div>
   </div>
   <div class="status-badge warn" id="overall"><span class="dot pulse"></span><span id="overall-text">Loading…</span></div>
-</header>
+</div></header>
 
-<div class="tabs">
-  <button class="tab active" data-tab="live">Live Status</button>
-  <button class="tab" data-tab="stats">Usage Stats</button>
-  <button class="tab" data-tab="setup">Client Setup</button>
-</div>
+<nav class="tabs-bar"><div class="wrap"><div class="tabs" role="tablist">
+  <button class="tab active" data-tab="live" role="tab"><span class="long">Live Status</span><span class="short">Live</span></button>
+  <button class="tab" data-tab="stats" role="tab"><span class="long">Usage Stats</span><span class="short">Usage</span></button>
+  <button class="tab" data-tab="setup" role="tab"><span class="long">Client Setup</span><span class="short">Setup</span></button>
+</div></div></nav>
 
-<main>
+<main class="wrap">
+
   <!-- ============ LIVE STATUS ============ -->
-  <div class="panel" id="panel-live">
-    <div class="grid">
-      <div class="card">
-        <div class="label">Current Queue</div>
+  <section class="panel" id="panel-live">
+    <div class="top"><h1>Live status</h1><div class="range">updated <span id="updated-at">—</span></div></div>
+
+    <div class="kpis four">
+      <div class="kpi">
+        <div class="label">Current queue</div>
         <div class="value" id="queue-count">—</div>
         <div class="sub" id="queue-sub">requests waiting</div>
       </div>
-      <div class="card">
-        <div class="label">Longest Wait Right Now</div>
+      <div class="kpi">
+        <div class="label">Longest wait</div>
         <div class="value" id="longest-wait">—</div>
-        <div class="sub">time the front request has been queued</div>
+        <div class="sub">front request, time queued</div>
       </div>
-      <div class="card">
-        <div class="label">Model Memory Used</div>
+      <div class="kpi">
+        <div class="label">Model memory used</div>
         <div class="value" id="mem-used">—</div>
         <div class="meter"><div id="mem-bar" style="width:0%;background:var(--good)"></div></div>
         <div class="sub" id="mem-sub">of budget reserved for models</div>
       </div>
-      <div class="card">
-        <div class="label">Memory Pressure</div>
+      <div class="kpi">
+        <div class="label">Memory pressure</div>
         <div class="value" id="pressure">—</div>
         <div class="sub" id="pressure-sub">system memory headroom</div>
       </div>
     </div>
 
-    <div class="section-title">🧠 Memory</div>
-    <div class="learn">
-      This server fits large models into one 128 GB machine. Model weights are loaded on
-      demand: a model that sits idle is either stopped or will soon be evicted, so its
-      memory is counted as <em>usable</em> even while still loaded. "Room for models"
-      below is what a new request could really get: the smaller of the model budget
-      still unspent and the RAM that is actually free, after the safety margin.
-      (macOS reports more free RAM than the budget allows, because the budget leaves
-      room for the system and growing caches.)
-    </div>
-    <div class="grid">
-      <div class="card">
-        <div class="label">Room for Models</div>
-        <div class="value" id="avail-gb">—</div>
-        <div class="meter"><div id="avail-bar" style="width:0%;background:var(--good)"></div></div>
-        <div class="sub" id="avail-sub">budget left or free RAM, whichever is smaller</div>
+    <div class="card">
+      <header>
+        <h2>Memory</h2>
+        <div class="lede">
+          This server fits large models into one 128 GB machine. Model weights are loaded on
+          demand: a model that sits idle is either stopped or will soon be evicted, so its
+          memory is counted as <em>usable</em> even while still loaded. “Room for models”
+          is what a new request could really get: the smaller of the model budget
+          still unspent and the RAM that is actually free, after the safety margin.
+          (macOS reports more free RAM than the budget allows, because the budget leaves
+          room for the system and growing caches.)
+        </div>
+      </header>
+      <div class="tiles">
+        <div class="kpi">
+          <div class="label">Room for models</div>
+          <div class="value" id="avail-gb">—</div>
+          <div class="meter"><div id="avail-bar" style="width:0%;background:var(--good)"></div></div>
+          <div class="sub" id="avail-sub">budget left or free RAM, whichever is smaller</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Idle-reclaimable</div>
+          <div class="value" id="reclaim-gb">—</div>
+          <div class="sub">loaded but unused, free on demand</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Swap used</div>
+          <div class="value" id="swap-gb">—</div>
+          <div class="sub">disk standing in for RAM</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Margin kept</div>
+          <div class="value" id="margin-gb">—</div>
+          <div class="sub">safety headroom under budget</div>
+        </div>
       </div>
-      <div class="card">
-        <div class="label">Idle-Reclaimable</div>
-        <div class="value" id="reclaim-gb">—</div>
-        <div class="sub">loaded but unused — free on demand</div>
-      </div>
-      <div class="card">
-        <div class="label">Swap Used</div>
-        <div class="value" id="swap-gb">—</div>
-        <div class="sub">disk standing in for RAM</div>
-      </div>
-      <div class="card">
-        <div class="label">Margin Kept</div>
-        <div class="value" id="margin-gb">—</div>
-        <div class="sub">safety headroom under budget</div>
-      </div>
     </div>
 
-    <div class="section-title">▶️ Active Requests</div>
-    <div class="learn">
-      Requests currently being served (admitted from the queue, response not
-      finished yet). Users are shown by initials; time shown is how long the
-      request has been running.
+    <div class="card">
+      <header>
+        <h2>Active requests</h2>
+        <div class="lede">Requests currently being served (admitted from the queue, response not finished yet). Users are shown by initials; time is how long the request has been running.</div>
+      </header>
+      <div id="active-table"><div class="empty">Nothing running right now.</div></div>
     </div>
-    <div id="active-table"><div class="empty">Nothing running right now.</div></div>
 
-    <div class="section-title">⏳ Queue Right Now</div>
-    <div class="learn">
-      Requests are served strictly first-in-first-out: nobody can jump the line, no matter who
-      they are. Users are shown by initials here.
+    <div class="card">
+      <header>
+        <h2>Queue right now</h2>
+        <div class="lede">Requests are served strictly first-in-first-out: nobody can jump the line, no matter who they are. Users are shown by initials here.</div>
+      </header>
+      <div id="queue-table"><div class="empty">No requests waiting — the queue is empty.</div></div>
     </div>
-    <div id="queue-table"><div class="empty">No requests waiting — the queue is empty.</div></div>
 
-    <div class="section-title">📦 Models and media generation</div>
-    <table>
-      <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Weights</th><th>Last Used</th></tr></thead>
-      <tbody id="model-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
-    </table>
+    <div class="card">
+      <header>
+        <h2>Models and media generation</h2>
+        <div class="lede">Chat models and the image, video and 3D services share one memory budget.</div>
+      </header>
+      <table class="rt">
+        <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Weights</th><th>Last used</th></tr></thead>
+        <tbody id="model-rows"><tr><td class="span" colspan="6"><span class="empty">Loading…</span></td></tr></tbody>
+      </table>
+    </div>
 
-    <div class="updated">Data refreshed by a job on the server · last update <span id="updated-at">—</span></div>
-  </div>
+    <div class="foot">Data refreshed by a job on the server every minute.</div>
+  </section>
 
-  <!-- ============ STATS ============ -->
-  <div class="panel" id="panel-stats" style="display:none; padding:0; min-height:0;">
-    <iframe id="stats-frame" src="https://mtplx-host.taild96075.ts.net/status/stats.html" title="Usage statistics"
-      style="display:block; width:100%; border:none; margin:0;"></iframe>
-  </div>
+  <!-- ============ USAGE ============ -->
+  <section class="panel" id="panel-stats" hidden>
+    <div id="usage-root"></div>
+  </section>
 
   <!-- ============ CLIENT SETUP ============ -->
-  <div class="panel setup" id="panel-setup" style="display:none">
-    <div class="section-title">🖥️ Use the models from your own machine</div>
-    <div class="learn">
-      Anyone with an API key can point their own local OpenCode at these shared
-      models over Tailscale using the installer scripts hosted below. You only
-      ever install scripts — the models stay on the host. Only prompts and
-      streamed tokens cross the wire; your session, files and tool output stay
-      on your machine.
+  <section class="panel" id="panel-setup" hidden>
+    <div class="top"><h1>Client setup</h1><div class="range">use the models from your own machine</div></div>
+
+    <div class="card">
+      <header><h2>How it works</h2></header>
+      <p>Anyone with an API key can point their own local OpenCode at these shared
+      models over Tailscale using the installer scripts below. You only
+      ever install scripts; the models stay on the host. Only prompts and
+      streamed tokens cross the wire. Your session, files and tool output stay
+      on your machine.</p>
     </div>
 
-    <div class="section-title">Step 1 — Get a key</div>
     <div class="card">
+      <header><h2><span class="step">1</span>Get a key</h2></header>
       <p>No key? <strong>Request one from Lucky or Sourdough</strong>. They
       run <code>./mtplx-router.sh key add &lt;Your Name&gt;</code> and give
       you the <code>mtr_…</code> value (shown once). You also need to be
-      added to their Tailscale network — same conversation.</p>
+      added to their Tailscale network, which is the same conversation.</p>
     </div>
 
-    <div class="section-title">Step 2 — Download the installer</div>
     <div class="card">
-      <p>Download from the GitHub release — these always fetch the latest
-      version (the files open with the host's current installers, safe to
-      re-run anytime):</p>
-      <p>
-        <a class="dl" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh">⬇️ Download for macOS / Linux (.sh)</a>
-        <a class="dl" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1">⬇️ Download for Windows (.ps1)</a>
-      </p>
+      <header><h2><span class="step">2</span>Download the installer</h2></header>
+      <p>Download from the GitHub release. These links always fetch the latest
+      version, and the installer is safe to re-run anytime.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh">Download for macOS / Linux (.sh)</a>
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1">Download for Windows (.ps1)</a>
+      </div>
     </div>
 
-    <div class="section-title">Step 3 — Paste your key, copy the command</div>
     <div class="card">
-      <p>Enter the <code>mtr_…</code> key you got from Lucky or Sourdough —
-      the commands below update as you type. Nothing is sent anywhere; the
+      <header><h2><span class="step">3</span>Paste your key, copy the command</h2></header>
+      <p>Enter the <code>mtr_…</code> key you got from Lucky or Sourdough.
+      The commands below update as you type. Nothing is sent anywhere; the
       command is built in your browser.</p>
-      <input id="key-input" placeholder="Paste your mtr_… key here" spellcheck="false" autocomplete="off">
+      <input id="key-input" placeholder="Paste your mtr_… key here" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
     </div>
-    <div class="grid">
+    <div class="twocol even">
       <div class="card">
         <div class="label">macOS / Linux</div>
-        <p class="sub">Download the <code>.sh</code> file, open Terminal, then:</p>
+        <p>Download the <code>.sh</code> file, open Terminal, then:</p>
         <pre><code id="cmd-sh"></code></pre>
-        <button class="copy" data-target="cmd-sh">📋 Copy</button>
+        <button class="btn small copy" data-target="cmd-sh">Copy</button>
       </div>
       <div class="card">
         <div class="label">Windows</div>
-        <p class="sub">Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <p>Download the <code>.ps1</code> file, open PowerShell, then:</p>
         <pre><code id="cmd-win"></code></pre>
-        <button class="copy" data-target="cmd-win">📋 Copy</button>
-        <p class="sub">If Windows says the script "is not digitally signed", run
+        <button class="btn small copy" data-target="cmd-win">Copy</button>
+        <p class="sub">If Windows says the script “is not digitally signed”, run
         <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
         from the internet are blocked by default), or run it once with
         <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
       </div>
     </div>
 
-    <div class="section-title">Step 3b — Already set up? Just update</div>
     <div class="card">
+      <header><h2><span class="step">3b</span>Already set up? Just update</h2></header>
       <p>If you ran the installer before and only need to refresh the plugins
       or config, download the latest installer and run it with
-      <code>--update</code> (PowerShell: <code>-Update</code>) — it reads
+      <code>--update</code> (PowerShell: <code>-Update</code>). It reads
       your existing key from <code>~/.config/opencode/opencode.jsonc</code>
       so you don't have to paste it again.</p>
     </div>
-    <div class="grid">
+    <div class="twocol even">
       <div class="card">
         <div class="label">macOS / Linux</div>
-        <p class="sub">Download the <code>.sh</code> file, open Terminal, then:</p>
+        <p>Download the <code>.sh</code> file, open Terminal, then:</p>
         <pre><code id="cmd-sh-update">cd ~/Downloads   # or wherever the file is
 chmod +x mtplx-client-install.sh
 ./mtplx-client-install.sh --update</code></pre>
-        <button class="copy" data-target="cmd-sh-update">📋 Copy</button>
+        <button class="btn small copy" data-target="cmd-sh-update">Copy</button>
       </div>
       <div class="card">
         <div class="label">Windows</div>
-        <p class="sub">Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <p>Download the <code>.ps1</code> file, open PowerShell, then:</p>
         <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
 .\mtplx-client-install.ps1 -Update</code></pre>
-        <button class="copy" data-target="cmd-win-update">📋 Copy</button>
-        <p class="sub">If Windows says the script "is not digitally signed", run
+        <button class="btn small copy" data-target="cmd-win-update">Copy</button>
+        <p class="sub">If Windows says the script “is not digitally signed”, run
         <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
         from the internet are blocked by default), or run it once with
         <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
       </div>
     </div>
-    <div class="learn">
-      The installer installs Tailscale and OpenCode, adds all six MTPLX
+    <div class="card">
+      <p>The installer installs Tailscale and OpenCode, adds all six MTPLX
       providers plus the host-side image, video and 3D plugins to your OpenCode config,
       and verifies the connection. Use <code>--fresh</code> /
       <code>-Fresh</code> for a clean MTPLX-only config, or omit it to merge
       into your existing config. Re-run it any time to repair or to pick up
-      models the host has added — it discovers the model list from the host,
-      so you don't need to do anything unless the config changed.
+      models the host has added. It discovers the model list from the host,
+      so you don't need to do anything unless the config changed.</p>
     </div>
 
-    <div class="section-title">Step 4 — Chat</div>
     <div class="card">
+      <header><h2><span class="step">4</span>Chat</h2></header>
       <p>Run <code>opencode</code> in a new terminal. It starts on MTPLX 27B;
       switch models with <code>/models</code>. You can also ask for an image
-      or a short clip — <code>generate_image</code> takes ~30 s plus queue
+      or a short clip: <code>generate_image</code> takes ~30 s plus queue
       wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
       the session open and confirm before firing one. A 503 on your first
       Flash-Next request is normal: it loads ~99 GB and evicts the other
       models; later requests are fast.</p>
     </div>
 
-    <div class="section-title">Troubleshooting</div>
     <div class="card">
+      <header><h2>Troubleshooting</h2></header>
       <p>“NeedsLogin” or “Could not connect” → open the Tailscale app and log
       in. 401 key rejected → ask the admin to <code>key rm</code> then
       <code>key add</code> you, and re-run the installer with the new key.
       503 on model requests → the router is busy or loading Flash-Next; wait
       and retry.</p>
     </div>
-  </div>
+  </section>
 </main>
 
+<div id="tip" role="tooltip"></div>
+<script src="usage.js"></script>
 <script>
-// ---- tabs ----
-document.querySelectorAll('.tab').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    document.querySelectorAll('.tab').forEach(function(b) { b.classList.remove('active'); });
-    btn.classList.add('active');
-    document.getElementById('panel-live').style.display = btn.dataset.tab === 'live' ? '' : 'none';
-    document.getElementById('panel-stats').style.display = btn.dataset.tab === 'stats' ? '' : 'none';
-    document.getElementById('panel-setup').style.display = btn.dataset.tab === 'setup' ? '' : 'none';
-    // Same starting point in both tabs, so switching feels consistent.
-    window.scrollTo(0, 0);
+// ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
+var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup" };
+var usageStarted = false;
+function showTab(name, pushHash) {
+  document.querySelectorAll('.tab').forEach(function(b) {
+    var on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-});
-
-// ---- stats iframe: grow it to the full height of the dashboard so both
-// tabs scroll as one page (the frame posts its content height). Accept
-// messages from the stats host only.
-window.addEventListener('message', function(e) {
-  if (!/(\.ts\.net|localhost)$/.test(new URL(e.origin).hostname)) return;
-  var h = e.data && e.data.mtplxStatsHeight;
-  if (typeof h === 'number' && h > 200 && h < 40000) {
-    var frame = document.getElementById('stats-frame');
-    if (frame) frame.style.height = h + 'px';
+  ['live', 'stats', 'setup'].forEach(function(t) {
+    document.getElementById('panel-' + t).hidden = t !== name;
+  });
+  if (name === 'stats' && !usageStarted) {
+    usageStarted = true;
+    MtplxUsage.start(document.getElementById('usage-root'));
   }
+  if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tab').forEach(function(btn) {
+  btn.addEventListener('click', function() { showTab(btn.dataset.tab, true); });
 });
+if (TABS[location.hash.slice(1)]) showTab(TABS[location.hash.slice(1)], false);
 
 // ---- helpers ----
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
 function fmtTime(s) {
   if (s == null) return '—';
   if (s < 1) return Math.round(s * 1000) + ' ms';
@@ -470,10 +379,11 @@ async function refresh() {
     if (q.length === 0) {
       qt.innerHTML = '<div class="empty">No requests waiting — the queue is empty.</div>';
     } else {
-      qt.innerHTML = '<table><thead><tr><th>Position</th><th>User</th><th>Model</th><th>Tokens</th><th>Waiting</th></tr></thead><tbody>' +
+      qt.innerHTML = '<table class="rt"><thead><tr><th>Position</th><th>User</th><th>Model</th><th class="r">Tokens</th><th class="r">Waiting</th></tr></thead><tbody>' +
         q.map(function(x, i) {
-          return '<tr><td>#' + (i + 1) + '</td><td><strong>' + (x.client || '?') + '</strong></td><td>' +
-            x.model + '</td><td>' + x.tokens + '</td><td>' + fmtTime(x.waiting_s) + '</td></tr>';
+          return '<tr><td class="title" data-label="Position">#' + (i + 1) + '</td>' +
+            '<td data-label="User"><strong>' + esc(x.client || '?') + '</strong></td><td data-label="Model">' + esc(x.model) + '</td>' +
+            '<td class="r" data-label="Tokens">' + esc(x.tokens) + '</td><td class="r" data-label="Waiting">' + fmtTime(x.waiting_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
@@ -482,10 +392,11 @@ async function refresh() {
     if (active.length === 0) {
       at.innerHTML = '<div class="empty">Nothing running right now — no requests in flight.</div>';
     } else {
-      at.innerHTML = '<table><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th>Running for</th></tr></thead><tbody>' +
+      at.innerHTML = '<table class="rt"><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th class="r">Running for</th></tr></thead><tbody>' +
         active.map(function(x) {
-          return '<tr><td><strong>' + (x.client || '?') + '</strong></td><td>' +
-            x.model + '</td><td>' + (x.path || '') + '</td><td>' + fmtTime(x.running_s) + '</td></tr>';
+          return '<tr><td class="title" data-label="User"><strong>' + esc(x.client || '?') + '</strong></td>' +
+            '<td data-label="Model">' + esc(x.model) + '</td><td data-label="Endpoint">' + esc(x.path || '') + '</td>' +
+            '<td class="r" data-label="Running for">' + fmtTime(x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
@@ -495,13 +406,13 @@ async function refresh() {
       var st = m.status;
       var cls = (st === 'ready' || st === 'loaded') ? 'ready' : st === 'loading' ? 'loading' : st === 'error' ? 'error' : 'stopped';
       var idle = (st === 'ready' || st === 'loaded') && m.active === 0 && m.base_gb > 0;
-      var weights = fmtGb(m.base_gb) + (idle ? ' <span style="color:var(--muted);font-size:.75rem">· idle</span>' : '');
-      return '<tr><td><strong>' + name + '</strong><br><span style="color:var(--muted);font-size:.75rem">' + (m.model_id || '') + '</span></td>' +
-        '<td>' + m.port + '</td>' +
-        '<td><span class="pill ' + cls + '">' + st + '</span></td>' +
-        '<td>' + m.active + '</td>' +
-        '<td>' + weights + '</td>' +
-        '<td>' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
+      var weights = fmtGb(m.base_gb) + (idle ? ' <small>· idle</small>' : '');
+      return '<tr><td class="name title">' + esc(name) + '<span class="id">' + esc(m.model_id || '') + '</span></td>' +
+        '<td data-label="Port">' + esc(m.port) + '</td>' +
+        '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
+        '<td data-label="Active">' + esc(m.active) + '</td>' +
+        '<td data-label="Weights">' + weights + '</td>' +
+        '<td data-label="Last used">' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
     }).join('');
 
     // Media services (image / video / 3D) sit in the same table: they reserve
@@ -517,13 +428,13 @@ async function refresh() {
       var cls = st === 'generating' ? 'ready'
               : (st === 'waiting for memory' || st === 'downloading weights' || st === 'queued') ? 'loading'
               : (st === 'offline' || st === 'not set up') ? 'error' : 'stopped';
-      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <span style="color:var(--muted);font-size:.75rem">· reserved</span>' : '—';
-      return '<tr><td><strong>' + info[0] + '</strong><br><span style="color:var(--muted);font-size:.75rem">' + info[1] + '</span></td>' +
-        '<td>' + m.port + '</td>' +
-        '<td><span class="pill ' + cls + '">' + st + '</span></td>' +
-        '<td>' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <span style="color:var(--muted);font-size:.75rem">+' + m.queue + ' queued</span>' : '') + '</td>' +
-        '<td>' + weights + '</td>' +
-        '<td>' + (m.held_s != null ? fmtTime(m.held_s) + ' running' : '—') + '</td></tr>';
+      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· reserved</small>' : '—';
+      return '<tr><td class="name title">' + esc(info[0]) + '<span class="id">' + esc(info[1]) + '</span></td>' +
+        '<td data-label="Port">' + esc(m.port) + '</td>' +
+        '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
+        '<td data-label="Active">' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <small>+' + m.queue + ' queued</small>' : '') + '</td>' +
+        '<td data-label="Weights">' + weights + '</td>' +
+        '<td data-label="Last used">' + (m.held_s != null ? fmtTime(m.held_s) + ' running' : '—') + '</td></tr>';
     }).join('');
 
     document.getElementById('updated-at').textContent =
@@ -561,8 +472,8 @@ document.querySelectorAll('.copy').forEach(function(btn) {
   btn.addEventListener('click', function() {
     var text = document.getElementById(btn.dataset.target).innerText;
     function done(ok) {
-      btn.textContent = ok ? '✓ Copied' : '⚠️ Select & copy manually';
-      setTimeout(function() { btn.textContent = '📋 Copy'; }, 1800);
+      btn.textContent = ok ? 'Copied' : 'Select and copy manually';
+      setTimeout(function() { btn.textContent = 'Copy'; }, 1800);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function() { done(true); }, function() { done(false); });

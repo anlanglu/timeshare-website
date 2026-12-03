@@ -6,12 +6,19 @@ lives in `~/repos/mtplx-host`.
 
 ## Files
 
-- `index.html` — the status page (Live Status + Stats tabs). Polls
-  `status.json` every 30 s.
-- `stats.html` — hand-written stats formatting. It is *not* generated;
-  commit changes here from any computer and the host's sync job picks
-  them up. At load time it fetches `stats.json` and renders it, so
-  editing this file changes the dashboard's look without touching data.
+- `index.html` — the status page: three tabs (Live Status, Usage Stats, Client
+  Setup) in one document. Polls `status.json` every 30 s; the Usage tab is
+  rendered in place (no iframe) and loads `stats.json` the first time it is
+  opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`).
+- `app.css` — the one stylesheet for every tab. Start here for look and feel.
+  Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
+  code blocks wrap), and tables marked `class="rt"` become stacked cards under
+  640 px (each cell needs a `data-label`).
+- `usage.js` — renders `stats.json` into an element (`MtplxUsage.start(el)`).
+  It is hand-written, not generated: commit changes from any computer and the
+  host's sync job picks them up.
+- `stats.html` — the same Usage view as a standalone page (kept so old links
+  work). It only wires `app.css` and `usage.js` together.
 - `status.json` — live snapshot written every 60 s by
   `~/repos/mtplx-host/update_status.py` via the launchd job
   `com.anlanglu.mtplx-status-refresh`.
@@ -40,7 +47,10 @@ its router/model logs.
 
 ## Editing
 
-Source of truth is this repo (for formatting) — edit `index.html` or
-`stats.html`, commit, and push; the host's sync job pulls it in within
+Check a change on a phone-sized screen (about 420 px wide) as well as a desktop
+one, and make sure no tab scrolls sideways.
+
+Source of truth is this repo (for formatting) — edit `index.html`,
+`app.css` or `usage.js`, commit, and push; the host's sync job pulls it in within
 ~10 minutes. Don't edit generated data (`status.json`, `stats.json`)
 anywhere; it comes from the host's logs.
