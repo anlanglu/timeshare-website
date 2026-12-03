@@ -465,7 +465,7 @@ var JOBSTEPS = [
   ["Job joins the line", "The job is added to that tool’s own line. Lines are fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs or 2 video jobs waiting at once."],
   ["Memory is set aside", "The router reserves memory for the job (an H3 image about 52 GB, Qwen about 11 GB, video about 92 GB). Idle chat models are stopped if they are in the way. A chat message that arrived earlier still goes first."],
   ["The Mac generates", "The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D one to three minutes, video a couple of hours."],
-  ["File lands on your computer", "Your agent downloads the finished file into your project folder and tells you where it is. The host keeps a copy for a while, so a lost file can be fetched again."]
+  ["File lands on your computer", "Your agent downloads the finished file into your project folder and tells you where it is."]
 ];
 function initSteps(root) {
   var cur = 0;
