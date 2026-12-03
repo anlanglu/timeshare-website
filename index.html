@@ -224,8 +224,8 @@ chmod +x mtplx-client-install.sh
       </div>
     </div>
     <div class="card">
-      <p>The installer installs Tailscale and OpenCode (and, on Windows, Python if it is missing), adds all six MTPLX
-      providers plus the host-side image, video and 3D plugins to your OpenCode config,
+      <p>The installer installs Tailscale and OpenCode (and, on Windows, Python if it is missing), adds the MTPLX
+      providers your key can use, plus the host-side image, video and 3D plugins to your OpenCode config,
       and verifies the connection. Use <code>--fresh</code> /
       <code>-Fresh</code> for a clean MTPLX-only config, or omit it to merge
       into your existing config. Re-run it any time to repair or to pick up
@@ -235,13 +235,14 @@ chmod +x mtplx-client-install.sh
 
     <div class="card">
       <header><h2><span class="step">4</span>Chat</h2></header>
-      <p>Run <code>opencode</code> in a new terminal. It starts on MTPLX 27B;
-      switch models with <code>/models</code>. You can also ask for an image
-      or a short clip: <code>generate_image</code> takes ~30 s plus queue
-      wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
-      the session open and confirm before firing one. A 503 on your first
-      Flash-Next request is normal: it loads ~99 GB and evicts the other
-      models; later requests are fast.</p>
+      <p>Run <code>opencode</code> in a new terminal. It starts on Flash-Next, the
+      largest model (or on the first model your key may use, if that is not one of
+      them); switch models with <code>/models</code>. The first message after
+      Flash-Next has been idle takes a moment while it loads (about 87 GB, which
+      stops the other models), and can show a 503; later requests are fast. You can also
+      ask for an image or a short clip: <code>generate_image</code> takes ~30 s plus
+      queue wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
+      the session open and confirm before firing one.</p>
     </div>
 
     <div class="card">
@@ -302,8 +303,8 @@ chmod +x mtplx-client-install.sh
       <header><h2>The models today</h2><div class="lede">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
       <div class="cast">
         <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i>Qwen3.5 9B</b><span class="muted small">17 GB · 128k window</span><p>Small and quick. Good for light questions, and small enough to sit next to other work.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window</span><p>A denser model that reads long prompts slowly: a cold 128k conversation takes about four minutes to read.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window</span><p>A “mixture of experts”: it holds 35 billion parameters but only uses about 3 billion per word, so it is fast for its size. It thinks before it answers.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window · being retired, not open to most keys</span><p>A denser model that reads long prompts slowly: a cold 128k conversation takes about four minutes to read.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window · being retired, not open to most keys</span><p>A “mixture of experts”: it holds 35 billion parameters but only uses about 3 billion per word, so it is fast for its size. It thinks before it answers.</p></div>
         <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window</span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start.</p></div>
         <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i>Flash-Next 125B</b><span class="muted small">87 GB · 96k window</span><p>The largest. It needs nearly the whole budget, so loading it means stopping the other models.</p></div>
         <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i>Flash-Next Uncensored</b><span class="muted small">71.5 GB · 256k window</span><p>A Flash-Next variant with a very long window that can also look at images.</p></div>
