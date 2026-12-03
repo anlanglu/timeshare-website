@@ -53,7 +53,7 @@ function btnRow(items, cls) {
 // host's own hardware report; update them if the machine changes.
 var NODES = [
   { id: "you", zone: "you", label: "OpenCode + tools", sub: "your editor and agent",
-    where: "Your computer: a Mac, Windows or Linux machine, wherever you are.",
+    where: "Your computer: a Mac or Windows machine, wherever you are.",
     text: "Your editor or agent runs here, with your files. The installer also adds three tools to it (image, video and 3D generation). When it needs a model it sends the conversation so far (every earlier message plus tool results) to the host. Your files never leave your computer; only the text of the conversation and the tokens that come back travel.",
     see: "Not visible on this site, by design." },
   { id: "net", zone: "net", label: "Tailscale + Funnel", sub: "the road between",
@@ -88,7 +88,7 @@ function nodeBtn(id) {
 function initMap(root) {
   var html =
     '<div class="zones">' +
-      '<div class="zone z-you"><div class="zone-h"><b>Your computer</b><small>a friend’s Mac, Windows or Linux machine</small></div>' +
+      '<div class="zone z-you"><div class="zone-h"><b>Your computer</b><small>a friend’s Mac or Windows machine</small></div>' +
         '<div class="zone-b one">' + nodeBtn("you") + '</div></div>' +
       '<div class="link"><span class="vline" aria-hidden="true"></span>' + nodeBtn("net") + '<span class="vline" aria-hidden="true"></span></div>' +
       '<div class="zone z-host"><div class="zone-h"><b>The host</b><small>a MacBook Pro · Apple M5 Max</small>' +
