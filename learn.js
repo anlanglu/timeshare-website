@@ -48,40 +48,69 @@ function btnRow(items, cls) {
   }).join("") + '</div>';
 }
 
-// ───────────────────────── 1. the map ─────────────────────────
+// ───────────────────────── 1. the parts, and where each one lives ─────────────────────────
+// zone: where it runs. Facts about the host (chip, cores, memory) are from the
+// host's own hardware report; update them if the machine changes.
 var NODES = [
-  { id: "you", label: "You", sub: "OpenCode on your computer",
-    text: "Your editor or agent runs on your own machine, with your files. When it needs a model it sends the conversation so far (every earlier message plus tool results) to the host. Your files never leave your machine; only the text of the conversation and the tokens that come back cross the wire.",
+  { id: "you", zone: "you", label: "OpenCode + tools", sub: "your editor and agent",
+    where: "Your computer: a Mac, Windows or Linux machine, wherever you are.",
+    text: "Your editor or agent runs here, with your files. The installer also adds three tools to it (image, video and 3D generation). When it needs a model it sends the conversation so far (every earlier message plus tool results) to the host. Your files never leave your computer; only the text of the conversation and the tokens that come back travel.",
     see: "Not visible on this site, by design." },
-  { id: "net", label: "Tailscale", sub: "private tunnel",
-    text: "Tailscale builds an encrypted private network between invited machines. The server is only reachable through it (plus this read-only website), so there is no public API to find or attack. If the client says “NeedsLogin” or “Could not connect”, the tunnel is the first place to look.",
+  { id: "net", zone: "net", label: "Tailscale + Funnel", sub: "the road between",
+    where: "Between your computer and the host. The host has a fixed HTTPS address on Tailscale’s network.",
+    text: "Tailscale gives the host a stable HTTPS address and encrypted connections from invited machines. The host is also published through Tailscale Funnel, so that address works from anywhere on the internet; that is how this page and clients outside the private network reach it. The protection is the key: a model request without a valid key is turned away (HTTP 401) before it reaches any model. If the client says “NeedsLogin” or “Could not connect”, the connection is the first place to look.",
     see: "Client Setup tab: step 3 and Troubleshooting." },
-  { id: "router", label: "Router", sub: "the front desk",
-    text: "One program takes every request. It checks your key, estimates how much memory the request will need, lines requests up first-in first-out, starts the right model if it is not running, stops idle ones to make room, passes the answer back as it is written, and writes one log line with timings and sizes.",
+  { id: "router", zone: "host", label: "Router", sub: "the front desk",
+    where: "The host, as one always-running program.",
+    text: "Every model request goes through it. It checks your key, estimates how much memory the request will need, lines requests up first-in first-out, starts the right model if it is not running, stops idle ones to make room, passes the answer back as it is written, and writes one log line with timings and sizes.",
     see: "Live tab: queue, active requests and memory. Usage tab: waiting in line." },
-  { id: "models", label: "Models", sub: "six chat models",
-    text: "Each chat model is its own server process holding its weights in memory. The Mac has 128 GB shared between the CPU and GPU, and the router lets models use up to a 100 GB budget, so only some models fit at once. An idle model is stopped after 15 minutes.",
+  { id: "models", zone: "host", label: "Chat models", sub: "six language models",
+    where: "The host: each model is its own server process holding its weights in the Mac’s memory.",
+    text: "The Mac’s 128 GB is shared between its CPU and GPU, and the router lets models use up to a 100 GB budget, so only some models fit at once. They are started when a request needs them. An idle model is stopped after 15 minutes.",
     see: "Live tab: Models table. Usage tab: Models." },
-  { id: "media", label: "Image, video, 3D", sub: "slow, memory-hungry jobs",
+  { id: "media", zone: "host", label: "Image, video, 3D", sub: "slow, memory-hungry jobs",
+    where: "The host: separate job services that run on the Mac’s GPU, one job at a time.",
     text: "These are jobs, not chats: you submit one, wait, and download a file. They need a lot of memory for a while (tens of GB), so each asks the router for a memory lease first. The router stops idle chat models to make room, and chat requests wait while a lease holds the memory.",
     see: "Live tab: the last three rows of the Models table." },
-  { id: "site", label: "This website", sub: "status and stats",
-    text: "A small job on the host copies the router’s state to a file every minute and rolls the logs up into usage numbers every hour. The page you are reading fetches those files. People appear as initials, and nothing here can change how the server behaves.",
-    see: "Live and Usage tabs." }
+  { id: "site", zone: "host", label: "Website server + data jobs", sub: "feeds this page",
+    where: "The host: a small file server and two scheduled jobs.",
+    text: "One job copies the router’s state to a file every minute, another rolls the logs up into usage numbers every hour, and the file server hands them (and this page) out. A third job pulls updated page code from GitHub every ten minutes. People appear as initials, and nothing here can change how the models behave.",
+    see: "Live and Usage tabs." },
+  { id: "page", zone: "browser", label: "This page", sub: "runs in your browser",
+    where: "Your browser, right now. It can be any device, including your phone.",
+    text: "The page is plain HTML and JavaScript. Your browser downloads it from the host, then fetches the status and stats files and draws everything you see, including the little simulations on this tab. It only reads; it cannot change anything on the server.",
+    see: "You are looking at it." }
 ];
+function nodeBtn(id) {
+  var n = NODES.filter(function (x) { return x.id === id; })[0];
+  return '<button type="button" class="node" data-v="' + n.id + '"><b>' + esc(n.label) + '</b><small>' + esc(n.sub) + '</small></button>';
+}
 function initMap(root) {
-  var html = '<div class="map" role="tablist">' + NODES.map(function (n, i) {
-    return (i ? '<span class="arr" aria-hidden="true"></span>' : "") +
-      '<button type="button" class="node' + (i === 2 ? " on" : "") + '" data-v="' + n.id + '"><b>' + esc(n.label) + '</b><small>' + esc(n.sub) + '</small></button>';
-  }).join("") + '</div><div class="explain" id="map-out"></div>';
+  var html =
+    '<div class="zones">' +
+      '<div class="zone z-you"><div class="zone-h"><b>Your computer</b><small>a friend’s Mac, Windows or Linux machine</small></div>' +
+        '<div class="zone-b one">' + nodeBtn("you") + '</div></div>' +
+      '<div class="link"><span class="vline" aria-hidden="true"></span>' + nodeBtn("net") + '<span class="vline" aria-hidden="true"></span></div>' +
+      '<div class="zone z-host"><div class="zone-h"><b>The host</b><small>a MacBook Pro in one room · Apple M5 Max</small>' +
+        '<div class="specs"><span>18 CPU cores</span><span>40-core GPU</span><span>128 GB memory, shared</span></div></div>' +
+        '<div class="zone-b">' + nodeBtn("router") + nodeBtn("models") + nodeBtn("media") + nodeBtn("site") + '</div>' +
+        '<div class="mempool" aria-label="128 GB of memory: up to 100 GB for models and jobs, the rest for macOS"><div class="mp-m" style="flex:100"><span>up to 100 GB: models and jobs</span></div><div class="mp-o" style="flex:28"><span>macOS</span></div></div>' +
+      '</div>' +
+      '<div class="link"><span class="vline" aria-hidden="true"></span><span class="linknote">the same address, over the internet</span><span class="vline" aria-hidden="true"></span></div>' +
+      '<div class="zone z-browser"><div class="zone-h"><b>Any browser</b><small>yours, right now</small></div>' +
+        '<div class="zone-b one">' + nodeBtn("page") + '</div></div>' +
+    '</div><div class="explain" id="map-out"></div>';
   root.insertAdjacentHTML("beforeend", html);
-  function show(id) {
+  function show(id, scroll) {
     var n = NODES.filter(function (x) { return x.id === id; })[0];
-    $("#map-out", root).innerHTML = '<p>' + esc(n.text) + '</p><p class="muted small"><b>Where to see it:</b> ' + esc(n.see) + '</p>';
+    var out = $("#map-out", root);
+    out.innerHTML = '<h3>' + esc(n.label) + '</h3><p>' + esc(n.text) + '</p><p class="muted small"><b>Where it lives:</b> ' + esc(n.where) + '</p><p class="muted small"><b>Where to see it:</b> ' + esc(n.see) + '</p>';
     root.querySelectorAll(".node").forEach(function (b) { b.classList.toggle("on", b.dataset.v === id); });
+    root.querySelectorAll(".zone").forEach(function (z) { z.classList.toggle("lit", z.contains(root.querySelector('.node.on'))); });
+    if (scroll && window.innerWidth < 760 && out.scrollIntoView) out.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-  root.addEventListener("click", function (e) { var b = e.target.closest(".node"); if (b) show(b.dataset.v); });
-  show("router");
+  root.addEventListener("click", function (e) { var b = e.target.closest(".node"); if (b) show(b.dataset.v, true); });
+  show("router", false);
 }
 
 // ───────────────────────── 2. follow a request ─────────────────────────
