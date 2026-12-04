@@ -655,7 +655,10 @@ async function refresh() {
       var st = m.status;
       var cls = (st === 'ready' || st === 'loaded') ? 'ready' : st === 'loading' ? 'loading' : st === 'error' ? 'error' : 'stopped';
       var idle = (st === 'ready' || st === 'loaded') && m.active === 0 && m.base_gb > 0;
-      var weights = fmtGb(m.base_gb) + (idle ? ' <small>· idle</small>' : '');
+      // need_gb is the benchmarked size from the model's config; the router's live
+      // base_gb is 0 while a model is unloaded.
+      var need = m.need_gb || m.base_gb;
+      var weights = need > 0 ? fmtGb(need) + (st === 'ready' || st === 'loaded' ? ' <small>· loaded</small>' : '') : '—';
       return '<tr><td class="name title">' + esc(name) + '<span class="id">' + esc(m.model_id || '') + '</span></td>' +
         '<td data-label="Port">' + esc(m.port) + '</td>' +
         '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
