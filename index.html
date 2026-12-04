@@ -126,9 +126,10 @@
         <div class="lede">Chat models and the image, video and 3D services share one memory budget.</div>
       </header>
       <table class="rt">
-        <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Weights</th><th>Last used</th></tr></thead>
-        <tbody id="model-rows"><tr><td class="span" colspan="6"><span class="empty">Loading…</span></td></tr></tbody>
+        <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Memory needed</th><th>Runs at once</th><th>Last used</th></tr></thead>
+        <tbody id="model-rows"><tr><td class="span" colspan="7"><span class="empty">Loading…</span></td></tr></tbody>
       </table>
+      <p class="small muted" style="margin:12px 0 0">How to read this: <b>Memory needed</b> is what a job or model sets aside from the shared budget while it is loaded or running. <b>Runs at once</b> is how many requests it works on together. Chat models answer several people at the same time. Image, video and 3D jobs run <b>one at a time</b> and wait in line, so a heavy job ahead of yours is the wait. A picture takes about 20–35 seconds, a 3D model 1–2½ minutes and a 5-second video about 2½ hours. Each person can have 8 image or 3D jobs, or 2 video jobs, queued or running.</p>
     </div>
 
     <div class="foot">Data refreshed by a job on the server every minute.</div>
@@ -647,7 +648,8 @@ async function refresh() {
         '<td data-label="Port">' + esc(m.port) + '</td>' +
         '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
         '<td data-label="Active">' + esc(m.active) + '</td>' +
-        '<td data-label="Weights">' + weights + '</td>' +
+        '<td data-label="Memory needed">' + weights + '</td>' +
+        '<td data-label="Runs at once">' + (m.parallel ? esc(m.parallel) + ' <small>requests</small>' : '—') + '</td>' +
         '<td data-label="Last used">' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
     }).join('');
 
@@ -658,18 +660,27 @@ async function refresh() {
       'video': ['Video generation', 'MiniMax H3-Video'],
       '3d':    ['3D generation', 'Microsoft TRELLIS.2-4B']
     };
+    // What a job sets aside while it runs (the services' lease sizes), and
+    // how many a person may have queued or running.
+    var MEDIA_NEED = {
+      'image': ['52 GB <small>· Qwen 11 GB, upscale 4–6 GB</small>', '8'],
+      'video': ['92 GB', '2'],
+      '3d':    ['24–37 GB', '8']
+    };
     mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
       var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];
       var st = m.state;
       var cls = st === 'generating' ? 'ready'
               : (st === 'waiting for memory' || st === 'downloading weights' || st === 'queued') ? 'loading'
               : (st === 'offline' || st === 'not set up') ? 'error' : 'stopped';
-      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· reserved</small>' : '—';
+      var need = MEDIA_NEED[key] || ['—', '—'];
+      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· reserved now</small>' : need[0];
       return '<tr><td class="name title">' + esc(info[0]) + '<span class="id">' + esc(info[1]) + '</span></td>' +
         '<td data-label="Port">' + esc(m.port) + '</td>' +
         '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
         '<td data-label="Active">' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <small>+' + m.queue + ' queued</small>' : '') + '</td>' +
-        '<td data-label="Weights">' + weights + '</td>' +
+        '<td data-label="Memory needed">' + weights + '</td>' +
+        '<td data-label="Runs at once">1 <small>job · ' + need[1] + ' per person in line</small></td>' +
         '<td data-label="Last used">' + (m.held_s != null ? fmtTime(m.held_s) + ' running' : '—') + '</td></tr>';
     }).join('');
 
