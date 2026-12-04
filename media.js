@@ -4,9 +4,10 @@
    benchmark/results/M5Max-128GB). They are teaching approximations, not live
    data: if the host changes, update the tables below.
 
-   Things marked "soon" are planned (IMAGE_GENERATION_PLAN.md phases 3 and 4) and
-   may not be live yet. The style list is the set of candidates; the final
-   catalog is picked after each style is tested on the host.
+   Style list and upscaler numbers match the host (mtplx-host README, the live
+   /v1/capabilities catalog and benchmark). Things not on the host yet keep
+   a "soon" tag via badge("soon"). When the catalog changes, edit STYLES and
+   INSTALLED below.
    Started lazily by index.html the first time the tab is opened. */
 (function () {
 "use strict";
@@ -46,27 +47,27 @@ var TOOLS = {
     give: "A description. Optionally up to 16 pictures to edit or remix, a size (256–4096 px, multiples of 32), a seed to reproduce a result, and a model.",
     get: "A PNG saved on your computer, plus the seed and which model drew it. Every call is a new file; your source picture is never overwritten.",
     good: "Pictures, edits, drafts, posters with text, textures, props on plain backgrounds.",
-    tips: ["Be concrete: subject, style, lighting, composition.", "To change a picture, hand it back as a reference and describe only the change.", "Put wording you need drawn as text in quotes; the default model is the best at lettering."],
+    tips: ["Be concrete: subject, style, lighting, composition.", "To change a picture, hand it back as a reference and describe only the change.", "Put wording you need drawn as text in quotes; the default model is the best at lettering.", "Short prompt? Ask the agent to “improve my prompt first”: it rewrites it with the model you are already chatting with, shows you the rewrite, and falls back to your words if that fails."],
     variants: [
       { v: "h3", label: "H3 (default)", lease: 52, sec: 33, note: "MiniMax H3-Image. Best quality and best at text in the picture. About 18 s at 512 px, 33 s at 1024 px once it is running." },
       { v: "qwen", label: "Qwen (fast)", lease: 11, sec: 16, note: "Qwen Image 2.1 turbo. About 15–18 s, much lighter on memory, great for drafts and variations; compositions stay similar from seed to seed." }
     ]
   },
   upscale: {
-    label: "Upscale", tool: "upscale_image", status: "soon",
+    label: "Upscale", tool: "upscale_image", status: "live",
     give: "A picture file and a scale, 2× or 4×.",
     get: "A new, larger PNG next to the original, which is left untouched. Pixels are added by an AI upscaler (Real-ESRGAN), not just stretched.",
     good: "Taking a good 1024 px result to print or poster size, or sharpening a draft you like.",
-    tips: ["Generate small and cheap first; upscale only the one you keep.", "4× of a 1024 px picture is 4096 px; very large inputs are capped.", "It sharpens detail; it will not fix a wrong composition."],
+    tips: ["Generate small and cheap first; upscale only the one you keep.", "4× of a 1024 px picture is 4096 px; the result is capped at 64 megapixels.", "It sharpens detail; it will not fix a wrong composition."],
     variants: [
-      { v: "2", label: "2×", lease: 6, sec: 20, note: "Estimate: not benchmarked yet (the real number goes here once the upscaler ships)." },
-      { v: "4", label: "4×", lease: 10, sec: 35, note: "Estimate: not benchmarked yet." }
+      { v: "2", label: "2×", lease: 4, sec: 7, note: "About 7 seconds for 1024 px to 2048 px once running; light on memory (4 GB set aside)." },
+      { v: "4", label: "4×", lease: 6, sec: 11, note: "About 11 seconds for 1024 px to 4096 px; even a very large result takes under half a minute (6 GB set aside)." }
     ]
   },
   video: {
     label: "Video", tool: "generate_video", status: "live",
     give: "A description of the clip: subject, motion, camera, sound. Optionally an aspect ratio and a picture to animate as the first or last frame.",
-    get: "A 5-second MP4 with sound, saved on your computer. The job keeps running if you close your session; the job id lets it be picked up again.",
+    get: "A 5-second MP4 with sound, saved on your computer, plus a still of the first frame so a model that can see pictures can check the clip cheaply. The job keeps running if you close your session; the job id lets it be picked up again.",
     good: "A short, special clip. Not for iterating: one clip takes hours.",
     tips: ["Your agent should ask before starting one; it ties up the Mac for hours.", "Animate a picture you already like (a keyframe) instead of hoping for a fresh result.", "16×9 renders 1344×768; 9×16 is vertical."],
     variants: [
@@ -151,27 +152,26 @@ function initTools(root) {
 // ───────────────────────── 2. which tool and model would my agent pick? ─────────────────────────
 // Styles (LoRAs). "when" is the one-line "use when" the agent reads from the host.
 var STYLES = [
-  { g: "real", name: "Candid Amateur iPhone", when: "a casual phone snapshot look", words: /\b(phone (photo|shot|snapshot)|iphone|candid|snapshot|amateur|casual photo)\b/i },
-  { g: "real", name: "35mm Film Texture", when: "analog film grain and colour", words: /\b(35 ?mm|film (photo|grain|look|still)|analog|analogue|kodak|polaroid)\b/i },
-  { g: "real", name: "Natural Exposure", when: "natural, un-retouched lighting", words: /\b(natural (light|lighting|exposure)|unretouched|un-retouched)\b/i },
-  { g: "real", name: "Natural Skin Detail", when: "realistic skin texture in portraits", words: /\b(skin (texture|detail|pores)|realistic skin|pores)\b/i },
-  { g: "art", name: "Anime", when: "anime and manga illustration", words: /\b(anime|manga|cel[- ]shaded|waifu)\b/i },
-  { g: "art", name: "Colored Pencil", when: "hand-drawn colored pencil", words: /\b(colou?red[- ]pencil|pencil (drawing|sketch)|crayon)\b/i },
-  { g: "art", name: "Clay Sculpture", when: "claymation and sculpted clay", words: /\b(clay|claymation|plasticine|sculpted)\b/i },
-  { g: "art", name: "Voxel", when: "blocky voxel art", words: /\b(voxel|minecraft|blocky|lego[- ]style)\b/i },
+  { g: "art", name: "Anime", when: "a Japanese anime or illustration look for a new picture", words: /\b(anime|manga|cel[- ]shaded|waifu)\b/i },
+  { g: "art", name: "Clay Sculpture", when: "a claymation, sculpted-clay look", words: /\b(clay|claymation|plasticine|sculpted)\b/i },
+  { g: "art", name: "Voxel", when: "blocky isometric voxel art", words: /\b(voxel|minecraft|blocky|lego[- ]style)\b/i },
   { g: "art", name: "Outrun", when: "80s neon synthwave", words: /\b(outrun|synthwave|retrowave|vaporwave|80s neon|neon grid)\b/i },
-  { g: "cam", name: "Multiple Angles", when: "the same subject from several camera angles", words: /\b(multiple angles|turnaround|character sheet|from (another|different|several) angles?|front,? side)\b/i },
-  { g: "cam", name: "AnyAngle", when: "re-render a picture from a new camera angle", words: /\b(from (above|below|behind|the side)|new angle|different angle|rotate the (camera|view))\b/i },
-  { g: "edit", name: "Edit Consistency", when: "edits that keep the subject the same", words: /\b(keep (the )?(same|everything|it)|same (person|face|character|subject)|consisten(t|cy))\b/i },
-  { g: "edit", name: "Outpaint", when: "extend a picture beyond its borders", words: /\b(outpaint|extend (the )?(picture|image|background|canvas)|zoom out|widen)\b/i },
-  { g: "edit", name: "Object Remover", when: "take an object out of a picture", words: /\b(remove (the|this|that|an?)|erase|get rid of|take out)\b/i },
-  { g: "fix", name: "Fix (less “AI look”)", when: "the generic, over-smooth AI look", words: /\b(less (ai|artificial|plastic)|more natural|not (so )?(ai|plastic|fake)|looks? (ai|fake|plastic))\b/i }
+  { g: "photo", name: "Dot Film", when: "a direct-flash 35 mm point-and-shoot film look, hard flash and coarse grain", words: /\b(35 ?mm|film (photo|grain|look|still)|disposable camera|point[- ]and[- ]shoot|direct flash|analog|analogue|kodak|polaroid)\b/i },
+  { g: "photo", name: "Natural Exposure", when: "rebalancing an over- or under-exposed photo toward natural light (an edit)", words: /\b(natural (light|lighting|exposure)|fix (the )?exposure|too (dark|bright)|over-?exposed|under-?exposed)\b/i },
+  { g: "cam", name: "Multiple Angles", when: "re-shooting a picture’s subject from a named camera position (an edit)", words: /\b(multiple angles|turnaround|character sheet|from (another|different|several) angles?|front,? side|quarter view)\b/i },
+  { g: "cam", name: "AnyAngle", when: "moving a picture to a new camera angle from a rough second reference (niche, an edit)", words: /\b(from (above|below|behind|the side)|new angle|different angle|rotate the (camera|view))\b/i },
+  { g: "edit", name: "Edit Consistency", when: "edits that keep the picture lined up with the original", words: /\b(keep (the )?(same|everything|it)|same (person|face|character|subject)|consisten(t|cy))\b/i },
+  { g: "edit", name: "Outpaint", when: "extending a picture past its edges", words: /\b(outpaint|extend (the )?(picture|image|background|canvas)|zoom out|widen)\b/i },
+  { g: "edit", name: "Object Remover", when: "taking a highlighted object out of a picture", words: /\b(remove (the|this|that|an?)|erase|get rid of|take out)\b/i }
 ];
 var GROUPS = [
-  { v: "real", label: "Realism" }, { v: "art", label: "Art styles" }, { v: "cam", label: "Pose and camera" },
-  { v: "edit", label: "Edit helpers" }, { v: "fix", label: "Fixes" }
+  { v: "art", label: "Art styles" }, { v: "photo", label: "Photo looks" }, { v: "cam", label: "Camera angles" }, { v: "edit", label: "Edit helpers" }
 ];
-var INSTALLED = { "Edit Consistency": true }; // files present in ~/.mtplx/h3-image-mlx/loras
+var INSTALLED = {}; // every style in the list is on the host (11, validated and test-rendered)
+STYLES.forEach(function (x) { INSTALLED[x.name] = true; });
+var STYLE_ID = { "Anime": "anime", "Clay Sculpture": "clay-sculpture", "Voxel": "voxel", "Outrun": "outrun", "Dot Film": "dot-film",
+  "Natural Exposure": "natural-exposure", "Multiple Angles": "multiple-angles", "AnyAngle": "anyangle", "Edit Consistency": "consistency",
+  "Outpaint": "outpaint-v2", "Object Remover": "object-remover" }; // names the agent passes as style
 
 var EXAMPLES = [
   "a quick draft of a cozy cabin in the woods at dusk",
@@ -243,7 +243,7 @@ function decide(text) {
     why.push("Nothing says “quick”, “style”, or “text”, so the default stays: H3, the best quality.");
   }
   out.fields.push(["model", model]);
-  if (style) out.fields.push(["style", style.name]);
+  if (style) out.fields.push(["style", STYLE_ID[style.name]]);
   if (edit) {
     out.fields.push(["references", picture ? "the picture you gave it" : "the file from the last result"]);
     why.push("You are changing an existing picture, so it is handed back as a reference and the prompt describes only the change.");
@@ -287,7 +287,7 @@ function initRouter(root) {
 
 // ───────────────────────── 3. styles (LoRAs) ─────────────────────────
 function initStyles(root) {
-  var g = "real", scale = 0.8;
+  var g = "art", scale = 0.8;
   root.innerHTML =
     '<div class="plabel" style="margin-bottom:.35rem">Family</div><div id="ms-g"></div><div id="ms-list" class="cast"></div>' +
     '<div class="lora-demo"><div class="label">What a style add-on does</div>' +
@@ -313,15 +313,14 @@ function initStyles(root) {
     $("#ms-list", root).innerHTML = STYLES.filter(function (s) { return s.g === g; }).map(function (s) {
       var live = INSTALLED[s.name];
       return '<div class="cast-i"><b>' + esc(s.name) + '</b> ' + badge(live ? "live" : "soon") +
-        '<p>Used when you want ' + esc(s.when) + '.</p>' +
+        '<p>Used when you want ' + esc(s.when) + '. <span class="muted small">Passed as <code>style: ' + esc(STYLE_ID[s.name]) + '</code>.</span></p>' +
         '<p class="muted small">Your agent chooses it from wording like “' + esc(sample(s)) + '”.</p></div>';
     }).join("");
   }
   function sample(s) {
-    var m = { "Candid Amateur iPhone": "a candid phone snapshot of…", "35mm Film Texture": "a 35mm film photo of…", "Natural Exposure": "natural light, unretouched…",
-      "Natural Skin Detail": "realistic skin texture…", "Anime": "anime portrait of…", "Colored Pencil": "a colored pencil drawing of…", "Clay Sculpture": "claymation figure of…",
-      "Voxel": "a voxel art castle…", "Outrun": "synthwave sunset, 80s neon…", "Multiple Angles": "character sheet from several angles…", "AnyAngle": "the same room from above…",
-      "Edit Consistency": "change the shirt, keep the same person…", "Outpaint": "extend the picture to the left…", "Object Remover": "remove the lamp from this photo…", "Fix (less “AI look”)": "make it look less AI…" };
+    var m = { "Anime": "anime portrait of…", "Clay Sculpture": "claymation figure of…", "Voxel": "a voxel art castle…", "Outrun": "synthwave sunset, 80s neon…",
+      "Dot Film": "a 35mm direct-flash photo of…", "Natural Exposure": "fix the exposure on this photo…", "Multiple Angles": "show this chair from the front-right…",
+      "AnyAngle": "the same room from above…", "Edit Consistency": "change the shirt, keep the same person…", "Outpaint": "extend the picture to the left…", "Object Remover": "remove the lamp from this photo…" };
     return m[s.name] || s.name;
   }
   root.addEventListener("click", function (e) {
@@ -343,7 +342,7 @@ var LOOP = [
   { t: "Try variations", p: "Want options? Same words, different seeds, ideally on the fast model. Or keep a seed and change one setting to compare fairly.", files: [["v1.png", "seed 4812, H3"], ["v2.png", "edit of v1, H3"], ["v3.png", "seed 77, Qwen"], ["v4.png", "seed 903, Qwen"]],
     a: "generate_image(model: “qwen”, seed: 77) · generate_image(model: “qwen”, seed: 903)" },
   { t: "Upscale", p: "Happy with v2? Upscale just that one. A new, larger file is saved; the original is untouched.", files: [["v1.png", "seed 4812, H3"], ["v2.png", "edit of v1, H3"], ["v3.png", "seed 77, Qwen"], ["v4.png", "seed 903, Qwen"], ["v2-4x.png", "4× of v2"]],
-    a: "upscale_image(image: v2.png, scale: 4)", soon: true }
+    a: "upscale_image(image: v2.png, scale: 4)" }
 ];
 function initLoop(root) {
   var i = 0;
@@ -450,7 +449,7 @@ function initPipes(root) {
   function draw() {
     $("#mp-c", root).innerHTML = chips(Object.keys(PIPES).map(function (k) { return { v: k, label: PIPES[k].label }; }), cur);
     $("#mp-s", root).innerHTML = PIPES[cur].steps.map(function (s) {
-      return '<li><b>' + esc(s[0]) + (s[0] === "upscale_image" ? " " + badge("soon") : "") + '</b><code>' + esc(s[1]) + '</code><span>' + esc(s[2]) + '</span></li>';
+      return '<li><b>' + esc(s[0]) + '</b><code>' + esc(s[1]) + '</code><span>' + esc(s[2]) + '</span></li>';
     }).join("");
   }
   root.addEventListener("click", function (e) {

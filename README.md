@@ -25,8 +25,7 @@ lives in `~/repos/mtplx-host`.
   picker with wait and memory estimates, a which-model-would-the-agent-pick demo,
   the planned LoRA styles, edit-loop stepper, fair-turns queue demo, pipelines).
   Numbers come from the services' `LEASE_GB` and `benchmark/results/`; tools and
-  styles tagged "coming soon" follow `IMAGE_GENERATION_PLAN.md` (phases 3 and 4),
-  so flip the tag (the `INSTALLED` map and each tool's `status`) as they ship.
+  the upscaler and all 11 catalog styles are live; the style list (`STYLES`/`STYLE_ID`) and upscaler numbers mirror the host README and `/v1/capabilities`, so edit them when the catalog changes (a "coming soon" tag is `badge("soon")`).
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
 - `status.json` — live snapshot written every 60 s by

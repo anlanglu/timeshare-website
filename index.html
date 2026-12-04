@@ -344,7 +344,7 @@ chmod +x mtplx-client-install.sh
       <header><h2>Three kinds of job, one way of working</h2></header>
       <p>Besides chatting, your agent can <b>draw pictures</b>, <b>make short videos</b> and <b>turn a picture into a 3D model</b>. You do not call these yourself: you ask in plain words, and your agent (OpenCode) uses a tool. The work happens on the host Mac, then the finished file is saved on <b>your</b> computer.</p>
       <div id="media-steps"></div>
-      <p class="muted small" style="margin-top:.8rem">These tools are in the “restricted” access class: your key has to have been given them. If a tool says you are not allowed, ask Lucky or Sourdough. Tags like <span class="bd live">live</span> and <span class="bd soon">coming soon</span> below show what is running today and what is being built right now.</p>
+      <p class="muted small" style="margin-top:.8rem">These tools are in the “restricted” access class: your key has to have been given them. If a tool says you are not allowed, ask Lucky or Sourdough. Tags like <span class="bd live">live</span> mark what is running on the host today; anything still being built gets a <span class="bd soon">coming soon</span> tag.</p>
     </div>
 
     <div class="card">
@@ -357,20 +357,20 @@ chmod +x mtplx-client-install.sh
       <div id="media-router"></div>
       <details>
         <summary>What your agent actually reads</summary>
-        <p>The choice is not made by the host. Each tool comes with a description, and the agent reasons from it. For images it reads, in short: <i>“H3 is the default: best quality and best at rendering text. Use qwen for fast drafts, many variations, or quick edits; it keeps compositions similar across seeds.”</i> For styles (soon) the host adds a one-line “use when” for each style, so the agent can match your wording to a style. The host never keyword-matches your prompt itself, which is why you can always override with a direct instruction.</p>
+        <p>The choice is not made by the host. Each tool comes with a description, and the agent reasons from it. For images it reads, in short: <i>“H3 is the default: best quality and best at rendering text. Use qwen for fast drafts, many variations, or quick edits; it keeps compositions similar across seeds.”</i> For styles the host adds a one-line “use when” for each style, so the agent can match your wording to a style. The host never keyword-matches your prompt itself, which is why you can always override with a direct instruction.</p>
       </details>
     </div>
 
     <div class="card">
-      <header><h2>Styles (LoRAs)</h2><div class="lede">Small add-ons that give the fast model a look. The list below is what is planned; each one is tested on the host before it is switched on.</div></header>
+      <header><h2>Styles (LoRAs)</h2><div class="lede">Small add-ons that give the fast model a look or a skill. These 11 are on the host now: each was checked for compatibility and test-rendered before it was switched on. Naming one (“use the anime style”) is enough.</div></header>
       <div id="media-styles"></div>
       <details>
         <summary>What about hands and feet?</summary>
-        <p>Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest are the “Fix” styles, which target the generic AI look but do not claim to fix anatomy. So the plan is a fair test: the same prompts with the default model, the fast model, the fast model with a negative prompt (“missing fingers, badly drawn hands…”), and with each Fix style. Whatever wins becomes the advice. Today the default model is the safest bet.</p>
+        <p>Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest candidates, the “Fix” styles, target the generic AI look but do not claim to fix anatomy, and they are not on the host. A fair test (the same prompts with the default model, the fast model, and the fast model with a negative prompt such as “missing fingers, badly drawn hands”) is still to be done. Today the default model is the safest bet.</p>
       </details>
       <details>
         <summary>Which styles are left out, and why</summary>
-        <p>Speed-up styles (the fast model already is the fast version) and adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself.</p>
+        <p>Four wanted styles (a candid phone-snapshot look, a true 35 mm film texture, natural skin detail and colored pencil) are only published on a site that needs an account to download from; they can be added later by hand, and “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model already is the fast version), and so are adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself.</p>
       </details>
     </div>
 
@@ -395,7 +395,8 @@ chmod +x mtplx-client-install.sh
 
     <div class="card">
       <header><h2>Good to know</h2></header>
-      <details><summary>Where do my files go?</summary><p>On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool, or wherever you ask. The host keeps results for about a day, then deletes them.</p></details>
+      <details><summary>Where do my files go?</summary><p>On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool, or wherever you ask. The host deletes a result 1 hour after you download it, or 48 hours after it finished, and locks it to your key in the meantime (see the Privacy tab).</p></details>
+      <details><summary>Can the agent improve my prompt first?</summary><p>Yes, if you ask (“improve my prompt first”). The agent rewrites a short prompt into a fuller description using the chat model you are already talking to, so it does not load anything extra, shows you the rewrite, and uses your original words if the rewrite fails or takes too long. For edits it writes a precise change instruction instead. It is off unless asked for.</p></details>
       <details><summary>Can I cancel a job?</summary><p>Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</p></details>
       <details><summary>Why did my chat get slow when someone made an image?</summary><p>A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. The small 9B model fits next to almost everything.</p></details>
       <details><summary>Why is video so slow?</summary><p>A 5-second clip means generating hundreds of frames plus sound, one pass at a time, and the model takes almost all of the Mac’s memory while it works. Two and a half hours is normal. Faster video models are being evaluated, but nothing is promised yet.</p></details>
