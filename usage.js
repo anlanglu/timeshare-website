@@ -72,7 +72,8 @@ var MODELS = {
   "mtplx-35b":       { name: "Qwen3.6 35B-A3B",         color: "var(--m-35b)",       port: 8002 },
   "mtplx-inkling":   { name: "Inkling 2 Mini",          color: "var(--m-inkling)",   port: 8003 },
   "mtplx":           { name: "Qwen3.5 9B",              color: "var(--m-9b)",        port: 8000 },
-  "mtplx-sushi":     { name: "Flash-Next Uncensored",   color: "var(--m-sushi)",     port: null }
+  "mtplx-sushi":     { name: "Flash-Next Uncensored",   color: "var(--m-sushi)",     port: null },
+  "mtplx-qwen4":     { name: "Qwen4 35B-A3B",           color: "var(--m-qwen4)",     port: 8008 }
 };
 var modelInfo = function (key) {
   return MODELS[key] || { name: "Other", color: "var(--other)", port: null };

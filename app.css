@@ -27,6 +27,7 @@
   --m-inkling: #c98500;
   --m-9b: #d55181;
   --m-sushi: #0ca30c;
+  --m-qwen4: #7c56d6;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
