@@ -130,7 +130,7 @@
         <tbody id="model-rows"><tr><td class="span" colspan="8"><span class="empty">Loading…</span></td></tr></tbody>
       </table>
       <p class="small muted" style="margin:12px 0 0">How to read this: <b>Memory needed</b> is what a job or model sets aside from the shared budget while it is loaded or running. <b>Runs at once</b> is how many requests it works on together. Chat models answer several people at the same time. Image, video and 3D jobs run <b>one at a time</b> and wait in line, so a heavy job ahead of yours is the wait. A picture takes about 20–35 seconds, a 3D model 1–2½ minutes and a 5-second video about 2½ hours. Each person can have 8 image or 3D jobs, or 2 video jobs, queued or running.</p>
-      <p class="small muted" style="margin:8px 0 0"><b>Access:</b> <i>Everyone</i> means any key works. <i>Approved keys</i> means your key must have been given that model; if you get a “not allowed” error, ask Lucky or Sourdough. <i>Retired</i> models are no longer offered to user keys.</p>
+      <p class="small muted" style="margin:8px 0 0"><b>Access:</b> <i>Everyone</i> means any key works. <i>Restricted</i> means your key must have been given that model; if you get a “not allowed” error, ask Lucky or Sourdough. <i>Retired</i> models are no longer offered to user keys.</p>
     </div>
 
     <div class="foot">Data refreshed by a job on the server every minute.</div>
@@ -641,7 +641,7 @@ async function refresh() {
     var ACCESS = {
       unrestricted: ['Everyone', 'ready', 'Every key can use this.'],
       testing: ['Everyone (testing)', 'loading', 'Every key can use this, but it may change or be withdrawn.'],
-      restricted: ['Approved keys', 'stopped', 'Only keys that were given access. Ask Lucky or Sourdough.'],
+      restricted: ['Restricted', 'stopped', 'Only keys that were given access. Ask Lucky or Sourdough.'],
       deprecated: ['Retired', 'error', 'On the way out; no longer available to user keys.']
     };
     function accessCell(a) {
