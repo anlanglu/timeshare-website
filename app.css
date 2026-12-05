@@ -29,6 +29,7 @@
   --m-sushi: #0ca30c;
   --m-qwen4: #7c56d6;
   --m-qwen4u: #0e7c86;
+  --m-qwen4ou: #6b7a1f;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
