@@ -1,6 +1,8 @@
 /* "Privacy" tab: how the host protects prompts and generated files.
    Mirrors mtplx-host/SECURITY.md (the technical version) and mtplx_vault.py;
    if the scheme changes, update both and the numbers below (48 h, 1 h).
+   Background chat jobs (mtplx_chatjobs.py) use the same vault and the 48 h cap
+   but no 1 h post-download clock; the Privacy tab text in index.html says so.
    Started lazily by index.html the first time the tab is opened. */
 (function () {
 "use strict";
