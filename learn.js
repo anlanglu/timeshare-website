@@ -30,7 +30,11 @@ var MODELS = [
   { k: "35b",       name: "Qwen3.6 35B-A3B",      base: 38.5, kib: 56,  ctx: 262144, color: "var(--m-35b)",       pre: [4410, 1953], dec: 176 },
   { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 120 },
   { k: "flashnext", name: "Flash-Next 125B",      base: 87,   kib: 102, ctx: 98304,  color: "var(--m-flashnext)", pre: [1861, 1652], dec: 129 },
-  { k: "sushi",     name: "Flash-Next Uncensored", base: 71.5, kib: 22,  ctx: 262144, color: "var(--m-sushi)",     pre: [2422, 1913], dec: 146 }
+  { k: "sushi",     name: "Flash-Next Uncensored", base: 71.5, kib: 22,  ctx: 262144, color: "var(--m-sushi)",     pre: [2422, 1913], dec: 146 },
+  { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 202.7 },
+  { k: "qwen4u",    name: "Qwen4 35B-A3B Uncensored",       base: 38, kib: 48, ctx: 458752, color: "var(--m-qwen4u)",   pre: [5743, 4260], dec: 172.4 },
+  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 54, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 126.2 },
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 97.5 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
