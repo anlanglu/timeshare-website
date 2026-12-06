@@ -419,3 +419,11 @@ ol.pipe li code { margin: 0.2rem 0; }
 ol.pipe li span { display: block; font-size: 0.84rem; color: var(--text2); }
 #panel-media details code, #panel-media p code { background: var(--panel2); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.82rem; }
 @media (max-width: 380px) { .tabs { gap: 0.05rem; } .tab { flex: 1 1 auto; font-size: 0.78rem; padding-left: 0.1rem; padding-right: 0.1rem; } }
+
+/* access tags in the model list: restricted red, retired grey; retired models sit in their own group */
+.acc { display: inline-block; padding: 0 .45rem; border-radius: 999px; font-weight: 650; font-size: .72rem; }
+.acc-e { background: rgba(52,211,153,.15); color: var(--good); }
+.acc-r { background: rgba(248,113,113,.15); color: var(--bad); }
+.acc-x { background: rgba(139,151,176,.15); color: var(--muted); }
+.retired-h { margin-top: 1.2rem; color: var(--muted); }
+.cast.retired .cast-i { opacity: .6; }

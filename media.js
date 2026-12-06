@@ -35,13 +35,11 @@ function chips(items, cur) {
 // lease = GB the router sets aside while the job runs (LEASE_GB in the services);
 // sec = typical time once the job is running (benchmark/results/M5Max-128GB).
 var BUDGET = 100;
-var CHAT = [ // weights only; a long conversation reserves extra on top
-  { name: "9B (small helper)", gb: 17 },
+var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
   { name: "Inkling 2 Mini",    gb: 34.5 },
-  { name: "Qwen4 Uncensored",  gb: 38 },
-  { name: "Qwen4 35B-A3B (the default)", gb: 58 },
-  { name: "Flash-Next Uncensored", gb: 71.5 },
-  { name: "Flash-Next 125B",   gb: 87 }
+  { name: "Qwen4 OpenUncensored (the default)", gb: 54 },
+  { name: "Qwen4 35B-A3B",     gb: 58 },
+  { name: "Qwen4 OpenUncensored 8-bit", gb: 68 }
 ];
 var TOOLS = {
   image: {
@@ -92,10 +90,10 @@ var TOOLS = {
     give: "A picture: a file path, or a ComfyUI handle as-is. Optionally a reference picture (to score likeness) or your own question.",
     get: "A written review from one of the host’s vision models, ending with VERDICT: ok or problem (with a reference: ARTIFACTS and LIKENESS 0–10).",
     good: "Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that cannot see judge a picture.",
-    tips: ["If your chat model can see pictures (every Qwen4 and Flash-Next Uncensored can), it can just look itself.", "The same question about the same picture within 10 minutes returns the first answer.", "Not a job: it does not wait in the image line."],
+    tips: ["If your chat model can see pictures (every Qwen4 model can), it can just look itself.", "The same question about the same picture within 10 minutes returns the first answer.", "Not a job: it does not wait in the image line."],
     variants: [
       { v: "loaded", label: "A vision model is loaded", lease: 0, sec: 10, note: "Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads." },
-      { v: "cold", label: "None loaded", lease: 38, sec: 40, note: "Loads the smallest vision model (Qwen4 Uncensored, 38 GB), about half a minute, then answers." }
+      { v: "cold", label: "None loaded", lease: 54, sec: 40, note: "Loads Qwen4 OpenUncensored (54 GB, the default chat model), about half a minute, then answers." }
     ]
   },
   "3d": {

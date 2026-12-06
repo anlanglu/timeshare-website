@@ -247,11 +247,11 @@ chmod +x mtplx-client-install.sh
     <div class="card">
       <header><h2><span class="step">4</span>Chat</h2></header>
       <p>Run <code>opencode</code> in a new terminal. It starts on Qwen4 35B-A3B
-      (or on the first model your key may use, if that one is not open to you);
+      OpenUncensored if your key has the restricted class, otherwise on Qwen4 35B-A3B, which
+      every key can use;
       switch models with <code>/models</code>. The first message after a model has
-      been idle takes a moment while it loads (Qwen4 is about 58 GB; Flash-Next, the
-      largest, about 87 GB and stops the other models), and can show a 503; later
-      requests are fast. You can also
+      been idle takes a moment while it loads (about 54 GB for the default), and can
+      show a 503; later requests are fast. You can also
       ask for an image or a short clip: <code>generate_image</code> takes ~30 s plus
       queue wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
       the session open and confirm before firing one.</p>
@@ -265,6 +265,8 @@ chmod +x mtplx-client-install.sh
       503 on model requests → the router is busy or loading a model; wait
       and retry. ComfyUI tools say “unauthorized” → your setup predates the
       ComfyUI sign-in: re-run the installer with <code>--update</code>.
+      “Not allowed to use model” on a model you used before → it may have been
+      retired: re-run the installer with <code>--update</code>, which removes it.
       <code>/resumable</code> answers in a red error-style box → that is
       normal: OpenCode has no quieter way for a plugin to reply.</p>
     </div>
@@ -310,7 +312,7 @@ chmod +x mtplx-client-install.sh
         <div class="cast-i"><b>Image</b><span class="muted small">about 20–30 s once running</span><p>Draws a picture from a description, or edits pictures you give it. Needs about 52 GB set aside while it runs.</p></div>
         <div class="cast-i"><b>3D</b><span class="muted small">about 1–2.5 min</span><p>Turns one picture into a 3D model file. Needs 24–37 GB, depending on the quality you choose.</p></div>
         <div class="cast-i"><b>ComfyUI workflows</b><span class="muted small">about half a minute to several minutes</span><p>Sean’s kit of extra image, edit, upscale, audio and video workflows. Sets aside 32 GB (64 GB for video) and keeps it between jobs for up to 10 minutes so the next one starts warm, but gives it back within seconds if anything else needs the memory.</p></div>
-        <div class="cast-i"><b>Image review</b><span class="muted small">seconds if a vision model is loaded</span><p>One of the host’s vision models looks at a picture and writes what it sees. Not a job: it uses a chat model that can see, preferring one that is already loaded, else the smallest (38 GB).</p></div>
+        <div class="cast-i"><b>Image review</b><span class="muted small">seconds if a vision model is loaded</span><p>One of the host’s vision models looks at a picture and writes what it sees. Not a job: it uses a chat model that can see, preferring one that is already loaded (usually the one you are chatting with), else Qwen4 OpenUncensored (54 GB).</p></div>
         <div class="cast-i"><b>Video</b><span class="muted small">a 5-second clip takes 2–2.5 hours</span><p>The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs.</p></div>
       </div>
       <p class="muted small" style="margin-top:.8rem">Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way.</p>
@@ -320,16 +322,20 @@ chmod +x mtplx-client-install.sh
     <div class="card">
       <header><h2>The models today</h2><div class="lede">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
       <div class="cast">
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i>Qwen3.5 9B</b><span class="muted small">17 GB · 128k window</span><p>Small and quick. Good for light questions, and small enough to sit next to other work.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window · being retired, not open to most keys</span><p>A denser model that reads long prompts slowly: a cold 128k conversation takes about four minutes to read.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window · being retired, not open to most keys</span><p>A “mixture of experts”: it holds 35 billion parameters but only uses about 3 billion per word, so it is fast for its size. It thinks before it answers.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window</span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i>Flash-Next 125B</b><span class="muted small">87 GB · 96k window</span><p>The largest. It needs nearly the whole budget, so loading it means stopping the other models.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i>Flash-Next Uncensored</b><span class="muted small">71.5 GB · 256k window</span><p>A Flash-Next variant with a very long window that can also look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i>Qwen4 35B-A3B</b><span class="muted small">58 GB · 448k window · new, testing</span><p>The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. It can look at images too.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4u)"></i>Qwen4 35B-A3B Uncensored</b><span class="muted small">38 GB · 448k window · new, restricted</span><p>An “ablated” Qwen4 with its refusal behaviour dialled down, like Flash-Next Uncensored. Same size class, lighter quantisation. It can look at images too.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i>Qwen4 35B-A3B OpenUncensored</b><span class="muted small">54 GB · 448k window · new, restricted</span><p>The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. A second uncensored Qwen4 to compare against the lighter one above. It can look at images too.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i>Qwen4 35B-A3B OpenUncensored 8-bit</b><span class="muted small">68 GB · 448k window · new, restricted</span><p>The same OpenUncensored Qwen4 as above, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images too.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i>Qwen4 35B-A3B OpenUncensored</b><span class="muted small">54 GB · 448k window · <span class="acc acc-r">restricted</span> · the default</span><p>The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i>Qwen4 35B-A3B</b><span class="muted small">58 GB · 448k window · <span class="acc acc-e">everyone</span></span><p>The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i>Qwen4 35B-A3B OpenUncensored 8-bit</b><span class="muted small">68 GB · 448k window · <span class="acc acc-r">restricted</span></span><p>The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window · <span class="acc acc-e">everyone</span></span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start. The smallest model left, so it fits next to most jobs.</p></div>
+      </div>
+      <h3 class="retired-h">Retired</h3>
+      <p class="muted small" style="margin:.2rem 0 .6rem">No longer offered to user keys. Re-run the installer with <code>--update</code> if your OpenCode still lists one.</p>
+      <div class="cast retired">
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4u)"></i>Qwen4 35B-A3B Uncensored</b><span class="muted small">38 GB · 448k window · <span class="acc acc-x">retired</span></span><p>An “ablated” Qwen4 with its refusal behaviour dialled down. Replaced by Qwen4 OpenUncensored.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i>Flash-Next Uncensored</b><span class="muted small">71.5 GB · 256k window · <span class="acc acc-x">retired</span></span><p>A Flash-Next variant with a very long window that could also look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i>Flash-Next 125B</b><span class="muted small">87 GB · 96k window · <span class="acc acc-x">retired</span></span><p>The largest. It needed nearly the whole budget, so loading it stopped the other models.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i>Qwen3.5 9B</b><span class="muted small">17 GB · 128k window · <span class="acc acc-x">retired</span></span><p>Small and quick, for light questions.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window · <span class="acc acc-x">retired</span></span><p>A “mixture of experts” that thought before it answered.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window · <span class="acc acc-x">retired</span></span><p>A denser model that read long prompts slowly.</p></div>
       </div>
     </div>
 
@@ -417,7 +423,7 @@ chmod +x mtplx-client-install.sh
       <details><summary>Where do my files go?</summary><p>On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool (ComfyUI results: <code>~/.mtplx/comfy-out/</code>, via <code>comfy_download</code>), or wherever you ask. The host deletes a result 1 hour after you download it, or 48 hours after it finished, and locks it to your key in the meantime (see the Privacy tab).</p></details>
       <details><summary>Can the agent improve my prompt first?</summary><p>Yes, if you ask (“improve my prompt first”). The agent rewrites a short prompt into a fuller description using the chat model you are already talking to, so it does not load anything extra, shows you the rewrite, and uses your original words if the rewrite fails or takes too long. For edits it writes a precise change instruction instead. It is off unless asked for.</p></details>
       <details><summary>Can I cancel a job?</summary><p>Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</p></details>
-      <details><summary>Why did my chat get slow when someone made an image?</summary><p>A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. The small 9B model fits next to almost everything.</p></details>
+      <details><summary>Why did my chat get slow when someone made an image?</summary><p>A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. Inkling 2 Mini (34.5 GB) is the smallest model left and fits next to most jobs.</p></details>
       <details><summary>Why is video so slow?</summary><p>A 5-second clip means generating hundreds of frames plus sound, one pass at a time, and the model takes almost all of the Mac’s memory while it works. Two and a half hours is normal. Faster video models are being evaluated, but nothing is promised yet.</p></details>
       <details><summary>How many jobs can I queue?</summary><p>Up to 8 queued or running per person for images and 3D, and 2 for video. There is no limit on the line as a whole; jobs take turns between people.</p></details>
     </div>
@@ -690,8 +696,8 @@ async function refresh() {
     var ACCESS = {
       unrestricted: ['Everyone', 'ready', 'Every key can use this.'],
       testing: ['Testing', 'loading', 'Every key can use this, but it may change or be withdrawn.'],
-      restricted: ['Restricted', 'stopped', 'Only keys that were given access. Ask Lucky or Sourdough.'],
-      deprecated: ['Retired', 'error', 'On the way out; no longer available to user keys.']
+      restricted: ['Restricted', 'error', 'Only keys that were given access. Ask Lucky or Sourdough.'],
+      deprecated: ['Retired', 'stopped', 'No longer available to user keys.']
     };
     function accessCell(a) {
       var x = ACCESS[a];
@@ -699,7 +705,11 @@ async function refresh() {
       return '<td data-label="Access"><span class="pill ' + x[1] + '" title="' + esc(x[2]) + '">' + x[0] + '</span></td>';
     }
     var mr = document.getElementById('model-rows');
-    mr.innerHTML = Object.entries(data.models || {}).map(function(e) {
+    // retired models go to the bottom of the table (sort is stable: the rest keep their order)
+    var modelRows = Object.entries(data.models || {}).sort(function(a, b) {
+      return (a[1].access === 'deprecated') - (b[1].access === 'deprecated');
+    });
+    mr.innerHTML = modelRows.map(function(e) {
       var name = e[0], m = e[1];
       var st = m.status;
       var cls = (st === 'ready' || st === 'loaded') ? 'ready' : st === 'loading' ? 'loading' : st === 'error' ? 'error' : 'stopped';

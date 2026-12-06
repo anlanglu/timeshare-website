@@ -25,14 +25,8 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 // (BASE_GB / KV_KIB / CONTEXT_WINDOW in the host's model-config), pre = prompt tokens
 // read per second at 8k and 128k tokens, dec = tokens written per second.
 var MODELS = [
-  { k: "9b",        name: "Qwen3.5 9B",           base: 17,   kib: 91,  ctx: 131072, color: "var(--m-9b)",        pre: [2999, 1642], dec: 160 },
-  { k: "27b",       name: "Qwen3.8 27B",          base: 37,   kib: 92,  ctx: 131072, color: "var(--m-27b)",       pre: [806, 495],   dec: 77 },
-  { k: "35b",       name: "Qwen3.6 35B-A3B",      base: 38.5, kib: 56,  ctx: 262144, color: "var(--m-35b)",       pre: [4410, 1953], dec: 176 },
   { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 120 },
-  { k: "flashnext", name: "Flash-Next 125B",      base: 87,   kib: 102, ctx: 98304,  color: "var(--m-flashnext)", pre: [1861, 1652], dec: 129 },
-  { k: "sushi",     name: "Flash-Next Uncensored", base: 71.5, kib: 22,  ctx: 262144, color: "var(--m-sushi)",     pre: [2422, 1913], dec: 146 },
   { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 202.7 },
-  { k: "qwen4u",    name: "Qwen4 35B-A3B Uncensored",       base: 38, kib: 48, ctx: 458752, color: "var(--m-qwen4u)",   pre: [5743, 4260], dec: 172.4 },
   { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 54, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 126.2 },
   { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 97.5 }
 ];
@@ -123,7 +117,7 @@ var STEPS = [
   { stage: 1, t: "The key is checked", p: "The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video and 3D tools are restricted to certain keys." },
   { stage: 2, t: "The router sizes the request", p: "It guesses the number of tokens (roughly one per 2.8 characters, on purpose a little pessimistic) and adds room for the answer. Memory needed ≈ the model’s weights if it is not loaded yet, plus a “conversation memory” (KV cache) that grows with every token." },
   { stage: 3, t: "You wait your turn", p: "Requests are served strictly first-in first-out; nobody can skip ahead. While you wait the router keeps the connection alive, so the client shows “queued” instead of failing. It gives up after an hour." },
-  { stage: 4, t: "Memory is made ready", p: "If the model is not loaded, it is started (seconds to a minute). If the budget is too full, the router stops the least-recently-used idle model first. The biggest model, Flash-Next, takes about 87 GB, so loading it means everything else idle goes." },
+  { stage: 4, t: "Memory is made ready", p: "If the model is not loaded, it is started (seconds to a minute). If the budget is too full, the router stops the least-recently-used idle model first. The biggest model today, Qwen4 OpenUncensored 8-bit, takes about 68 GB, so loading it usually means the other idle models are stopped first." },
   { stage: 5, t: "The model reads, then writes", p: "First it reads your prompt (“prefill”), which is quick if the same conversation was read a moment ago and cached. Then it writes the answer one token at a time (“decode”), and each token is passed back to you as soon as it exists." },
   { stage: 6, t: "Memory is released and the request is logged", p: "The conversation memory is freed and the next request in line can start. One log line records who (as initials on the site), which model, how big, how long it waited and how fast it ran. That is where the Usage tab comes from." }
 ];
@@ -257,9 +251,9 @@ function initMemory(root) {
     $("#memlog", root).innerHTML = S.log.length ? S.log.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") : '<li class="muted">Send a request to begin.</li>';
   }
   var stories = {
-    small: [["9b", 0], ["35b", 700], ["inkling", 1400]],
-    big: [["9b", 0], ["35b", 800], ["flashnext", 4200]],
-    image: [["sushi", 0], ["job:image", 5200], ["sushi", 10500]]
+    small: [["inkling", 0], ["qwen4ou", 700], ["inkling", 1400]],
+    big: [["inkling", 0], ["qwen4ou", 800], ["qwen4ou8", 4200]],
+    image: [["qwen4ou", 0], ["job:image", 5200], ["qwen4ou", 10500]]
   };
   root.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
@@ -281,7 +275,7 @@ function initMemory(root) {
 
 // ───────────────────────── 4. what a conversation costs ─────────────────────────
 function initContext(root) {
-  var cur = "35b";
+  var cur = "qwen4ou";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>Conversation length: <b id="ctx-n"></b> tokens <small id="ctx-w"></small></span><input id="ctx-r" type="range" min="0" max="100" value="40" aria-label="Conversation length"></label>' +
@@ -316,7 +310,7 @@ function initContext(root) {
 
 // ───────────────────────── 5. how long until the first word ─────────────────────────
 function initSpeed(root) {
-  var cur = "sushi";
+  var cur = "qwen4ou";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>Conversation so far: <b id="sp-n"></b> tokens</span><input id="sp-r" type="range" min="0" max="100" value="55" aria-label="Conversation length"></label>' +
