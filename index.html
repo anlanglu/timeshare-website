@@ -54,10 +54,10 @@
         <div class="sub">front request, time queued</div>
       </div>
       <div class="kpi">
-        <div class="label">Model memory used</div>
+        <div class="label">Memory in use</div>
         <div class="value" id="mem-used">—</div>
         <div class="meter"><div id="mem-bar" style="width:0%;background:var(--good)"></div></div>
-        <div class="sub" id="mem-sub">of budget reserved for models</div>
+        <div class="sub" id="mem-sub">of budget reserved by running work</div>
       </div>
       <div class="kpi">
         <div class="label">Memory pressure</div>
@@ -593,24 +593,36 @@ async function refresh() {
     document.getElementById('longest-wait').textContent = q.length ? fmtTime(waited) : '—';
 
     var used = data.used_gb || 0, budget = data.budget_gb || 1;
-    document.getElementById('mem-used').textContent = fmtGb(used);
-    document.getElementById('mem-sub').textContent = 'of ' + fmtGb(budget) + ' budget';
-    var pct = Math.min(100, used / budget * 100);
-    var bar = document.getElementById('mem-bar');
-    bar.style.width = pct + '%';
-    bar.style.background = pct > 85 ? 'var(--bad)' : pct > 65 ? 'var(--warn)' : 'var(--good)';
-
-    document.getElementById('pressure').textContent = (data.pressure_level || '—');
-    document.getElementById('pressure-sub').textContent = 'system memory headroom';
-
-    // RAM that is really available: free RAM + weights held by models that are
-    // loaded-but-idle (a queued request can evict them). Active models don't count.
+    // The router's "used" counts every loaded model, including ones sitting idle that it
+    // will unload the moment something needs the space. Show what is really committed
+    // (running requests, media-job and ComfyUI reservations) and the idle part separately.
     var reclaim = 0;
     Object.values(data.models || {}).forEach(function(m) {
       if ((m.status === 'ready' || m.status === 'loaded') && m.active === 0 && m.base_gb > 0) {
         reclaim += m.base_gb;
       }
     });
+    reclaim = Math.min(reclaim, used);
+    var committed = Math.max(0, used - reclaim);
+    document.getElementById('mem-used').textContent = fmtGb(committed);
+    document.getElementById('mem-sub').textContent = 'of ' + fmtGb(budget) + ' budget' +
+      (reclaim > 0 ? ' · +' + fmtGb(reclaim) + ' loaded but idle (freed on demand)' : '');
+    var pct = Math.min(100, committed / budget * 100);
+    var pctAll = Math.min(100, used / budget * 100);
+    var bar = document.getElementById('mem-bar');
+    var barColor = pct > 85 ? 'var(--bad)' : pct > 65 ? 'var(--warn)' : 'var(--good)';
+    // one bar: committed part in colour, idle part dimmed behind it
+    bar.style.width = pctAll + '%';
+    bar.style.background = reclaim > 0 && used > 0
+      ? 'linear-gradient(90deg,' + barColor + ' 0,' + barColor + ' ' + (committed / used * 100) + '%,rgba(255,255,255,.25) ' + (committed / used * 100) + '%,rgba(255,255,255,.25) 100%)'
+      : barColor;
+
+    document.getElementById('pressure').textContent = (data.pressure_level || '—');
+    document.getElementById('pressure-sub').textContent = 'system memory headroom';
+
+    // RAM that is really available: free RAM + weights held by models that are
+    // loaded-but-idle (a queued request can evict them). Active models don't count.
+    // (reclaim was computed above)
     // Free RAM as macOS reports it (free + cache), plus idle models' weights.
     var effective = (data.available_gb || 0) + reclaim;
     var margin = data.margin_gb || 0;
