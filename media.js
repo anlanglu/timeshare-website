@@ -38,6 +38,8 @@ var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top
   { name: "9B (small helper)", gb: 17 },
   { name: "Inkling 2 Mini",    gb: 34.5 },
+  { name: "Qwen4 Uncensored",  gb: 38 },
+  { name: "Qwen4 35B-A3B (the default)", gb: 58 },
   { name: "Flash-Next Uncensored", gb: 71.5 },
   { name: "Flash-Next 125B",   gb: 87 }
 ];
@@ -72,6 +74,28 @@ var TOOLS = {
     tips: ["Your agent should ask before starting one; it ties up the Mac for hours.", "Animate a picture you already like (a keyframe) instead of hoping for a fresh result.", "16×9 renders 1344×768; 9×16 is vertical."],
     variants: [
       { v: "clip", label: "5-second clip", lease: 92, sec: 8300, note: "MiniMax H3-Video. About 2.2–2.5 hours once running, plus any wait. It reserves 92 GB for the whole time, so chat models are stopped while it runs." }
+    ]
+  },
+  comfy: {
+    label: "ComfyUI", tool: "comfyui · run_workflow", status: "live",
+    give: "A workflow name (or a preset) and its settings: prompt, size, steps, seed. Pictures you want it to use go up first with comfy_upload; an earlier result is passed as its handle.",
+    get: "A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.mtplx/comfy-out/). Results are locked to your key on the host.",
+    good: "Workflows the built-in tools do not have: Sean’s kit of image, edit, inspiration, masking, upscale, audio and video workflows.",
+    tips: ["Download a result as soon as it is done: the host deletes it 1 hour after your first download, 48 hours at the latest.", "Long workflows: start without waiting and check back with get_job_status instead of one long call.", "It needs the restricted class on your key."],
+    variants: [
+      { v: "image", label: "Image workflows", lease: 32, sec: 120, note: "Sets aside 32 GB and keeps it between jobs for up to 10 minutes, but gives it back within seconds if anything else is waiting. Measured on this host: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min (faster bf16 versions are being added)." },
+      { v: "video", label: "Video workflows", lease: 64, sec: 1800, note: "Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour." }
+    ]
+  },
+  review: {
+    label: "Review", tool: "review_image", status: "live",
+    give: "A picture: a file path, or a ComfyUI handle as-is. Optionally a reference picture (to score likeness) or your own question.",
+    get: "A written review from one of the host’s vision models, ending with VERDICT: ok or problem (with a reference: ARTIFACTS and LIKENESS 0–10).",
+    good: "Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that cannot see judge a picture.",
+    tips: ["If your chat model can see pictures (every Qwen4 and Flash-Next Uncensored can), it can just look itself.", "The same question about the same picture within 10 minutes returns the first answer.", "Not a job: it does not wait in the image line."],
+    variants: [
+      { v: "loaded", label: "A vision model is loaded", lease: 0, sec: 10, note: "Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads." },
+      { v: "cold", label: "None loaded", lease: 38, sec: 40, note: "Loads the smallest vision model (Qwen4 Uncensored, 38 GB), about half a minute, then answers." }
     ]
   },
   "3d": {
