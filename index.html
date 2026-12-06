@@ -165,29 +165,16 @@
     <div class="card">
       <header><h2><span class="step">2</span>Download the installer</h2></header>
       <p>Download from the GitHub release. These links always fetch the latest
-      version, and the installer is safe to re-run anytime.</p>
+      version, and the installer is safe to re-run anytime (use <code>--update</code>
+      / <code>-Update</code> to refresh an existing setup). It also adds the host&rsquo;s
+      <strong>ComfyUI</strong> server to OpenCode: Sean&rsquo;s agent kit, with the extra
+      image, edit, upscale, video and audio workflows. It needs your key and the
+      restricted class (ask Lucky or Sourdough); your agent sends pictures with
+      <code>comfy_upload</code> and saves results with <code>comfy_download</code>.</p>
       <div class="btns">
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh">Download for macOS (.sh)</a>
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1">Download for Windows (.ps1)</a>
       </div>
-    </div>
-
-    <div class="card">
-      <header><h2><span class="step">2b</span>Test version — ComfyUI MCP</h2></header>
-      <p>The same installer, plus a <strong>ComfyUI MCP server</strong> in your
-      config: Sean's agent kit served by the host — 46 tools that run the
-      image, video and audio workflows on the host's ComfyUI from your
-      OpenCode. Re-run it over your existing setup with <code>--update</code> /
-      <code>-Update</code>; the stable links above stay untouched until this
-      graduates.</p>
-      <div class="btns">
-        <a class="btn" href="https://github.com/anlanglu/mtplx-client/releases/download/v2026-12-05-2104-mcp1/mtplx-client-install.sh">Test .sh (macOS)</a>
-        <a class="btn" href="https://github.com/anlanglu/mtplx-client/releases/download/v2026-12-05-2104-mcp1/mtplx-client-install.ps1">Test .ps1 (Windows)</a>
-      </div>
-      <p class="sub">Workflows that take an input image need the file on the
-      host — chaining from the image plugin's output works, because those
-      paths are host-side. Finished media is browsable at
-      <code>…ts.net/comfy-out/</code> on the host.</p>
     </div>
 
     <div class="card">
@@ -714,7 +701,7 @@ async function refresh() {
       'image': ['52 GB <small>· Qwen 11 GB, upscale 4–6 GB</small>', '8'],
       'video': ['92 GB', '2'],
       '3d':    ['24–37 GB', '8'],
-      'comfy': ['no lease <small>· ComfyUI manages its own memory</small>', '1']
+      'comfy': ['32 GB <small>· video 64 GB, models unloaded when idle</small>', '1']
     };
     mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
       var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];
