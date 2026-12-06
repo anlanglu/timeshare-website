@@ -107,7 +107,7 @@
     <div class="card">
       <header>
         <h2>Active requests</h2>
-        <div class="lede">Requests currently being served (admitted from the queue, response not finished yet). Users are shown by initials; time is how long the request has been running.</div>
+        <div class="lede">Requests currently being served (admitted from the queue, response not finished yet). Users are shown by initials. <b>Waited</b> is how long the request sat in line before it started, which shows how busy the host is; <b>Running for</b> is how long it has been working since then, which shows how fast the host is.</div>
       </header>
       <div id="active-table"><div class="empty">Nothing running right now.</div></div>
     </div>
@@ -561,8 +561,14 @@ async function refresh() {
     Object.entries(data.media || {}).forEach(function(e) {
       var n = 0;
       (e[1].jobs || []).forEach(function(j) {
-        var row = { client: j.client, workflow: j.workflow, label: MEDIA_LABEL[e[0]] || e[0], age_s: j.age_s || 0 };
-        if (j.status === 'running') { row.age_s = e[1].held_s != null ? e[1].held_s : (j.age_s || 0); mediaRunning.push(row); }
+        var row = { client: j.client, workflow: j.workflow, label: MEDIA_LABEL[e[0]] || e[0], age_s: j.age_s || 0,
+                    wait_s: j.wait_s, run_s: j.run_s };
+        // run_s = time since the job really started; wait_s = time before that (queue, memory).
+        // Older status files only have the lease age, which is the run time for these jobs.
+        if (j.status === 'running') {
+          if (row.run_s == null) row.run_s = e[1].held_s != null ? e[1].held_s : (j.age_s || 0);
+          row.age_s = row.run_s; mediaRunning.push(row);
+        }
         else { row.pos = ++n; mediaQueued.push(row); }
       });
     });
@@ -644,15 +650,19 @@ async function refresh() {
     }
 
     var active = (data.active || []).concat(mediaRunning);
+    // Time in the queue before the request started (how busy the host was) is shown apart from
+    // how long it has been running (how fast the host works).
+    function waitedOf(x) { return x.label ? x.wait_s : x.waited_s; }
     var at = document.getElementById('active-table');
     if (active.length === 0) {
       at.innerHTML = '<div class="empty">Nothing running right now — no requests in flight.</div>';
     } else {
-      at.innerHTML = '<table class="rt"><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th class="r">Running for</th></tr></thead><tbody>' +
+      at.innerHTML = '<table class="rt"><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th class="r">Waited</th><th class="r">Running for</th></tr></thead><tbody>' +
         active.map(function(x) {
           return '<tr><td class="title" data-label="User"><strong>' + esc(who(x)) + '</strong></td>' +
             '<td data-label="Model">' + esc(x.label || x.model) + '</td><td data-label="Endpoint">' + esc(x.label ? 'job' : (x.path || '')) + '</td>' +
-            '<td class="r" data-label="Running for">' + fmtTime(x.label ? x.age_s : x.running_s) + '</td></tr>';
+            '<td class="r" data-label="Waited">' + (waitedOf(x) == null ? '—' : fmtTime(waitedOf(x))) + '</td>' +
+            '<td class="r" data-label="Running for">' + fmtTime(x.label ? x.run_s : x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
