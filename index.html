@@ -258,6 +258,34 @@ chmod +x mtplx-client-install.sh
     </div>
 
     <div class="card">
+      <header><h2><span class="step">5</span>Optional: let Claude and other agents use the host</h2></header>
+      <p>The <b>task server</b> lets another AI agent, such as Claude, Codex or anything else that
+      speaks MCP, hand a text task to these models and get the answer back: a draft, a summary, a
+      code review, a second opinion. The host model sees only what the agent sends (no files, no
+      tools, no internet). Tasks wait while people are chatting live, keep running if the agent
+      disconnects, and are locked to your key and deleted after 48 hours. It does not need the
+      installer: just the URL and your key.</p>
+      <pre><code>https://mtplx-host.taild96075.ts.net/tasks/mcp</code></pre>
+    </div>
+    <div class="twocol even">
+      <div class="card">
+        <div class="label">Claude Code</div>
+        <p>In a terminal (it uses the key you pasted above):</p>
+        <pre><code id="cmd-claude"></code></pre>
+        <button class="btn small copy" data-target="cmd-claude">Copy</button>
+      </div>
+      <div class="card">
+        <div class="label">claude.ai and Claude Desktop</div>
+        <p>Settings → Connectors → <b>Add custom connector</b>. Paste the URL above, click
+        Add, then <b>Connect</b>. A page on the host asks for your key once; claude.ai gets a
+        sign-in token, not the key itself.</p>
+        <p class="sub">Other agents: a streamable-HTTP MCP server at the URL above, with the
+        header <code>Authorization: Bearer</code> and your key, or OAuth sign-in. Details in
+        <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>.</p>
+      </div>
+    </div>
+
+    <div class="card">
       <header><h2>Troubleshooting</h2></header>
       <p>“NeedsLogin” or “Could not connect” → open the Tailscale app and log
       in. 401 key rejected → ask the admin to <code>key rm</code> then
@@ -469,6 +497,7 @@ chmod +x mtplx-client-install.sh
           <tr><td>Resumable chat (an opt-in mode for tools like OpenCode that stream a reply and may drop and retry; in OpenCode you switch it with <code>/resumable on</code> and <code>off</code>)</td><td>Deleted 15 minutes after your tool has received the reply, or 2 hours after it finished if it never did. If your tool disconnects and is not back within 2 minutes (and you did not run <code>/background</code>), the unfinished reply is cancelled and thrown away. Esc cancels at once.</td><td>Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before.</td></tr>
           <tr><td>An image review (your agent asks one of the host’s vision models to look at a picture, for example before a long video job)</td><td>Not stored. The picture and the answer are only in the host program’s memory while it works; the answer is kept in memory for 10 minutes so an identical repeat is answered at once, and only for you.</td><td>Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours.</td></tr>
           <tr><td>The ComfyUI kit (the extra image, edit, upscale and video workflows your agent can use): your prompt, any picture you upload, and the results</td><td>Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours.</td><td>Needs your key (nobody without one can use it or see anything). <b>Locked to your key</b> as soon as the job finishes, and the host deletes every plain copy that the workflow engine made. Only you can download your results; the host’s admin key cannot open them. While a job is running its pictures are ordinary files.</td></tr>
+          <tr><td>A task another AI agent sends to the host (for example Claude using the task server): its instructions, the text it pastes in, and the answer</td><td>Deleted 48 hours after the answer finished, or sooner if the agent cancels it</td><td>It is a background chat, so it gets the same lock. The task server itself writes nothing to disk. If you connect an app like claude.ai with the sign-in page, the app gets a token, not your key. The token holds your key encrypted with a secret that only the host has, and it works only for tasks.</td></tr>
           <tr><td>The reply text while it is being written (background and resumable chats)</td><td>Only until the reply finishes</td><td>Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key.</td></tr>
           <tr><td>Chat speed-up cache (the model’s memory of a long conversation) and recent reply text</td><td>48 hours after last use, then deleted</td><td>Private folder; <b>not</b> locked with your key (the model needs it to resume quickly)</td></tr>
           <tr><td>Image, video and 3D: prompt, attached pictures, result</td><td>Deleted 1 hour after you download, or 48 hours after it finished</td><td>Plain while queued or running; <b>locked to your key</b> once finished</td></tr>
@@ -486,6 +515,7 @@ chmod +x mtplx-client-install.sh
       <details><summary>A restart of the host ends unfinished background chats</summary><p>To finish a background chat the host holds your key in memory, and it never writes your key to disk. If the host software restarts before your reply is done, the job is marked failed and your app sends it again. That is the price of not storing your key.</p></details>
       <details><summary>Some details stay readable</summary><p>The name of the key that owns a job, its size, model, seed and times stay readable, because the queue and this site need them. For a resumable chat that also includes a scrambled fingerprint of your request and the random id of your OpenCode session (no message text), so a retry can find its job and Esc or <code>/background</code> can address it.</p></details>
       <details><summary>A background chat may wait, or start over</summary><p>A background chat nobody is watching steps aside for people waiting on a live chat: it waits for the queue to clear, and if someone has waited a minute behind it, it is stopped and started again later. Nothing partial is kept when that happens. After 15 minutes of waiting, or two restarts, it joins the regular queue and is never stopped again, so it always finishes.</p></details>
+      <details><summary>Connecting claude.ai means trusting its token storage</summary><p>When you connect claude.ai or Claude Desktop to the task server, you type your key once into a page on the host. claude.ai then keeps a sign-in token. The token has your key inside it, encrypted with a secret that only the host has, so claude.ai cannot read your key. But the host can, and anyone who got hold of both a token and that secret would have your key. A token on its own works only for sending tasks: for 24 hours, renewable for 90 days. If you think a token leaked, ask for a new key; your old tokens stop working within a minute.</p></details>
       <details><summary>Chat caches are not locked with your key</summary><p>They are deleted 48 hours after last use, but while they exist they hold the conversation in the model’s own format. They are not locked, because the model needs them instantly.</p></details>
       <details><summary>Lose your key, lose old results</summary><p>Finished jobs and background chats only open with the key that made them. A new key cannot open them. They would be deleted within 48 hours anyway.</p></details>
       <details><summary>Can Lucky or Sourdough see my pictures or background chats?</summary><p>Not from a finished job on disk: the admin key gets a refusal. They run the host, so in principle they could change the software to look at requests as they arrive, the same trust you place in any service you send a prompt to. If that matters for something, ask them.</p></details>
@@ -788,6 +818,10 @@ function setupCmds() {
     '.\\mtplx-client-install.ps1 `\n' +
     '  -Base "https://mtplx-host.taild96075.ts.net" `\n' +
     '  -Key "' + key + '"';
+  document.getElementById('cmd-claude').textContent =
+    'claude mcp add --transport http --scope user mtplx-tasks \\\n' +
+    '  https://mtplx-host.taild96075.ts.net/tasks/mcp \\\n' +
+    '  --header "Authorization: Bearer ' + key + '"';
 }
 document.getElementById('key-input').addEventListener('input', setupCmds);
 setupCmds();
