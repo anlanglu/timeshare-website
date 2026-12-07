@@ -151,6 +151,10 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .col .bar { width: 100%; max-width: 24px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; margin: 0 1px; }
 .col.dim .bar { opacity: 0.55; }
 .col:hover .bar { background: var(--accent-soft); }
+/* stacked column: segments bottom to top, a 2px card-colored gap between them, rounded top */
+.col .stack { width: 100%; max-width: 24px; margin: 0 1px; display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.col .stack i { display: block; min-height: 0; }
+.col:hover .stack { filter: brightness(1.15); }
 .col .peaklabel { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: var(--text); white-space: nowrap; padding-bottom: 3px; }
 .xaxis { display: flex; margin-top: 0.4rem; }
 .xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: visible; }

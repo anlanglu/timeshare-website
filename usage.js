@@ -127,6 +127,7 @@ document.addEventListener("scroll", hideTip, true);
 
 // ───────────────────────────── chart builders ─────────────────────────────
 // Column chart as plain HTML: items = [{label, value, tip:[title, body], peak}]
+// An item with parts = [{value, color}, ...] (bottom to top) draws a stacked column.
 function columns(items, opts) {
   var max = niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
   var ticks = [0, max / 2, max];
@@ -139,8 +140,14 @@ function columns(items, opts) {
   html += '<div class="cols">';
   items.forEach(function (it) {
     var h = it.value / max * 100;
+    var bar = it.parts
+      ? '<div class="stack" style="height:' + h + '%">' +
+          it.parts.filter(function (p) { return p.value > 0; }).reverse().map(function (p) {
+            return '<i style="flex:' + p.value + ' 1 0;background:' + p.color + '"></i>';
+          }).join("") + '</div>'
+      : '<div class="bar" style="height:' + h + '%"></div>';
     html += '<div class="col' + (opts.dim && it.dim ? " dim" : "") + '" data-tip="' + esc(it.tip[0] + "|" + it.tip[1]) + '">' +
-            '<div class="bar" style="height:' + h + '%"></div>' +
+            bar +
             (it.peak ? '<div class="peaklabel">' + esc(fmtInt(it.value)) + '</div>' : "") +
             '</div>';
   });
@@ -349,14 +356,32 @@ function render(d, mount) {
     s.legendNote = (s.pct < 0.1 ? "<0.1" : s.pct.toFixed(s.pct < 10 ? 1 : 0)) + "%";
     return s;
   });
-  var dh = ((d.duration || {}).hist || {});
+  var dur = d.duration || {}, dh = dur.hist || {};
   var dvals = dh.values || [], dlabs = dh.labels || [];
   var dtotal = dvals.reduce(function (a, b) { return a + b; }, 0) || 1;
+  // Each column split by whether the request started straight away (blue) or waited in line first
+  // (white). Older stats.json files have no split: plain columns then.
+  var DUR_QUICK = "#3987e5", DUR_WAITED = "#e6ebf5";
+  var split = !!(dur.quick && dur.waited && dur.quick.length === dvals.length);
   var durItems = dvals.map(function (v, i) {
     var lo = +dlabs[i], last = i === dvals.length - 1, hi = lo + (+dlabs[1] - +dlabs[0] || 2);
-    return { label: last ? lo + "s+" : lo + "s", value: v,
-             tip: [last ? lo + " s or longer" : lo + "–" + hi + " s", fmtInt(v) + " requests · " + (v / dtotal * 100).toFixed(1) + "%"] };
+    var body = fmtInt(v) + " requests · " + (v / dtotal * 100).toFixed(1) + "%";
+    if (split) body += " · " + fmtInt(dur.quick[i]) + " started straight away, " + fmtInt(dur.waited[i]) + " waited in line first";
+    var it = { label: last ? lo + "s+" : lo + "s", value: v,
+               tip: [last ? lo + " s or longer" : lo + "–" + hi + " s", body] };
+    if (split) it.parts = [{ value: dur.quick[i], color: DUR_QUICK }, { value: dur.waited[i], color: DUR_WAITED }];
+    return it;
   });
+  var durLegend = "";
+  if (split) {
+    var nQuick = dur.quick.reduce(function (a, b) { return a + b; }, 0);
+    var nWaited = dur.waited.reduce(function (a, b) { return a + b; }, 0);
+    var share = function (n) { var p = n / ((nQuick + nWaited) || 1) * 100; return (p < 0.1 && n ? "<0.1" : p.toFixed(p < 10 ? 1 : 0)) + "%"; };
+    durLegend = legend([
+      { name: "Started straight away", color: DUR_QUICK, legendNote: share(nQuick) },
+      { name: "Waited in line first", color: DUR_WAITED, legendNote: share(nWaited) }
+    ]);
+  }
   var under10 = 0;
   dvals.forEach(function (v, i) { if (+dlabs[i] < 10) under10 += v; });
 
@@ -367,11 +392,18 @@ function render(d, mount) {
       '<div class="facts"><span>Median wait <b>' + esc(d.queue.p50) + '</b></span><span>Slowest 5% waited <b>' + esc(d.queue.p95) +
       '</b></span><span>Longest <b>' + esc(d.queue.max) + '</b></span></div>' +
       '<div class="foot" style="margin-top:1rem">Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly waits for a model to load.</div></div>' +
-    '<div class="card"><header><h2>How long answers take</h2><div class="lede">Time for the model to finish one request · ' +
+    '<div class="card"><header><h2>How long answers take</h2><div class="lede">' +
+      (split ? 'Time from sending a request to its last word, including any wait in line · '
+             : 'Time for the model to finish one request · ') +
       Math.round(under10 / dtotal * 100) + '% finish within 10 s</div></header>' +
-      columns(durItems, { aria: "Distribution of request durations", every: 5 }) +
-      '<details><summary>Table view</summary><table><thead><tr><th>Duration</th><th class="r">Requests</th></tr></thead><tbody>' +
-      durItems.map(function (x) { return '<tr><td>' + esc(x.label) + '</td><td class="r">' + fmtInt(x.value) + '</td></tr>'; }).join("") +
+      columns(durItems, { aria: "Distribution of request durations" + (split ? ", split by whether the request had to wait" : ""), every: 5 }) +
+      durLegend +
+      '<details><summary>Table view</summary><table><thead><tr><th>Duration</th><th class="r">Requests</th>' +
+      (split ? '<th class="r">Started straight away</th><th class="r">Waited first</th>' : '') + '</tr></thead><tbody>' +
+      durItems.map(function (x, i) {
+        return '<tr><td>' + esc(x.label) + '</td><td class="r">' + fmtInt(x.value) + '</td>' +
+          (split ? '<td class="r">' + fmtInt(dur.quick[i]) + '</td><td class="r">' + fmtInt(dur.waited[i]) + '</td>' : '') + '</tr>';
+      }).join("") +
       '</tbody></table></details></div>' +
     '</div>';
 
