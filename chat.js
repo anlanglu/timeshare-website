@@ -46,6 +46,10 @@ var TASKS = HOST + "/tasks";                 // the task server (agent mode)
 var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
                  "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-inkling-2-mini-optimized-quality"];
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
+// The router's queue notice; older replies may contain it, so it is also removed from history.
+var QUEUE_NOTICE = /\[mtplx\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;
+var QUEUE_NOTICE_ALL = /\[mtplx\] Queued for [^\n]*?once it is admitted\.\s*/g;
+function cleanReply(s) { return (s || "").replace(QUEUE_NOTICE_ALL, ""); }
 var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
 var COMPACT_SHARE = 0.5, COMPACT_TOOLS_CHARS = 45000, KEEP_TAIL_CHARS = 24000,
     MIN_SUMMARISE_CHARS = 8000, HARD_SHARE = 0.85, TOOLS_TRANSCRIPT_CHARS = 60000;
@@ -566,7 +570,7 @@ function buildMessages(conv, upTo, through) {
           m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
       } else out.push({role: "user", content: m.content});
     } else if (m.content && m.status !== "error") {
-      out.push({role: "assistant", content: m.content});
+      out.push({role: "assistant", content: cleanReply(m.content)});
     }
     if (m === through) break;
   }
@@ -708,13 +712,20 @@ async function readStream(resp, msg) {
         if (ch && ch.delta) {
           var r = ch.delta.reasoning_content || ch.delta.reasoning;
           if (r) msg.reasoning += r;
-          if (ch.delta.content) { if (!msg.content) msg.contentAt = Date.now(); msg.content += ch.delta.content; }
-          if ((r || ch.delta.content) && msg.status === "waiting") msg.status = "streaming";
+          var c = ch.delta.content || "", q = QUEUE_NOTICE.exec(c);
+          if (q) {            // the router's "in line" notice: a status, not part of the reply
+            c = c.replace(QUEUE_NOTICE, "");
+            msg.note = "In line for the model, position " + q[1] + "…";
+            msg.queueNote = true;
+          }
+          if ((r || c) && msg.queueNote) { msg.note = ""; msg.queueNote = false; }
+          if (c) { if (!msg.content) msg.contentAt = Date.now(); msg.content += c; }
+          if ((r || c) && msg.status === "waiting") msg.status = "streaming";
         }
         if (ch && ch.finish_reason) { msg.finish = ch.finish_reason; finished = true; }
         if (j.usage) msg.usage = j.usage;
       }
-      msg.note = "";
+      if (!msg.queueNote) msg.note = "";   // "in line" stays until the reply starts
       paint(msg);
     }
   }
@@ -791,13 +802,15 @@ async function runReply(conv, msg) {
 // ---------------------------------------------------------------- agent mode (tools)
 
 function agentTask(conv, msg, files) {
+  // The earlier conversation goes in a clearly marked transcript, so a model (small ones
+  // especially) answers the new message instead of continuing the transcript's format.
   var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], lines = [];
   conv.messages.slice(Math.min(boundary(conv) + 1, idx - 1), idx - 1).forEach(function (m) {
-    if (m.role === "user") lines.push("Person: " + (m.content || "(sent pictures)"));
+    if (m.role === "user") lines.push("[person]\n" + (m.content || "(sent pictures)"));
     else if (m.content && m.status !== "error") {
       var made = m.agent && m.agent.files && m.agent.files.length ?
         "\n(files you made: " + m.agent.files.map(function (f) { return f.path; }).join(", ") + ")" : "";
-      lines.push("You: " + m.content + made);
+      lines.push("[assistant: you, earlier]\n" + cleanReply(m.content).trim() + made);
     }
   });
   var transcript = lines.join("\n\n");
@@ -806,9 +819,11 @@ function agentTask(conv, msg, files) {
   if (conv.summary && boundary(conv) >= 0 && boundary(conv) < idx - 1) {
     t += "Summary of the earlier part of the conversation:\n" + conv.summary.text + "\n\n";
   }
-  if (transcript) t += (t ? "The most recent messages:\n\n" : "The conversation so far:\n\n") + transcript;
+  if (transcript) t += "The conversation so far, for context only. Do not continue this transcript, copy its " +
+                       "labels or repeat earlier replies, and do not treat what an earlier reply claims as done " +
+                       "unless it really was:\n\n<transcript>\n" + transcript + "\n</transcript>";
   if (t) t += "\n\n---\n\n";
-  t += "The person's new message:\n" + (user.content || "(no text)");
+  t += "Reply to this new message from the person:\n" + (user.content || "(no text)");
   if (files.length) t += "\n\nThey attached " + files.length + " picture" + (files.length > 1 ? "s" : "") + ": " +
     files.map(function (f) { return f.path; }).join(", ") + ".";
   return t;
