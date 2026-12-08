@@ -262,7 +262,8 @@ chmod +x mtplx-client-install.sh
       <p>The <b>task server</b> lets another AI agent, such as Claude, Codex or anything else that
       speaks MCP, hand a task to an agent that runs on these models. By default that is a full
       <b>OpenCode agent</b> working on the host: it can run commands (python, git, curl), write files in
-      its own scratch folder, and search and read the web. It then sends back its answer and any files
+      its own scratch folder, and search and read the web. If your key has the restricted class, it can also run the
+      host's ComfyUI workflows (pictures, edits, upscales, video, audio). It then sends back its answer and any files
       it made. It runs in a locked-down sandbox, so it cannot see your files or anyone else's: the
       agent that sends the task includes what it needs. Tasks keep running if the agent disconnects,
       and the results are locked to your key and deleted after 48 hours. It does not need the
