@@ -19,6 +19,14 @@
              the previous agent reply's files (inherit); the page polls its progress (tool
              calls), then shows the answer, pictures inline and other files as downloads.
              The task runs on the host, so a sleeping phone or a reload picks it up again.
+   Compaction When a conversation gets long (half the model's window in plain chat, 45,000
+             characters once tools are in use) the page starts a background chat job on the
+             host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
+             waits behind live chats and survives the page closing; the page collects it on
+             the next message, the next visit, or while open, and never waits for it. The
+             model then gets the summary (in the system message) plus the newest messages
+             word for word; the browser keeps the full chat. Near the hard limit with no
+             summary yet, the oldest messages are left out of that one request.
    Models    The ones the key may use; status.json says which are loaded right now.
    Safety    Model output goes through a small Markdown renderer that escapes everything
              first (no raw HTML); links must be http(s) or mailto. chat.html's CSP blocks
@@ -33,10 +41,18 @@ var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
                  "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-inkling-2-mini-optimized-quality"];
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
+var COMPACT_SHARE = 0.5, COMPACT_TOOLS_CHARS = 45000, KEEP_TAIL_CHARS = 24000,
+    MIN_SUMMARISE_CHARS = 8000, HARD_SHARE = 0.85, TOOLS_TRANSCRIPT_CHARS = 60000;
+var SUMMARY_ASK = "[A note from the chat page, not from the person.] Summarise the conversation " +
+  "above so it can continue after the older messages are removed. Keep what matters: who the " +
+  "person is and what they want, decisions and conclusions, facts, numbers, names, code and file " +
+  "names, open questions, and anything they asked you to remember. If an earlier summary is " +
+  "included above, fold it in. Use compact bullet points, at most about 800 words. Write only the " +
+  "summary.";
 
 var $ = function (s) { return document.querySelector(s); };
 var S = {key: "", tag: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
-         loaded: {}, agent: {agent: false}, blobs: {},
+         loaded: {}, agent: {agent: false}, blobs: {}, watching: {},
          settings: {resume: true, model: "", tools: true, minutes: 20}};
 
 function esc(s) {
@@ -313,6 +329,7 @@ function renderModels() {
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
     (other ? ", or switch to " + other.name + ", which is." : ".");
+  if (S.cur && S.cur.compacting) hint.textContent += " Summarising older messages in the background.";
   renderTools();
 }
 function renderTools() {
@@ -399,6 +416,7 @@ function msgHTML(m) {
     if (m.status === "stopped") bits.push("stopped");
     if (m.status === "interrupted") bits.push("interrupted");
     if (m.finish === "length") bits.push("cut off at the length limit");
+    if (m.trimmed) bits.push("oldest messages left out to fit");
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">Copy</button>' : "") +
       (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id ?
@@ -414,7 +432,13 @@ function isLast(m) {
 function renderLog() {
   var msgs = S.cur ? S.cur.messages : [];
   $("#empty").hidden = msgs.length > 0;
-  $("#msgs").innerHTML = msgs.map(msgHTML).join("");
+  var b = S.cur ? boundary(S.cur) : -1;
+  $("#msgs").innerHTML = msgs.map(function (m, i) {
+    return msgHTML(m) + (i === b ? '<div class="compacted"><details><summary>Earlier messages summarised for ' +
+      'the model</summary><div class="summary-text">' + md(S.cur.summary.text) +
+      '</div><p class="muted small">The full messages stay here in your browser. The model now gets this ' +
+      "summary plus the newer messages.</p></details></div>" : "");
+  }).join("");
   var log = $("#log"); log.scrollTop = log.scrollHeight;
   loadThumbs();
 }
@@ -492,10 +516,29 @@ function deleteConv(id) {
   saveConvs(); renderAll();
 }
 
-function buildMessages(conv, upTo) {
-  var out = [];
-  if (conv.system && conv.system.trim()) out.push({role: "system", content: conv.system.trim()});
-  for (var i = 0; i < conv.messages.length; i++) {
+function boundary(conv) {
+  // index of the last message folded into the summary (-1: none)
+  return conv.summary ? conv.messages.findIndex(function (m) { return m.id === conv.summary.upTo; }) : -1;
+}
+function systemText(conv) {
+  var parts = [];
+  if (conv.system && conv.system.trim()) parts.push(conv.system.trim());
+  if (conv.summary && boundary(conv) >= 0) {
+    parts.push("Summary of the earlier part of this conversation (the older messages were removed to " +
+               "save space):\n" + conv.summary.text);
+  }
+  return parts.join("\n\n");
+}
+function msgChars(m) {
+  var n = (m.content || "").length;
+  if (m.agent && m.agent.files) n += m.agent.files.length * 40;
+  return n;
+}
+function buildMessages(conv, upTo, through) {
+  // the conversation as the model sees it, up to (not including) `upTo`, or through `through`
+  var out = [], sys = systemText(conv);
+  if (sys) out.push({role: "system", content: sys});
+  for (var i = boundary(conv) + 1; i < conv.messages.length; i++) {
     var m = conv.messages[i];
     if (m === upTo) break;
     if (m.role === "user") {
@@ -506,8 +549,118 @@ function buildMessages(conv, upTo) {
     } else if (m.content && m.status !== "error") {
       out.push({role: "assistant", content: m.content});
     }
+    if (m === through) break;
   }
   return out;
+}
+function estTokens(chars) { return Math.ceil(chars / 3.2); }
+function fitToWindow(messages, ctx, msg) {
+  // safety net: near the hard limit with no summary yet, leave the oldest messages out
+  function size(list) {
+    return list.reduce(function (n, x) {
+      return n + (typeof x.content === "string" ? x.content.length : 1500 * x.content.length);
+    }, 0);
+  }
+  var first = messages.length && messages[0].role === "system" ? 1 : 0, dropped = 0;
+  while (estTokens(size(messages)) > ctx * HARD_SHARE && messages.length - first > 1) {
+    messages.splice(first, 1); dropped++;
+    while (messages.length - first > 1 && messages[first].role !== "user") { messages.splice(first, 1); dropped++; }
+  }
+  if (dropped && msg) msg.trimmed = dropped;
+  return messages;
+}
+
+// ---------------------------------------------------------------- compaction (background)
+
+function usesTools(conv) {
+  return toolsOn() || conv.messages.some(function (m) { return m.kind === "agent"; });
+}
+function maybeCompact(conv) {
+  if (!conv || conv.compacting) return;
+  var start = boundary(conv) + 1;
+  var rest = conv.messages.slice(start).filter(function (m) {
+    return m.status !== "error" && (m.role === "user" || m.content);
+  });
+  var chars = rest.reduce(function (n, m) { return n + msgChars(m); }, 0) +
+              (conv.summary ? conv.summary.text.length : 0);
+  var model = S.byId[conv.model], ctx = (model && model.context) || 131072;
+  if (!(usesTools(conv) ? chars > COMPACT_TOOLS_CHARS : estTokens(chars) > ctx * COMPACT_SHARE)) return;
+  var cut = rest.length, tail = 0;        // keep the newest messages word for word
+  while (cut > 0) {
+    var len = msgChars(rest[cut - 1]);
+    if (rest.length - cut >= 2 && tail + len > KEEP_TAIL_CHARS) break;
+    tail += len; cut--;
+  }
+  while (cut < rest.length && rest[cut].role !== "user") cut++;   // the kept part starts with the person
+  if (cut <= 0 || cut >= rest.length) return;
+  var old = rest.slice(0, cut);
+  if (!conv.summary && old.reduce(function (n, m) { return n + msgChars(m); }, 0) < MIN_SUMMARISE_CHARS) return;
+  startCompaction(conv, old[old.length - 1]);
+}
+async function startCompaction(conv, upTo) {
+  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  if (!model) return;
+  // the same opening the model has been reading (so the host's cache is reused), then the ask
+  var messages = buildMessages(conv, null, upTo).concat([{role: "user", content: SUMMARY_ASK}]);
+  conv.compacting = {job: "", upTo: upTo.id, started: Date.now()};
+  saveConvs();
+  try {
+    var r = await fetch(API + "/v1/chat/jobs", {method: "POST",
+      headers: authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
+                            "x-mtplx-session-id": conv.id}),
+      body: JSON.stringify({model: model.id, messages: messages, max_tokens: 6000})});
+    if (r.status !== 202) { conv.compacting = null; saveConvs(); return; }
+    conv.compacting.job = (await r.json()).id;
+    saveConvs();
+    if (conv === S.cur) renderModels();
+    watchCompaction(conv);
+  } catch (e) { conv.compacting = null; saveConvs(); }
+}
+async function checkCompaction(conv, wait) {
+  // one look at the job; applies the summary when it is done. Returns true when settled.
+  var c = conv.compacting;
+  if (!c || !c.job) return true;
+  var r = await fetch(API + "/v1/chat/jobs/" + encodeURIComponent(c.job) + (wait ? "?wait=" + wait : ""),
+                      {headers: authHeaders()});
+  if (r.status === 404 || r.status === 401) { conv.compacting = null; saveConvs(); return true; }
+  if (!r.ok) return false;
+  var v = await r.json();
+  if (v.status === "queued" || v.status === "running") return false;
+  if (v.status === "done") {
+    var rr = await fetch(API + "/v1/chat/jobs/" + encodeURIComponent(c.job) + "/result", {headers: authHeaders()});
+    if (rr.ok) {
+      var res = await rr.json();
+      var text = ((((res.choices || [])[0] || {}).message || {}).content || "").trim();
+      if (text.length > 40 && conv.messages.some(function (m) { return m.id === c.upTo; })) {
+        conv.summary = {text: text, upTo: c.upTo, at: Date.now()};
+      }
+    }
+  }
+  if (conv.compacting === c) conv.compacting = null;
+  saveConvs();
+  fetch(API + "/v1/chat/jobs/" + encodeURIComponent(c.job), {method: "DELETE", headers: authHeaders()})
+    .catch(function () {});
+  if (conv === S.cur) { renderLog(); renderModels(); }
+  return true;
+}
+async function watchCompaction(conv) {
+  // in the background while the page is open; if it closes, the next visit picks it up
+  var c = conv.compacting;
+  if (!c || !c.job || S.watching[c.job]) return;
+  S.watching[c.job] = true;
+  try {
+    for (var i = 0; i < 40 && S.key && conv.compacting === c; i++) {
+      try { if (await checkCompaction(conv, 25)) return; }
+      catch (e) { await sleep(15000); }
+    }
+  } finally { delete S.watching[c.job]; }
+}
+async function freshSummary(conv) {
+  // before sending: use a finished summary if there is one, but never wait more than ~2 s
+  if (!conv.compacting || !conv.compacting.job) return;
+  try {
+    await Promise.race([checkCompaction(conv, 0), sleep(2000)]);
+  } catch (e) {}
 }
 
 // ---------------------------------------------------------------- sending and streaming
@@ -558,14 +711,17 @@ function endReply(conv, msg, status, error) {
   saveConvs();
   if (conv === S.cur) { paint(msg); setBusyUI(); }
   renderList();
+  if (status === "done") setTimeout(function () { maybeCompact(conv); }, 0);
 }
 
 async function runReply(conv, msg) {
   var model = S.byId[conv.model] || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", "Your key may not use any model on this host.");
   conv.model = model.id; msg.model = model.id;
+  await freshSummary(conv);
   var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
-                             max_tokens: model.maxOut || 16384, messages: buildMessages(conv, msg)});
+                             max_tokens: model.maxOut || 16384,
+                             messages: fitToWindow(buildMessages(conv, msg), model.context || 131072, msg)});
   var headers = authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
                              "x-mtplx-session-id": conv.id});
   var resumable = !!S.settings.resume;
@@ -617,7 +773,7 @@ async function runReply(conv, msg) {
 
 function agentTask(conv, msg, files) {
   var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], lines = [];
-  conv.messages.slice(0, idx - 1).forEach(function (m) {
+  conv.messages.slice(Math.min(boundary(conv) + 1, idx - 1), idx - 1).forEach(function (m) {
     if (m.role === "user") lines.push("Person: " + (m.content || "(sent pictures)"));
     else if (m.content && m.status !== "error") {
       var made = m.agent && m.agent.files && m.agent.files.length ?
@@ -626,8 +782,13 @@ function agentTask(conv, msg, files) {
     }
   });
   var transcript = lines.join("\n\n");
-  if (transcript.length > 60000) transcript = "…" + transcript.slice(-60000);
-  var t = transcript ? "The conversation so far:\n\n" + transcript + "\n\n---\n\n" : "";
+  if (transcript.length > TOOLS_TRANSCRIPT_CHARS) transcript = "…" + transcript.slice(-TOOLS_TRANSCRIPT_CHARS);
+  var t = "";
+  if (conv.summary && boundary(conv) >= 0 && boundary(conv) < idx - 1) {
+    t += "Summary of the earlier part of the conversation:\n" + conv.summary.text + "\n\n";
+  }
+  if (transcript) t += (t ? "The most recent messages:\n\n" : "The conversation so far:\n\n") + transcript;
+  if (t) t += "\n\n---\n\n";
   t += "The person's new message:\n" + (user.content || "(no text)");
   if (files.length) t += "\n\nThey attached " + files.length + " picture" + (files.length > 1 ? "s" : "") + ": " +
     files.map(function (f) { return f.path; }).join(", ") + ".";
@@ -637,6 +798,7 @@ function agentTask(conv, msg, files) {
 async function runAgent(conv, msg) {
   var model = S.byId[conv.model] || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", "Your key may not use any model on this host.");
+  await freshSummary(conv);
   conv.model = model.id; msg.model = model.id; msg.kind = "agent";
   msg.status = "waiting"; msg.started = Date.now(); msg.agent = {id: "", recent: [], files: [], tools: []};
   var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], prev = null;
@@ -814,6 +976,7 @@ async function start(key) {
   renderAll();
   pollStatus();
   resumeAgent();
+  S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
 }
 function resumeAgent() {
   // an agent reply that was still running when the page closed: pick it up again
