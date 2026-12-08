@@ -1087,9 +1087,9 @@ async function renderConnections() {
   box.hidden = !d.allowed;
   if (!d.allowed) return;
   list.innerHTML = (d.providers || []).map(function (p) {
-    var paste = S.pasting === p.id && !p.connected ? '<div class="conn-paste"><p class="small">After you approve, ' +
-      esc(p.name) + ' sends you to a page that cannot load (its address starts with <code>http://localhost</code>). ' +
-      'That is expected: copy that whole address from the address bar and paste it here.</p>' +
+    var paste = (p.paste || S.pasting === p.id) && !p.connected ? '<div class="conn-paste"><p class="small">Press Connect ' +
+      'and approve. ' + esc(p.name) + ' then sends you to a page that cannot load (its address starts with ' +
+      '<code>http://localhost</code>). That is expected: copy that whole address from the address bar and paste it here.</p>' +
       '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
       'autocapitalize="off"><button type="button" class="btn small primary" data-conn="' + esc(p.id) +
       '" data-action="finish">Finish connecting</button></div>' : "";
