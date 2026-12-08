@@ -19,6 +19,10 @@
              the previous agent reply's files (inherit); the page polls its progress (tool
              calls), then shows the answer, pictures inline and other files as downloads.
              The task runs on the host, so a sleeping phone or a reload picks it up again.
+   Accounts  For the owner's keys only (mtplx_connect.py allowlist), Settings lists outside
+             accounts the agent may read (Robinhood): Connect opens the service's own sign-in
+             in a new tab; the token is sealed to the key on the host and added by the task
+             gateway, which allows read tools only. Other keys never see the section.
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -324,8 +328,10 @@ function renderModels() {
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = loaded ? "● ready" : "not loaded";
+  var conns = (S.agent.connections || []).map(function (c) { return c.charAt(0).toUpperCase() + c.slice(1); });
   var base = toolsOn() ? "Tools on: the agent can run code and search the web" +
-    (S.agent.comfy ? ", and make pictures" : "") + ". Slower than plain chat." : "Chats are saved in this browser only.";
+    (S.agent.comfy ? ", and make pictures" : "") + (conns.length ? ", and read your " + conns.join(", ") + " (read-only)" : "") +
+    ". Slower than plain chat." : "Chats are saved in this browser only.";
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
     (other ? ", or switch to " + other.name + ", which is." : ".");
@@ -1073,7 +1079,51 @@ $("#msgs").addEventListener("click", function (ev) {
 $("#menu").addEventListener("click", openSide);
 $("#scrim").addEventListener("click", closeSide);
 $("#sign-out").addEventListener("click", function () { signOut(); });
+async function renderConnections() {
+  var box = $("#connections"), list = $("#conn-list");
+  var r;
+  try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); } catch (e) { box.hidden = true; return; }
+  var d = r.ok ? await r.json() : {allowed: false};
+  box.hidden = !d.allowed;
+  if (!d.allowed) return;
+  list.innerHTML = (d.providers || []).map(function (p) {
+    return '<div class="conn"><span><b>' + esc(p.name) + "</b> " +
+      (p.connected ? '<span class="ok">connected</span>' : '<span class="muted">not connected</span>') + "</span>" +
+      '<button type="button" class="btn small' + (p.connected ? " danger" : " primary") + '" data-conn="' + esc(p.id) +
+      '" data-action="' + (p.connected ? "disconnect" : "connect") + '">' + (p.connected ? "Disconnect" : "Connect") +
+      "</button></div>";
+  }).join("");
+}
+$("#conn-list").addEventListener("click", async function (ev) {
+  var b = ev.target.closest("button[data-conn]");
+  if (!b) return;
+  var id = b.dataset.conn;
+  if (b.dataset.action === "connect") {
+    var w = window.open("about:blank", "_blank");   // opened inside the click, so it is not blocked
+    try {
+      var r = await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id) + "/start",
+                          {method: "POST", headers: authHeaders()});
+      var d = await r.json();
+      if (!r.ok || !d.url) throw new Error((d.error && d.error.message) || "could not start");
+      if (w) w.location.href = d.url; else location.href = d.url;
+      toast("Sign in on the page that opened, then come back here.");
+    } catch (e) {
+      if (w) w.close();
+      toast("Could not connect: " + e.message);
+    }
+  } else if (confirm("Disconnect this account? The host deletes its access token.")) {
+    await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id), {method: "DELETE", headers: authHeaders()}).catch(function () {});
+    await renderConnections(); await loadAgentInfo(); renderModels();
+  }
+});
+window.addEventListener("focus", function () {
+  // back from a sign-in tab: refresh what the agent may use
+  if (!S.key) return;
+  if ($("#settings").open) renderConnections();
+  loadAgentInfo().then(renderModels);
+});
 $("#open-settings").addEventListener("click", function () {
+  renderConnections();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
   $("#system").disabled = !S.cur;

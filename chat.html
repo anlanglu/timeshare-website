@@ -102,6 +102,12 @@
       <option value="10">10 minutes</option><option value="20">20 minutes</option>
       <option value="60">1 hour</option><option value="120">2 hours</option>
     </select>
+    <div id="connections" class="connections" hidden>
+      <h3>Connected accounts</h3>
+      <div id="conn-list"></div>
+      <p class="muted small">Read-only: with Tools on, the agent can look at the account (quotes, positions,
+      history) but cannot place orders or change anything. Only your key can use it; nobody else's can.</p>
+    </div>
     <div class="settings-actions">
       <button type="button" id="delete-all" class="btn small danger">Delete all chats in this browser</button>
       <button class="btn primary small" value="close">Done</button>

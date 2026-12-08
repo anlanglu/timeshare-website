@@ -149,6 +149,12 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .settings-body select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; margin-top: 0.3rem; }
 .settings-body .inline-label { display: block; font-weight: 600; font-size: 0.88rem; margin-top: 1rem; }
 
+/* ---- connected accounts ---- */
+.connections { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.connections h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
+.conn { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0; font-size: 0.9rem; }
+.conn .ok { color: var(--good); font-size: 0.82rem; }
+
 /* ---- settings and toast ---- */
 .settings { margin: auto; width: min(92vw, 30rem); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; }
 .settings::backdrop { background: rgba(0,0,0,.55); }
