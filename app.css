@@ -31,6 +31,7 @@
   --m-qwen4u: #0e7c86;
   --m-qwen4ou: #6b7a1f;
   --m-qwen4ou8: #b3213c;
+  --m-qwen35u: #22b8cf;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }

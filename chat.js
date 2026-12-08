@@ -170,7 +170,8 @@ async function loadModels() {
     var p = cat[m.id] || {};
     return {id: m.id, prefix: p.prefix || "", name: p.display || m.id,
             context: m.context_length || p.context_length || 0,
-            maxOut: m.max_output_tokens || p.max_output_tokens || 16384};
+            maxOut: m.max_output_tokens || p.max_output_tokens || 16384,
+            vision: p.vision !== false, fast: !!p.fast_lane};
   }).sort(function (a, b) {
     var ia = PREFERRED.indexOf(a.id), ib = PREFERRED.indexOf(b.id);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name);
@@ -203,9 +204,12 @@ async function pollStatus() {
 }
 
 function defaultModel() {
+  // the chosen model, else a loaded one, else the first preferred one; the fast
+  // lane is always loaded, so it is the default only when it is the only model
   if (S.settings.model && S.byId[S.settings.model]) return S.settings.model;
-  var loaded = S.models.filter(function (m) { return isLoaded(m.id); });
-  return (loaded[0] || S.models[0] || {}).id || "";
+  var big = S.models.filter(function (m) { return !m.fast; });
+  var loaded = big.filter(function (m) { return isLoaded(m.id); });
+  return (loaded[0] || big[0] || S.models[0] || {}).id || "";
 }
 
 // ---------------------------------------------------------------- Markdown (escape first)
@@ -334,6 +338,9 @@ function renderModels() {
   var base = toolsOn() ? "Tools on: the agent can run code and search the web" +
     (S.agent.comfy ? ", and make pictures" : "") + (conns.length ? ", and use " + conns.join(", ") : "") +
     ". Slower than plain chat." : "Chats are saved in this browser only.";
+  if (m.fast) base = "Fast lane: a small model that stays loaded and skips the queue. Quick, but " +
+    "weaker on hard problems" + (m.vision ? "." : ", and it reads text only.") +
+    (toolsOn() ? " Tools are on." : "");
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
     (other ? ", or switch to " + other.name + ", which is." : ".");
@@ -550,7 +557,11 @@ function buildMessages(conv, upTo, through) {
     var m = conv.messages[i];
     if (m === upTo) break;
     if (m.role === "user") {
-      if (m.images && m.images.length) {
+      if (m.images && m.images.length && !(S.byId[conv.model] || {vision: true}).vision) {
+        // a text-only model: say a picture was there instead of sending it
+        out.push({role: "user", content: (m.content || "") + "\n\n[" + m.images.length +
+          " picture(s) were attached here; this model cannot see them]"});
+      } else if (m.images && m.images.length) {
         out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
           m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
       } else out.push({role: "user", content: m.content});
@@ -903,6 +914,10 @@ function send() {
   if (S.busy) { toast("Another chat is still answering. Wait for it, or open it and press Stop."); return; }
   var input = $("#input"), text = input.value.trim();
   if (!text && !S.images.length) return;
+  var chosen = S.byId[$("#model").value || (S.cur && S.cur.model) || defaultModel()];
+  if (S.images.length && chosen && !chosen.vision) {
+    toast(chosen.name + " reads text only. Pick another model to send pictures."); return;
+  }
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
   conv.messages.push({id: uid(), role: "user", content: text, images: S.images.slice()});
