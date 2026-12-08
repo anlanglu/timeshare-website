@@ -247,18 +247,18 @@ function render(d, mount) {
   var span = hours.length
     ? dayLabel(hours[0].t) + " – " + dayLabel(hours[hours.length - 1].t) + " · " + activeDays + L(" days", " 天")
     : "";
-  html += '<div class="top"><h1>' + L("Usage", "使用统计") + '</h1><div class="range">' + esc(span) +
+  html += '<div class="top"><h1>' + L("Usage", "用量统计") + '</h1><div class="range">' + esc(span) +
           (d.generated_at ? ' · ' + L("updated", "更新于") + ' ' + esc(d.generated_at) : "") + '</div></div>';
 
   // ================= KPIs =================
   var avgOut = esc((d.throughput || {}).avgOut || "—");
   html += '<div class="kpis">' +
-    '<div class="kpi hero"><div class="label">' + L("Requests served", "已服务请求") + '</div><div class="value">' + fmtInt(totalReqs) +
+    '<div class="kpi hero"><div class="label">' + L("Requests served", "已处理请求") + '</div><div class="value">' + fmtInt(totalReqs) +
       '</div><div class="sub">' + L("about " + fmtInt(perDayAvg) + " a day on average", "平均每天约 " + fmtInt(perDayAvg) + " 个请求") + '</div></div>' +
-    '<div class="kpi"><div class="label">' + L("Tokens written", "生成的 tokens") + '</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
-      '</div><div class="sub">' + L("~" + avgOut + " per answer", "每条回复约 " + avgOut + " tokens") + '</div></div>' +
-    '<div class="kpi"><div class="label">' + L("Typical answer", "典型回复") + '</div><div class="value">' + esc(ov.durP50 || "—") +
-      '</div><div class="sub">' + L("slowest 5% take ", "最慢 5% 需要 ") + esc(ov.durP95 || "—") + '</div></div>' +
+    '<div class="kpi"><div class="label">' + L("Tokens written", "生成的 token") + '</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
+      '</div><div class="sub">' + L("~" + avgOut + " per answer", "每条回复约 " + avgOut + " token") + '</div></div>' +
+    '<div class="kpi"><div class="label">' + L("Typical answer", "回复耗时（中位）") + '</div><div class="value">' + esc(ov.durP50 || "—") +
+      '</div><div class="sub">' + L("slowest 5% take ", "最慢的 5% 需要 ") + esc(ov.durP95 || "—") + '</div></div>' +
     '<div class="kpi"><div class="label">' + L("No waiting", "无需等待") + '</div><div class="value">' + pctInstant.toFixed(0) +
       '%</div><div class="sub">' + L("started straight away", "立即开始") + '</div></div>' +
     '<div class="kpi"><div class="label">' + L("Succeeded", "成功率") + '</div><div class="value">' + okPct.toFixed(okPct > 99.9 ? 2 : 1) +
@@ -293,9 +293,9 @@ function render(d, mount) {
       days.map(function (x) { return '<tr><td>' + esc(dayLabel(x.date)) + '</td><td class="r">' + fmtInt(x.n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
     '<div class="card"><header><h2>' + L("When people use it", "大家什么时候在用") + '</h2><div class="lede">' +
-      L("Requests by hour of day, your local time", "按一天中的小时统计请求（你的本地时间）") +
+      L("Requests by hour of day, your local time", "各时段的请求数（按你的本地时间）") +
       (maxHour > 0 ? L(" · peak ", " · 高峰 ") + esc(hourRange(busiest)) : "") + '</div></header>' +
-      columns(hourItems, { aria: L("Requests by hour of day", "按小时统计的请求数"), every: narrow ? 6 : 3 }) +
+      columns(hourItems, { aria: L("Requests by hour of day", "各时段的请求数"), every: narrow ? 6 : 3 }) +
       '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Hour", "时段") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
       perHour.map(function (n, h) { return '<tr><td>' + esc(hourRange(h)) + '</td><td class="r">' + fmtInt(n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
@@ -316,7 +316,7 @@ function render(d, mount) {
     names.map(function (n) {
       var u = d.users[n];
       var tipb = L(fmtInt(u.requests) + " requests · " + u.out + " tokens written · avg answer " + u.avgDur,
-                   fmtInt(u.requests) + " 个请求 · 生成 " + u.out + " tokens · 平均回复 " + u.avgDur);
+                   fmtInt(u.requests) + " 个请求 · 生成 " + u.out + " token · 平均回复 " + u.avgDur);
       return '<div class="row" data-tip="' + esc(alias[n] + "|" + tipb) + '">' +
         '<div class="who">' + esc(alias[n]) + '</div>' +
         '<div class="track"><div class="fill" style="width:' + (u.requests / maxReq * 100) + '%"></div></div>' +
@@ -356,9 +356,9 @@ function render(d, mount) {
     var share = v.count / totalModelReqs * 100;
     var cells = '<td class="name title"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
       '<td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
-      '<td class="r" data-label="' + L("Tokens out", "输出 tokens") + '">' + esc(v.out) + '</td>';
+      '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">' + esc(v.out) + '</td>';
     if (p) {
-      cells += '<td class="r" data-label="' + L("Typical answer", "典型回复") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
+      cells += '<td class="r" data-label="' + L("Typical answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
         '<td class="r" data-label="' + L("First word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
         '<td data-label="' + L("Writing speed", "生成速度") + '"><div class="minibar"><div class="t"><i style="width:' + (p.decode[0] / maxDecode * 100) + '%"></i></div><div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
         '<td data-label="' + L("Prompt reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
@@ -369,24 +369,24 @@ function render(d, mount) {
   }).join("");
 
   html += '<div class="card"><header><h2>' + L("Models", "模型") + '</h2><div class="lede">' +
-    L("How requests split across the models, and how fast each one answers", "请求在各模型之间如何分布，以及每个模型回答有多快") + '</div></header>' +
+    L("How requests split across the models, and how fast each one answers", "请求在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
     segmented(segs, true) + legend(segs) +
     '<div class="spacer"></div><table class="rt"><thead><tr>' +
-    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 tokens") + '</th><th class="r">' + L("Typical answer", "典型回复") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
+    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 token") + '</th><th class="r">' + L("Typical answer", "回复耗时（中位）") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="foot"><b style="color:var(--text2)">' + L("First word", "首字时间") + '</b>' +
-      L(" is how long until the answer starts appearing. ", "是回复开始逐字出现之前的等待时长。") +
+      L(" is how long until the answer starts appearing. ", "是回复开始出现之前要等多久。") +
       '<b style="color:var(--text2)">' + L("Writing speed", "生成速度") + '</b>' +
-      L(" is the median tokens per second once it starts. ", "是开始生成之后每秒生成 token 数的中位数。") +
+      L(" is the median tokens per second once it starts. ", "是开始生成后每秒生成 token 数的中位数。") +
       '<b style="color:var(--text2)">' + L("Prompt reuse", "提示词复用") + '</b>' +
-      L(" is the share of each prompt the server already had cached, so it skipped reading it again. ", "是每条提示词里服务器已经缓存、因此跳过重新读取的部分占比。") +
-      L("Speed columns come from the model servers' own logs; request counts come from the router.", "速度列来自模型服务器自身的日志；请求数来自路由器。") + '</div></div>';
+      L(" is the share of each prompt the server already had cached, so it skipped reading it again. ", "是每条提示词中服务器已有缓存、因而无需重新读取的部分所占的比例。") +
+      L("Speed columns come from the model servers' own logs; request counts come from the router.", "速度数据来自各模型服务器自己的日志；请求数来自路由器。") + '</div></div>';
 
   // ================= responsiveness =================
   var waitSegs = [
     { name: L("Started straight away", "立即开始"), color: "#3987e5", value: instant, pct: instant / qTotal * 100 },
     { name: L("Waited a few seconds", "等待了几秒"), color: "#86b6ef", value: shortWait, pct: shortWait / qTotal * 100 },
-    { name: L("Waited 9 s or more", "等待 9 秒及以上"), color: "#cde2fb", value: longWait, pct: longWait / qTotal * 100 }
+    { name: L("Waited 9 s or more", "等待 9 秒以上"), color: "#cde2fb", value: longWait, pct: longWait / qTotal * 100 }
   ].map(function (s) {
     s.tipBody = L(fmtInt(s.value) + " requests · " + s.pct.toFixed(1) + "%",
                   fmtInt(s.value) + " 个请求 · " + s.pct.toFixed(1) + "%");
@@ -426,18 +426,18 @@ function render(d, mount) {
 
   html += '<div class="twocol">' +
     '<div class="card"><header><h2>' + L("Waiting in line", "排队等待") + '</h2><div class="lede">' +
-      L("How long a request waited before the host started on it", "请求在主机开始处理它之前等了多久") + '</div></header>' +
+      L("How long a request waited before the host started on it", "请求在主机开始处理前等了多久") + '</div></header>' +
       '<div class="bigstat">' + pctInstant.toFixed(0) + '%<small>' + L("started straight away", "立即开始") + '</small></div><div class="spacer"></div>' +
       segmented(waitSegs, false) + legend(waitSegs) +
-      '<div class="facts"><span>' + L("Median wait ", "中位等待 ") + '<b>' + esc(d.queue.p50) + '</b></span><span>' +
-      L("Slowest 5% waited ", "最慢 5% 等待 ") + '<b>' + esc(d.queue.p95) +
+      '<div class="facts"><span>' + L("Median wait ", "等待中位数 ") + '<b>' + esc(d.queue.p50) + '</b></span><span>' +
+      L("Slowest 5% waited ", "最慢的 5% 等待了 ") + '<b>' + esc(d.queue.p95) +
       '</b></span><span>' + L("Longest ", "最长 ") + '<b>' + esc(d.queue.max) + '</b></span></div>' +
       '<div class="foot" style="margin-top:1rem">' +
       L("Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly waits for a model to load.",
-        "请求按顺序处理。当所需的模型还在加载中，或需要先释放内存（一个大模型，或图像、视频、3D 任务）时，请求就要等待。最后一组大多是在等模型加载。") + '</div></div>' +
+        "请求按顺序处理。如果所需的模型还在加载，或者需要先腾出内存（为一个大模型，或者图像、视频、3D 任务），请求就要等待。最后一组大多是在等模型加载。") + '</div></div>' +
     '<div class="card"><header><h2>' + L("How long answers take", "回复需要多久") + '</h2><div class="lede">' +
-      (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到最后一个字的时间（含排队等待） · ")
-             : L("Time for the model to finish one request · ", "模型完成一条请求所需的时间 · ")) +
+      (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")
+             : L("Time for the model to finish one request · ", "模型完成一个请求所需的时间 · ")) +
       Math.round(under10 / dtotal * 100) + L("% finish within 10 s", "% 在 10 秒内完成") + '</div></header>' +
       columns(durItems, { aria: L("Distribution of request durations", "请求时长分布") + (split ? L(", split by whether the request had to wait", "，按是否需要排队拆分") : ""), every: 5 }) +
       durLegend +
@@ -460,12 +460,12 @@ function render(d, mount) {
     });
     var cxNames = Object.keys(cx.models).sort(function (a, b) { return cx.models[b].n - cx.models[a].n; });
     var tk = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); };
-    html += '<div class="card"><header><h2>' + L("How much each request carries", "每条请求携带多少内容") + '</h2><div class="lede">' +
-        L("Size of the conversation sent with each request (tokens), since ", "每条请求所带对话内容的大小（tokens），统计自 ") +
+    html += '<div class="card"><header><h2>' + L("How much each request carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
+        L("Size of the conversation sent with each request (tokens), since ", "每个请求随附的对话长度（token），统计自 ") +
         esc(cx.since) + ' · ' + fmtInt(cx.count) + L(" requests", " 个请求") + '</div></header>' +
-      columns(cxItems, { aria: L("Requests by prompt size", "按提示词大小的请求数"), every: 1 }) +
+      columns(cxItems, { aria: L("Requests by prompt size", "各提示词长度的请求数"), every: 1 }) +
       '<div class="facts"><span>' + L("Model had to load ", "模型需要加载 ") + '<b>' + fmtInt(cx.coldStarts) + '</b>' + L(" times", " 次") + '</span><span>' +
-      L("Other models stopped to make room ", "其他模型为腾出空间被停止 ") + '<b>' + fmtInt(cx.evictions) + '</b>' + L(" times", " 次") +
+      L("Other models stopped to make room ", "为腾出空间而停掉其他模型 ") + '<b>' + fmtInt(cx.evictions) + '</b>' + L(" times", " 次") +
       '</span><span>' + L("Requests with images ", "带图片的请求 ") + '<b>' + fmtInt(cx.withImages) + '</b>' + L("", " 个") + '</span></div>' +
       '<details open><summary>' + L("By model", "按模型") + '</summary><table class="rt"><thead><tr><th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Typical", "典型值") + '</th>' +
       '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th><th class="r">' + L("Near limit", "接近上限") + '</th><th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
@@ -500,14 +500,14 @@ function render(d, mount) {
     var sm = hs.summary;
     html += '<div class="twocol">' +
       '<div class="card"><header><h2>' + L("Memory in use", "内存占用") + '</h2><div class="lede">' +
-        L("Peak GB each hour, out of ", "每小时的峰值占用（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) + '</div></header>' +
+        L("Peak GB each hour, out of ", "每小时的内存占用峰值（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) + '</div></header>' +
         columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2 }) +
         '<div class="facts"><span>' + L("Highest ", "最高 ") + '<b>' + sm.memUsedMax + ' GB</b></span><span>' +
         L("95% of the time under ", "95% 的时间低于 ") + '<b>' + sm.memUsedP95 +
-        ' GB</b></span><span>' + L("Swap peak ", "Swap 峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +
+        ' GB</b></span><span>' + L("Swap peak ", "交换空间峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +
         L("Memory-pressure warnings ", "内存压力告警 ") + '<b>' + fmtInt(sm.pressureSamples) + '</b></span></div></div>' +
       '<div class="card"><header><h2>' + L("GPU busy", "GPU 占用") + '</h2><div class="lede">' +
-        L("Average % each hour · busy with a request ", "每小时平均占用百分比 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
+        L("Average % each hour · busy with a request ", "每小时平均占用率 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
         columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) +
         '<div class="facts"><span>' + L("Router reservation peak ", "路由器预留峰值 ") + '<b>' + sm.reservedMax +
         (sm.budget ? L(" of ", " / ") : '') + ' GB</b></span><span>' + L("Throttled by heat ", "因高温降频 ") + '<b>' +
@@ -515,9 +515,9 @@ function render(d, mount) {
       '</div>';
   }
 
-  html += '<div class="foot">' + L("Server logs since ", "服务器日志自 ") + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
+  html += '<div class="foot">' + L("Server logs since ", "服务器日志统计自 ") + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
           L(' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.',
-            ' 条日志记录 · 参与者以首字母显示。很长的代理会话会发出很多请求，因此请求数会高估对话数量。') +
+            ' 条日志记录 · 用户以姓名首字母显示。智能体会话很长时会发出大量请求，所以请求数会多于实际的对话数。') +
           (d.enhancer && d.enhancer.calls ? L(' Automatic prompt rewrites (image enhancer): ', '自动提示词改写（图像增强器）：') + fmtInt(d.enhancer.calls) +
             L(' calls, excluded from request counts.', ' 次调用，未计入请求数。') : '') +
           '</div>';
@@ -549,7 +549,7 @@ var api = window.MtplxUsage = {
     // The newest start() owns the re-render hook (see the language-switch
     // section above): it draws into THIS element.
     redraw = draw;
-    el.innerHTML = '<div class="err">' + L("Loading usage…", "正在加载使用数据…") + '</div>';
+    el.innerHTML = '<div class="err">' + L("Loading usage…", "正在加载用量数据…") + '</div>';
     load(DATA_URL)
       .catch(function (e) {
         // Local preview: fall back to a stats.json next to this file.
@@ -560,7 +560,7 @@ var api = window.MtplxUsage = {
       .catch(function (e) {
         el.innerHTML = '<div class="err">' +
           L("No stats data available yet — the host generates stats.json from its logs.",
-            "还没有统计数据 — 主机从其日志生成 stats.json。") + ' (' + esc(e.message) + ')</div>';
+            "还没有统计数据：主机会根据日志生成 stats.json。") + ' (' + esc(e.message) + ')</div>';
         if (api.onRender) api.onRender();
       });
     // One onChange handler per page: a language switch re-renders the cached

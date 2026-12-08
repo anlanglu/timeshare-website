@@ -17,7 +17,7 @@
 -->
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261208c">
+<link rel="stylesheet" href="chat.css?v=20261208d">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -40,7 +40,7 @@
       <p id="signin-error" class="chat-error" role="alert" hidden></p>
       <button class="btn primary" id="signin-btn" type="submit" data-en="Sign in" data-zh="登录">Sign in</button>
     </form>
-    <p class="muted small" data-en="No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent only to the host. Your chats are saved in this browser only." data-zh="没有密钥？找 Lucky 或 Sourdough 要。你的密钥只保存在这个浏览器里，也只发送给主机。聊天记录只保存在这个浏览器里。">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
+    <p class="muted small" data-en="No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent only to the host. Your chats are saved in this browser only." data-zh="没有密钥？找 Lucky 或 Sourdough 申请。密钥只保存在这个浏览器里，也只会发送给主机。聊天记录同样只保存在这个浏览器里。">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
     only to the host. Your chats are saved in this browser only.</p>
     <p class="muted small"><a href="index.html"><span data-lang="en">← Server status</span><span data-lang="zh">← 服务器状态</span></a> <span class="lang-slot"></span></p>
   </div>
@@ -51,7 +51,7 @@
     <div class="side-head">
       <a class="home" href="index.html" title="Server status" aria-label="Server status"
          data-en-title="Server status" data-zh-title="服务器状态" data-en-aria="Server status" data-zh-aria="服务器状态">🍞</a>
-      <button id="new-chat" class="btn primary small" type="button" data-en="New chat" data-zh="新对话">New chat</button>
+      <button id="new-chat" class="btn primary small" type="button" data-en="New chat" data-zh="新建对话">New chat</button>
     </div>
     <nav id="conv-list" class="conv-list" aria-label="Saved chats" data-en-aria="Saved chats" data-zh-aria="已保存的对话"></nav>
     <div class="side-foot">
@@ -71,8 +71,8 @@
 
     <div id="log" class="log">
       <div id="empty" class="empty">
-        <h1 data-en="Ask anything" data-zh="随便问点什么">Ask anything</h1>
-        <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser." data-zh="回复来自共享 Mac 上的模型。模型闲置后的第一条回复要等它加载完才开始。你的对话都保存在这个浏览器里。">Replies come from the models on the shared Mac. The first reply after a
+        <h1 data-en="Ask anything" data-zh="想问什么都可以">Ask anything</h1>
+        <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录只保存在这个浏览器里。">Replies come from the models on the shared Mac. The first reply after a
         model has been idle waits while it loads. Your chats stay in this browser.</p>
       </div>
       <div id="msgs"></div>
@@ -97,21 +97,21 @@
 <dialog id="settings" class="settings">
   <form method="dialog" class="settings-body">
     <h2 data-en="Settings" data-zh="设置">Settings</h2>
-    <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">这个对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
+    <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
     <textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
-              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：简明地回答，用大白话。"></textarea>
-    <label class="check"><input type="checkbox" id="resume"><span data-lang="en">Keep replies going if I leave the page or lose the connection</span><span data-lang="zh">离开页面或断网后，让回复继续生成</span></label>
-    <p class="muted small" data-en="With this on, a reply in progress is finished on the host even if your phone sleeps, and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it reaches you." data-zh="开启后，即使手机休眠，主机也会把正在写的回复写完，回到页面时会接着显示。回复用你的密钥加锁，送达 15 分钟后删除。">With this on, a reply in progress is finished on the host even if your phone sleeps,
+              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea>
+    <label class="check"><input type="checkbox" id="resume"><span data-lang="en">Keep replies going if I leave the page or lose the connection</span><span data-lang="zh">离开页面或断网时，让回复在主机上继续生成</span></label>
+    <p class="muted small" data-en="With this on, a reply in progress is finished on the host even if your phone sleeps, and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it reaches you." data-zh="开启后，即使手机锁屏，主机也会把正在生成的回复写完，你回到页面时会接着显示。回复用你的密钥加密，送达 15 分钟后删除。">With this on, a reply in progress is finished on the host even if your phone sleeps,
     and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it
     reaches you.</p>
-    <label for="minutes" class="inline-label" data-en="Time limit for messages with tools on" data-zh="开启工具时单条消息的时间上限">Time limit for messages with tools on</label>
+    <label for="minutes" class="inline-label" data-en="Time limit for messages with tools on" data-zh="开启工具时，每条消息的时间上限">Time limit for messages with tools on</label>
     <select id="minutes">
       <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
       <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
     </select>
     <div id="connections" class="connections" hidden>
       <h3 data-en="Connected MCP servers" data-zh="已连接的 MCP 服务器">Connected MCP servers</h3>
-      <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”时给代理的额外工具。每个连接都用你的密钥加锁：别人用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
+      <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”后，智能体可以额外使用的工具。每个服务器都用你的密钥加密：其他人既用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
       nobody else can use it or see it.</p>
       <div id="conn-list"></div>
       <details id="conn-add" class="conn-add">
@@ -123,9 +123,9 @@
         <input id="conn-name" placeholder="for example: My calendar" data-en-ph="for example: My calendar" data-zh-ph="例如：我的日历">
         <label for="conn-auth" data-en="Sign-in" data-zh="登录方式">Sign-in</label>
         <select id="conn-auth">
-          <option value="auto" data-en="Automatic (signs in if the server asks)" data-zh="自动（服务器要求时登录）">Automatic (signs in if the server asks)</option>
+          <option value="auto" data-en="Automatic (signs in if the server asks)" data-zh="自动（服务器需要时自动登录）">Automatic (signs in if the server asks)</option>
           <option value="header" data-en="API key or header" data-zh="API 密钥或请求头">API key or header</option>
-          <option value="none" data-en="None (open server)" data-zh="无（开放服务器）">None (open server)</option>
+          <option value="none" data-en="None (open server)" data-zh="无（开放的服务器）">None (open server)</option>
         </select>
         <div id="conn-header" hidden>
           <label for="conn-hname" data-en="Header name" data-zh="请求头名称">Header name</label>
@@ -135,15 +135,15 @@
         </div>
         <label for="conn-access" data-en="Access" data-zh="访问权限">Access</label>
         <select id="conn-access">
-          <option value="read" data-en="View-only: tools that only look things up" data-zh="仅查看：只用查询类工具">View-only: tools that only look things up</option>
-          <option value="full" data-en="Full access: every tool, including ones that change things" data-zh="完全访问：所有工具，包括会改动内容的">Full access: every tool, including ones that change things</option>
+          <option value="read" data-en="View-only: tools that only look things up" data-zh="仅查看：只能使用查询类工具">View-only: tools that only look things up</option>
+          <option value="full" data-en="Full access: every tool, including ones that change things" data-zh="完全访问：可以使用所有工具，包括会改动内容的">Full access: every tool, including ones that change things</option>
         </select>
-        <p class="small conn-warn" id="conn-full-note" hidden data-en="With full access the agent can act for you: place orders, send messages, delete things. It is told to do that only when your message clearly asks, but a web page it reads could try to trick it." data-zh="完全访问时代理可以替你做实事：下单、发消息、删东西。只有你的消息明确要求时它才会这么做，但它读到的网页可能想骗它。">With full access the agent can act for you: place
+        <p class="small conn-warn" id="conn-full-note" hidden data-en="With full access the agent can act for you: place orders, send messages, delete things. It is told to do that only when your message clearly asks, but a web page it reads could try to trick it." data-zh="开启完全访问后，智能体可以替你执行操作，比如下单、发消息、删除内容。它被要求只在你明确提出时才这样做，但它读到的网页内容可能会试图诱导它。">With full access the agent can act for you: place
         orders, send messages, delete things. It is told to do that only when your message clearly asks, but a
         web page it reads could try to trick it.</p>
         <details class="conn-adv"><summary data-en="Advanced" data-zh="高级">Advanced</summary>
-          <label class="check"><input type="checkbox" id="conn-loop"><span data-lang="en">The service only sends you back to localhost (you paste the address)</span><span data-lang="zh">该服务只会把你跳回 localhost（需要你粘贴地址）</span></label>
-          <label for="conn-cid"><span data-lang="en">Client ID</span><span data-lang="zh">客户端 ID</span> <span class="muted" data-lang="en">(if the service cannot register apps itself)</span><span class="muted" data-lang="zh">（服务器不能自行注册应用时填写）</span></label>
+          <label class="check"><input type="checkbox" id="conn-loop"><span data-lang="en">The service only sends you back to localhost (you paste the address)</span><span data-lang="zh">该服务登录后只会跳转到 localhost（需要你手动粘贴跳转后的地址）</span></label>
+          <label for="conn-cid"><span data-lang="en">Client ID</span><span data-lang="zh">客户端 ID</span> <span class="muted" data-lang="en">(if the service cannot register apps itself)</span><span class="muted" data-lang="zh">（如果该服务不支持自动注册应用）</span></label>
           <input id="conn-cid" spellcheck="false" autocapitalize="off">
           <label for="conn-csec" data-en="Client secret" data-zh="客户端密钥">Client secret</label>
           <input id="conn-csec" type="password" spellcheck="false" autocapitalize="off">
@@ -152,13 +152,13 @@
       </details>
     </div>
     <div class="settings-actions">
-      <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats in this browser" data-zh="删除此浏览器中的所有对话">Delete all chats in this browser</button>
+      <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats in this browser" data-zh="删除此浏览器中的全部对话">Delete all chats in this browser</button>
       <button class="btn primary small" value="close" data-en="Done" data-zh="完成">Done</button>
     </div>
   </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261208c"></script>
+<script src="chat.js?v=20261208d"></script>
 </body>
 </html>

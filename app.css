@@ -449,3 +449,34 @@ html[lang^="zh"] [data-lang="en"] { display: none; }
 .lang-btn { flex: none; min-width: 3.4rem; }
 /* pages without a .lang-slot (stats.html) get one small fixed button */
 .lang-float { position: fixed; top: 10px; right: 12px; z-index: 80; }
+
+/* ---- Chinese typography ----
+   Chinese characters fill the whole em box, while Latin letters use about half
+   to two thirds of it, so at the same font-size Chinese reads about 15% larger
+   and looks heavy. "MTPLX CJK" is the system Chinese font scaled to 90%
+   (size-adjust), limited by unicode-range to Chinese characters and full-width
+   punctuation: the Chinese shrinks, while digits, English words and model names
+   keep their size, so nothing shifts between the two languages. It goes first in
+   the list so the system UI font's own Chinese fallback does not take over; if a
+   browser cannot find any of the local() fonts, the normal list applies. */
+@font-face {
+  font-family: "MTPLX CJK"; font-weight: 100 550; size-adjust: 90%;
+  src: local("PingFang SC Regular"), local("PingFangSC-Regular"), local("PingFang SC"),
+       local("Hiragino Sans GB W3"), local("Microsoft YaHei"), local("Noto Sans CJK SC Regular"),
+       local("NotoSansCJKsc-Regular"), local("Source Han Sans SC Regular");
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "MTPLX CJK"; font-weight: 551 900; size-adjust: 90%;
+  src: local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("Hiragino Sans GB W6"),
+       local("Microsoft YaHei Bold"), local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"),
+       local("Source Han Sans SC Bold");
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+html[lang^="zh"] body {
+  font-family: "MTPLX CJK", -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  line-height: 1.6;
+}
+/* letter-spacing spreads Chinese characters apart; the uppercase labels need none */
+html[lang^="zh"] .card .label, html[lang^="zh"] .kpi .label, html[lang^="zh"] th,
+html[lang^="zh"] .rt td::before, html[lang^="zh"] .plabel { letter-spacing: 0; }

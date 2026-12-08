@@ -70,10 +70,10 @@ function summaryAsk() {
     "names, open questions, and anything they asked you to remember. If an earlier summary is " +
     "included above, fold it in. Use compact bullet points, at most about 800 words. Write only the " +
     "summary.",
-    "[聊天页面的一条备注，不是对方写的。] 请把上面的对话总结一下，好让对话在较早的消息被移除后还能继续。" +
-    "保留要紧的内容：这个人是谁、想要什么；做过的决定和结论；事实、数字、名字、代码和文件名；还没解决的问题；" +
-    "以及对方让你记住的任何东西。如果上面已经包含了一份旧摘要，把它合并进来。用紧凑的要点，最多约 800 词。" +
-    "只写摘要。");
+    "[这是聊天页面附加的说明，不是用户写的。] 请总结上面的对话，以便删除较早的消息后对话还能继续。" +
+    "保留重要内容：用户是谁、想要什么；做出的决定和结论；事实、数字、名称、代码和文件名；尚未解决的问题；" +
+    "以及用户要求你记住的任何事情。如果上面已经有一份旧摘要，请把它合并进来。用简洁的要点列出，最多约 1500 字。" +
+    "只输出摘要。");
 }
 
 var $ = function (s) { return document.querySelector(s); };
@@ -151,9 +151,9 @@ function saveConvs() {
   });
   try { localStorage.setItem(convKey(), data()); } catch (e) {
     if (S.cur) dropped += stripImages(S.cur);
-    try { localStorage.setItem(convKey(), data()); } catch (e2) { toast(L("This browser's storage is full: delete some chats.", "这个浏览器的存储满了：请删除一些对话。")); return; }
+    try { localStorage.setItem(convKey(), data()); } catch (e2) { toast(L("This browser's storage is full: delete some chats.", "这个浏览器的存储空间已满，请删除一些对话。")); return; }
   }
-  if (dropped) toast(L("Storage was full: pictures in older chats were removed from this browser.", "存储满了：较早对话里的图片已从这台浏览器移除。"));
+  if (dropped) toast(L("Storage was full: pictures in older chats were removed from this browser.", "存储空间已满：较早对话里的图片已从这个浏览器中移除。"));
 }
 var saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveConvs, 1500); }
@@ -334,7 +334,7 @@ function convTitle(c) {
 }
 // display title: the stored "New chat" sentinel is chrome, so it follows the language
 function convLabel(c) {
-  return (!c.title || c.title === "New chat") ? L("New chat", "新对话") : c.title;
+  return (!c.title || c.title === "New chat") ? L("New chat", "新建对话") : c.title;
 }
 function renderList() {
   var list = $("#conv-list");
@@ -343,7 +343,7 @@ function renderList() {
     return '<div class="conv' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
       '<button type="button" class="conv-open">' + esc(convLabel(c)) +
       '<span class="muted">' + esc(ago(c.updated)) + "</span></button>" +
-      '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除这个对话")) +
+      '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除此对话")) +
       '" title="' + esc(L("Delete", "删除")) + '">×</button></div>';
   }).join("") : '<p class="muted small side-empty">' + L("No chats yet.", "还没有对话。") + "</p>";
 }
@@ -364,18 +364,18 @@ function renderModels() {
     return typeof c === "string" || modelLevel(c, m.id) !== "none";
   }).map(function (c) { return typeof c === "string" ? c : c.name; });
   var base = toolsOn()
-    ? L("Tools on: the agent can run code and search the web", "工具已开：代理可以运行代码、联网搜索") +
+    ? L("Tools on: the agent can run code and search the web", "工具已开启：智能体可以运行代码、上网搜索") +
       (S.agent.comfy ? L(", and make pictures", "、生成图片") : "") +
       (conns.length ? L(", and use ", "、使用 ") + conns.join(L(", ", "、")) : "") +
-      L(". Slower than plain chat.", "。比纯聊天慢。")
-    : L("Chats are saved in this browser only.", "对话只保存在这个浏览器里。");
+      L(". Slower than plain chat.", "。速度会比普通聊天慢一些。")
+    : L("Chats are saved in this browser only.", "对话记录只保存在这个浏览器里。");
   if (m.fast) base = L("Fast lane: a small model that stays loaded and skips the queue. Quick, but " +
-    "weaker on hard problems", "快速通道：一个常驻加载、不用排队的小模型。快，但难题上弱一些") +
-    (m.vision ? L(".", "。") : L(", and it reads text only.", "，而且只能读文字。")) +
+    "weaker on hard problems", "快速通道：一个常驻内存、无需排队的小模型。响应快，但处理难题的能力弱一些") +
+    (m.vision ? L(".", "。") : L(", and it reads text only.", "，而且只能处理文字。")) +
     (toolsOn() ? L(" Tools are on.", " 工具已开启。") : "");
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     L("This model is not loaded: the first reply waits while it loads (often 15–60 s)",
-      "这个模型还没加载：第一条回复要等它加载完（通常 15–60 秒）") +
+      "这个模型还没有加载：第一条回复要等它加载完（通常需要 15–60 秒）") +
     (other ? L(", or switch to ", "，或者换用已经加载的 ") + other.name + L(", which is.", "。") : L(".", "。"));
   if (S.cur && S.cur.compacting) hint.textContent += L(" Summarising older messages in the background.",
     " 正在后台总结较早的消息。");
@@ -387,8 +387,8 @@ function renderTools() {
   b.setAttribute("aria-pressed", toolsOn() ? "true" : "false");
   var tlist = S.agent.tools || "";
   b.title = !S.agent.agent ? "" : toolsOn()
-    ? L("Tools on. With tools, the agent has " + tlist, "工具已开。开启工具后，代理可以使用 " + tlist)
-    : L("Tools off. With tools, the agent has " + tlist, "工具已关。开启工具后，代理可以使用 " + tlist);
+    ? L("Tools on. With tools, the agent has " + tlist, "工具已开启。开启后，智能体可以使用：" + tlist)
+    : L("Tools off. With tools, the agent has " + tlist, "工具已关闭。开启后，智能体可以使用：" + tlist);
 }
 function toolLi(x) {
   return '<li' + (x.status === "error" ? ' class="bad"' : "") + '><span class="tool-name">' + esc(x.tool || "?") +
@@ -413,7 +413,7 @@ function agentHTML(m, live) {
   var tools = live ? a.recent || [] : a.tools || [];
   if (live) {
     h += '<div class="waiting"><span class="dot pulse"></span> ' +
-      esc(m.note || (a.id ? (tools.length ? L("Working", "正在处理") : L("Starting the agent", "正在启动代理")) : L("Sending", "正在发送"))) + "… " +
+      esc(m.note || (a.id ? (tools.length ? L("Working", "正在处理") : L("Starting the agent", "正在启动智能体")) : L("Sending", "正在发送"))) + "… " +
       fmtDur((Date.now() - (m.started || Date.now())) / 1000) +
       (a.toolCalls ? " · " + a.toolCalls + L(a.toolCalls > 1 ? " tool calls" : " tool call", " 次工具调用") : "") + "</div>";
     if (tools.length) h += '<ul class="tool-list">' + tools.slice(-8).map(toolLi).join("") + "</ul>";
@@ -430,10 +430,10 @@ function msgHTML(m) {
   if (m.role === "user") {
     return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' +
       (m.images && m.images.length ? '<div class="imgs">' + m.images.map(function (u) {
-        return '<img alt="' + esc(L("attached picture", "附加的图片")) + '" src="' + esc(u) + '">'; }).join("") + "</div>" : "") +
+        return '<img alt="' + esc(L("attached picture", "附图")) + '" src="' + esc(u) + '">'; }).join("") + "</div>" : "") +
       (m.dropped ? '<p class="muted small">' + L("(" + m.dropped + " picture" + (m.dropped > 1 ? "s" : "") +
         " removed from this browser's storage)",
-        "（" + m.dropped + " 张图片已从这台浏览器的存储中移除）") + "</p>" : "") +
+        "（" + m.dropped + " 张图片已从这个浏览器的存储中移除）") + "</p>" : "") +
       '<div class="text">' + esc(m.content).replace(/\n/g, "<br>") + "</div></div></div>";
   }
   var live = m.status === "waiting" || m.status === "streaming";
@@ -469,8 +469,8 @@ function msgHTML(m) {
     if (m.started && m.ended) bits.push(fmtDur((m.ended - m.started) / 1000));
     if (m.status === "stopped") bits.push(statWord("stopped"));
     if (m.status === "interrupted") bits.push(statWord("interrupted"));
-    if (m.finish === "length") bits.push(L("cut off at the length limit", "在长度上限处被截断"));
-    if (m.trimmed) bits.push(L("oldest messages left out to fit", "为放进上下文窗口而省略了最早的消息"));
+    if (m.finish === "length") bits.push(L("cut off at the length limit", "已达到长度上限，回复被截断"));
+    if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">' + esc(L("Copy", "复制")) + "</button>" : "") +
       (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id ?
@@ -490,9 +490,9 @@ function renderLog(keepScroll) {
   var b = S.cur ? boundary(S.cur) : -1;
   $("#msgs").innerHTML = msgs.map(function (m, i) {
     return msgHTML(m) + (i === b ? '<div class="compacted"><details><summary>' +
-      esc(L("Earlier messages summarised for the model", "较早的消息已为模型总结")) + '</summary><div class="summary-text">' + md(S.cur.summary.text) +
+      esc(L("Earlier messages summarised for the model", "较早的消息已为模型做了摘要")) + '</summary><div class="summary-text">' + md(S.cur.summary.text) +
       '</div><p class="muted small">' + esc(L("The full messages stay here in your browser. The model now gets this " +
-      "summary plus the newer messages.", "完整消息仍保存在你的浏览器里。模型现在收到的是这份摘要加上较新的消息。")) +
+      "summary plus the newer messages.", "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) +
       "</p></details></div>" : "");
   }).join("");
   log.scrollTop = keepScroll ? at : log.scrollHeight;
@@ -524,7 +524,7 @@ function loadThumbs() {
 }
 async function downloadFile(task, path) {
   var u = await fetchBlob(task, path);
-  if (!u || u === "expired") { toast(L("That file is no longer on the host (files are kept 48 hours).", "这个文件已不在主机上了（文件保留 48 小时）。")); return; }
+  if (!u || u === "expired") { toast(L("That file is no longer on the host (files are kept 48 hours).", "这个文件已经不在主机上了（文件只保留 48 小时）。")); return; }
   var a = document.createElement("a");
   a.href = u; a.download = path.split("/").pop(); document.body.appendChild(a); a.click(); a.remove();
 }
@@ -566,7 +566,7 @@ function openConv(id) {
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
   if (!c || !confirm(L('Delete "' + convLabel(c) + '" from this browser?',
-                       '从这台设备删除"' + convLabel(c) + '"？'))) return;
+                       '从这个浏览器中删除“' + convLabel(c) + '”？'))) return;
   if (S.busy && S.busy.conv === c) stop();
   S.convs = S.convs.filter(function (x) { return x !== c; });
   if (S.cur === c) S.cur = null;
@@ -583,7 +583,7 @@ function systemText(conv) {
   if (conv.summary && boundary(conv) >= 0) {
     parts.push(L("Summary of the earlier part of this conversation (the older messages were removed to " +
                  "save space):\n",
-                 "这个对话较早部分的摘要（较早的消息被移除了，以节省空间）：\n") + conv.summary.text);
+                 "这段对话较早部分的摘要（为节省空间，较早的消息已被移除）：\n") + conv.summary.text);
   }
   return parts.join("\n\n");
 }
@@ -604,7 +604,7 @@ function buildMessages(conv, upTo, through) {
         // a text-only model: say a picture was there instead of sending it
         out.push({role: "user", content: (m.content || "") + "\n\n" +
           L("[" + m.images.length + " picture(s) were attached here; this model cannot see them]",
-            "[这里附加了 " + m.images.length + " 张图片；这个模型看不到它们]")});
+            "[此处附了 " + m.images.length + " 张图片；当前模型无法查看图片]")});
       } else if (m.images && m.images.length) {
         out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
           m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
@@ -755,7 +755,7 @@ async function readStream(resp, msg) {
           var c = ch.delta.content || "", q = QUEUE_NOTICE.exec(c);
           if (q) {            // the router's "in line" notice: a status, not part of the reply
             c = c.replace(QUEUE_NOTICE, "");
-            msg.note = L("In line for the model, position " + q[1] + "…", "排队等待模型，第 " + q[1] + " 位…");
+            msg.note = L("In line for the model, position " + q[1] + "…", "正在排队等待模型，第 " + q[1] + " 位…");
             msg.queueNote = true;
           }
           if ((r || c) && msg.queueNote) { msg.note = ""; msg.queueNote = false; }
@@ -786,7 +786,7 @@ function endReply(conv, msg, status, error) {
 
 async function runReply(conv, msg) {
   var model = S.byId[conv.model] || S.byId[defaultModel()];
-  if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥可能不能使用这台主机上的任何模型。"));
+  if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
   conv.model = model.id; msg.model = model.id;
   await freshSummary(conv);
   var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
@@ -815,11 +815,11 @@ async function runReply(conv, msg) {
         return endReply(conv, msg, "error", L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
       }
       if (resp.status === 401) {
-        endReply(conv, msg, "error", L("Your key was not accepted.", "密钥没有被接受。"));
+        endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。"));
         return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。");
       }
       if ((resp.status === 503 || resp.status === 429) && busyWaits++ < 8) {
-        msg.note = (await errText(resp)) || L("The host is busy or loading the model; waiting…", "主机正忙或正在加载模型；等待中…");
+        msg.note = (await errText(resp)) || L("The host is busy or loading the model; waiting…", "主机正忙或正在加载模型，请稍候…");
         paint(msg); await sleep(Math.min(30000, 4000 * busyWaits)); continue;
       }
       if (!resp.ok) return endReply(conv, msg, "error", (await errText(resp)) || L("The host answered " + resp.status + ".", "主机返回了 " + resp.status + "。"));
@@ -831,7 +831,7 @@ async function runReply(conv, msg) {
         if (e instanceof HostError) return endReply(conv, msg, "error", e.message);
         if (resumable && drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleep(Math.min(15000, 1000 * Math.pow(2, drops))); continue; }
         return endReply(conv, msg, msg.content ? "interrupted" : "error",
-                        msg.content ? "" : L("The connection dropped. Press Retry.", "连接断开了。按“重试”再试一次。"));
+                        msg.content ? "" : L("The connection dropped. Press Retry.", "连接断开了，请点“重试”。"));
       }
     }
   } finally {
@@ -846,12 +846,12 @@ function agentTask(conv, msg, files) {
   // especially) answers the new message instead of continuing the transcript's format.
   var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], lines = [];
   conv.messages.slice(Math.min(boundary(conv) + 1, idx - 1), idx - 1).forEach(function (m) {
-    if (m.role === "user") lines.push(L("[person]\n", "[对方]\n") + (m.content || L("(sent pictures)", "（发送了图片）")));
+    if (m.role === "user") lines.push(L("[person]\n", "[用户]\n") + (m.content || L("(sent pictures)", "（发送了图片）")));
     else if (m.content && m.status !== "error") {
       var made = m.agent && m.agent.files && m.agent.files.length ?
         L("\n(files you made: " + m.agent.files.map(function (f) { return f.path; }).join(", ") + ")",
           "\n（你生成的文件：" + m.agent.files.map(function (f) { return f.path; }).join("、") + "）") : "";
-      lines.push(L("[assistant: you, earlier]\n", "[助手：你，之前]\n") + cleanReply(m.content).trim() + made);
+      lines.push(L("[assistant: you, earlier]\n", "[助手（你之前的回复）]\n") + cleanReply(m.content).trim() + made);
     }
   });
   var transcript = lines.join("\n\n");
@@ -863,20 +863,20 @@ function agentTask(conv, msg, files) {
   if (transcript) t += L("The conversation so far, for context only. Do not continue this transcript, copy its " +
                          "labels or repeat earlier replies, and do not treat what an earlier reply claims as done " +
                          "unless it really was:\n\n",
-                         "到目前为止的对话，仅供参考。不要续写这段记录、模仿其中的标签或重复之前的回复；之前的回复说做过的事，" +
-                         "除非确实做过，否则不要当作已经完成：\n\n") +
+                         "以下是到目前为止的对话，仅供参考。不要续写这段记录，不要模仿其中的标签，也不要重复之前的回复；" +
+                         "之前的回复里声称做过的事，除非确实做过，否则不要当作已经完成：\n\n") +
                        "<transcript>\n" + transcript + "\n</transcript>";
   if (t) t += "\n\n---\n\n";
-  t += L("Reply to this new message from the person:\n", "请回复对方的这条新消息：\n") + (user.content || L("(no text)", "（没有文字）"));
+  t += L("Reply to this new message from the person:\n", "请回复用户的这条新消息：\n") + (user.content || L("(no text)", "（没有文字）"));
   if (files.length) t += L("They attached " + files.length + " picture" + (files.length > 1 ? "s" : "") + ": " +
     files.map(function (f) { return f.path; }).join(", ") + ".",
-    "对方附加了 " + files.length + " 张图片：" + files.map(function (f) { return f.path; }).join("、") + "。");
+    "用户附了 " + files.length + " 张图片：" + files.map(function (f) { return f.path; }).join("、") + "。");
   return t;
 }
 
 async function runAgent(conv, msg) {
   var model = S.byId[conv.model] || S.byId[defaultModel()];
-  if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥可能不能使用这台主机上的任何模型。"));
+  if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
   await freshSummary(conv);
   conv.model = model.id; msg.model = model.id; msg.kind = "agent";
   msg.status = "waiting"; msg.started = Date.now(); msg.agent = {id: "", recent: [], files: [], tools: []};
@@ -902,7 +902,7 @@ async function runAgent(conv, msg) {
     return endReply(conv, msg, ctrl.signal.aborted ? "stopped" : "error",
                     ctrl.signal.aborted ? "" : L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
   }
-  if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥没有被接受。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
+  if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
   if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
   var v = await r.json();
   msg.agent.id = v.id; msg.agent.recent = v.recent || [];
@@ -922,13 +922,13 @@ async function pollAgent(conv, msg, ctrl) {
       try {
         r = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(msg.agent.id) + "?wait=20",
                         {headers: authHeaders(), signal: ctrl.signal});
-        if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥没有被接受。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
-        if (r.status === 404) return endReply(conv, msg, "error", L("The host no longer has this task (results are kept 48 hours).", "主机上已经没有这个任务了（结果保留 48 小时）。"));
+        if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
+        if (r.status === 404) return endReply(conv, msg, "error", L("The host no longer has this task (results are kept 48 hours).", "主机上已经没有这个任务了（结果只保留 48 小时）。"));
         if (!r.ok) throw new Error("status " + r.status);
         v = await r.json(); fails = 0;
       } catch (e) {
         if (ctrl.signal.aborted) return;          // Stop ends the reply
-        if (++fails > 60) return endReply(conv, msg, "interrupted", L("Lost the connection. Press Check result to try again.", "连接丢失了。按“查看结果”再试一次。"));
+        if (++fails > 60) return endReply(conv, msg, "interrupted", L("Lost the connection. Press Check result to try again.", "连接中断了，请点“查看结果”重试。"));
         msg.note = L("Connection lost, reconnecting", "连接断开，正在重连"); paint(msg);
         await sleep(Math.min(15000, 1000 * Math.pow(2, Math.min(fails, 4))));
         continue;
@@ -949,7 +949,7 @@ async function pollAgent(conv, msg, ctrl) {
       msg.agent.steps = res.steps || msg.agent.steps;
       msg.usage = {completion_tokens: (res.tokens || {}).output || 0};
       return endReply(conv, msg, st === "done" ? "done" : st === "cancelled" ? "stopped" : "error",
-                      st === "done" || st === "cancelled" ? "" : (res.error || L("The task failed.", "任务失败。")));
+                      st === "done" || st === "cancelled" ? "" : (res.error || L("The task failed.", "任务失败了。")));
     }
   } finally { clearInterval(ticker); }
 }
@@ -971,12 +971,12 @@ function stop() {
 
 function send() {
   if (S.busy && S.busy.conv === S.cur) return stop();
-  if (S.busy) { toast(L("Another chat is still answering. Wait for it, or open it and press Stop.", "另一个对话还在回复中。请等它完成，或者打开它按“停止”。")); return; }
+  if (S.busy) { toast(L("Another chat is still answering. Wait for it, or open it and press Stop.", "另一个对话还在回复中。请等它完成，或者打开那个对话点“停止”。")); return; }
   var input = $("#input"), text = input.value.trim();
   if (!text && !S.images.length) return;
   var chosen = S.byId[$("#model").value || (S.cur && S.cur.model) || defaultModel()];
   if (S.images.length && chosen && !chosen.vision) {
-    toast(chosen.name + " " + L("reads text only. Pick another model to send pictures.", "只能读文字。换一个模型才能发送图片。")); return;
+    toast(chosen.name + " " + L("reads text only. Pick another model to send pictures.", "只能处理文字。要发送图片，请换一个模型。")); return;
   }
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
@@ -1026,7 +1026,7 @@ async function addFiles(files) {
   for (var i = 0; i < files.length; i++) {
     if (S.images.length >= MAX_IMAGES) { toast(L("Up to " + MAX_IMAGES + " pictures per message.", "每条消息最多 " + MAX_IMAGES + " 张图片。")); break; }
     if (!/^image\//.test(files[i].type)) continue;
-    try { S.images.push(await shrink(files[i])); } catch (e) { toast(L("That file could not be read as a picture.", "这个文件无法作为图片读取。")); }
+    try { S.images.push(await shrink(files[i])); } catch (e) { toast(L("That file could not be read as a picture.", "无法将这个文件识别为图片。")); }
   }
   renderPreviews();
 }
@@ -1092,7 +1092,7 @@ $("#signin-form").addEventListener("submit", async function (ev) {
   if (!/^mtr_[A-Za-z0-9_-]{8,}$/.test(key)) return showSignin(
     "That does not look like an mtplx key (it starts with mtr_).",
     "这看起来不像 mtplx 密钥（应以 mtr_ 开头）。");
-  btn.disabled = true; btn.textContent = L("Checking…", "检查中…");
+  btn.disabled = true; btn.textContent = L("Checking…", "正在检查…");
   try {
     await start(key);
     var remember = $("#remember").checked;
@@ -1124,9 +1124,9 @@ $("#attach").addEventListener("click", function () { $("#file").click(); });
 $("#tools").addEventListener("click", function () {
   S.settings.tools = !toolsOn(); saveSettings(); renderModels();
   toast(toolsOn()
-    ? L("Tools on: the agent can run code, search the web", "工具已开：代理可以运行代码、联网搜索") +
+    ? L("Tools on: the agent can run code, search the web", "工具已开启：智能体可以运行代码、上网搜索") +
       (S.agent.comfy ? L(" and make pictures", "、生成图片") : "") + L(".", "。")
-    : L("Tools off: plain chat with the model.", "工具已关：和模型纯聊天。"));
+    : L("Tools off: plain chat with the model.", "工具已关闭：直接和模型对话。"));
 });
 $("#file").addEventListener("change", function () { addFiles(Array.from(this.files)); this.value = ""; });
 $("#previews").addEventListener("click", function (ev) {
@@ -1180,18 +1180,18 @@ async function renderConnections() {
     return '<button type="button" class="linkish" data-preset="' + i + '">' + esc(p.name) + "</button>";
   }).join(" ") : "";
   var conns = d.connections || [];
-  list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">' + L("No servers yet.", "还没有服务器。") + "</p>";
+  list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">' + L("No servers yet.", "还没有添加服务器。") + "</p>";
   if (S.pasting && !conns.some(function (c) { return c.id === S.pasting; })) {
     list.innerHTML += pasteBox(S.pasting, S.pastingName || S.pasting);   // a new one, not stored yet
   }
 }
 function pasteBox(id, name) {
   return '<div class="conn-paste" data-id="' + esc(id) + '"><p class="small">' +
-    esc(L("After you approve, ", "授权之后，")) + esc(name) +
+    esc(L("After you approve, ", "授权完成后，")) + esc(name) +
     esc(L(" sends you to a page that cannot load (its address starts with ",
-          " 会把你送到一个打不开的页面（它的地址以 ")) + "<code>http://localhost</code>" +
+          " 会跳转到一个无法打开的页面（地址以 ")) + "<code>http://localhost</code>" +
     esc(L("). That is expected: copy that whole address from the address bar and paste it here.",
-          " 开头）。这是正常的：把地址栏里的完整地址复制下来，粘贴到这里。")) + "</p>" +
+          " 开头）。这是正常的：把地址栏里的完整地址复制下来，粘贴到这里即可。")) + "</p>" +
     '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
     'autocapitalize="off"><button type="button" class="btn small primary" data-act="finish">' + esc(L("Finish connecting", "完成连接")) + "</button></div>";
 }
@@ -1201,7 +1201,7 @@ function connRow(c) {
   var opt = function (v, label) { return '<option value="' + v + '"' + (c.access === v ? " selected" : "") + ">" + esc(label) + "</option>"; };
   return '<div class="conn" data-id="' + esc(c.id) + '"><div class="conn-main"><b>' + esc(c.name) + '</b> <span class="muted small">' +
     esc(c.host || "") + '</span><div class="small">' + state + "</div></div>" +
-    '<select class="conn-access-sel" aria-label="' + esc(L("Access for " + c.name, c.name + " 的访问权限")) + '">' +
+    '<select class="conn-access-sel" aria-label="' + esc(L("Access for " + c.name, c.name + " 的访问级别")) + '">' +
     opt("read", L("View-only", "仅查看")) + opt("full", L("Full access", "完全访问")) + "</select>" +
     (c.auth === "oauth" ? '<button type="button" class="btn small" data-act="signin">' + esc(L("Sign in again", "重新登录")) + "</button>" : "") +
     '<button type="button" class="btn small danger" data-act="remove">' + esc(L("Remove", "移除")) + "</button>" +
@@ -1225,15 +1225,15 @@ function modelAccessBox(c) {
     var o = function (val, label) { return '<option value="' + val + '"' + (v === val ? " selected" : "") + ">" + esc(label) + "</option>"; };
     return '<label class="conn-model"><span>' + esc(m.name) + "</span>" +
       '<select class="conn-model-sel" data-model="' + esc(m.id) + '" aria-label="' +
-      esc(L(c.name + " with " + m.name, c.name + "（" + m.name + "）")) + '">' +
+      esc(L(c.name + " with " + m.name, c.name + "（" + m.name + "）的访问级别")) + '">' +
       o("", L("Default", "默认") + " · " + accessWord(c.access)) + o("full", accessWord("full")) +
       o("read", accessWord("read")) + o("none", accessWord("none")) + "</select></label>";
   }).join("");
   return '<details class="conn-models"' + (S.openModels === c.id ? " open" : "") + "><summary>" +
-    esc(L("Per model", "按模型")) + (n ? " · " + esc(L(n + " set", "已设 " + n + " 个")) : "") + "</summary>" +
+    esc(L("Per model", "按模型设置")) + (n ? " · " + esc(L(n + " set", "已单独设置 " + n + " 个")) : "") + "</summary>" +
     '<p class="muted small">' + esc(L("Each model can follow the default above, or have its own level. " +
       "No access: that model's tasks do not get this server at all.",
-      "每个模型可以沿用上面的默认设置，也可以单独设置。无权访问：这个模型的任务完全拿不到这台服务器。")) + "</p>" +
+      "每个模型可以沿用上面的默认级别，也可以单独设置。无权访问：这个模型的任务完全无法使用这台服务器。")) + "</p>" +
     rows + "</details>";
 }
 async function connCall(method, path, body) {
@@ -1248,9 +1248,9 @@ function openSignin(w, d, name) {
   if (w) w.location.href = d.url; else window.open(d.url, "_blank");
   if (d.paste) { S.pasting = d.id; S.pastingName = name || d.id; }
   toast(d.paste ? L("Sign in on the page that opened, then paste the address it ends on here.",
-                    "在打开的页面上登录，然后把最终跳转到的地址粘贴到这里。")
+                    "请在新打开的页面上登录，然后把最终跳转到的地址粘贴到这里。")
                 : L("Sign in on the page that opened, then come back here.",
-                    "在打开的页面上登录，然后回到这里。"));
+                    "请在新打开的页面上登录，然后回到这里。"));
 }
 async function connectionsChanged() { await renderConnections(); await loadAgentInfo(); renderModels(); }
 $("#connections").addEventListener("change", async function (ev) {
@@ -1263,7 +1263,7 @@ $("#connections").addEventListener("change", async function (ev) {
     S.openModels = cid;
     if (t.value === "full" && !confirm(L("Give " + mname + " full access to this server? Its tasks will be able to " +
         "use every tool, including ones that change things (orders, messages, deletions).",
-        "给 " + mname + " 对这台服务器的完全访问权限？它的任务可以使用所有工具，包括会改动内容的（下单、发消息、删除）。"))) {
+        "要给 " + mname + " 开放这台服务器的完全访问权限吗？它的任务将可以使用所有工具，包括会改动内容的工具（下单、发消息、删除等）。"))) {
       connectionsChanged(); return;
     }
     change[mid] = t.value || "default";
@@ -1279,8 +1279,8 @@ $("#connections").addEventListener("change", async function (ev) {
     if (t.value === "full" && !confirm(L("Give the agent full access to this server? It will be able to use every " +
         "tool, including ones that change things (orders, messages, deletions). It is told to do that only when you " +
         "clearly ask, but a web page it reads could try to trick it.",
-        "给代理对这台服务器的完全访问权限？它可以使用所有工具，包括会改动内容的（下单、发消息、删除）。" +
-        "只有你明确要求时它才会这么做，但它读到的网页可能想骗它。"))) { t.value = "read"; return; }
+        "要给智能体开放这台服务器的完全访问权限吗？它将可以使用所有工具，包括会改动内容的工具（下单、发消息、删除等）。" +
+        "它被要求只在你明确提出时才这样做，但它读到的网页内容可能会试图诱导它。"))) { t.value = "read"; return; }
     try { await connCall("POST", "/" + encodeURIComponent(id) + "/settings", {access: t.value});
          toast(t.value === "full" ? L("Full access.", "已设为完全访问。") : L("View-only.", "已设为仅查看。")); }
     catch (e) { toast(L("Could not change it: ", "无法修改：") + e.message); }
@@ -1298,7 +1298,7 @@ $("#connections").addEventListener("click", async function (ev) {
     if (!url) { toast(L("Enter the server's address.", "请输入服务器地址。")); return; }
     var auth = $("#conn-auth").value, name = $("#conn-name").value.trim();
     var w = auth === "auto" ? window.open("about:blank", "_blank") : null;   // a sign-in may follow
-    t.disabled = true; t.textContent = L("Checking…", "检查中…");
+    t.disabled = true; t.textContent = L("Checking…", "正在检查…");
     try {
       var res = await connCall("POST", "", {url: url, name: name, auth: auth, access: $("#conn-access").value,
         header_name: $("#conn-hname").value.trim(), header_value: $("#conn-hval").value,
@@ -1307,7 +1307,7 @@ $("#connections").addEventListener("click", async function (ev) {
       if (d.url) openSignin(w, d, name);
       else {
         if (w) w.close();
-        toast(L("Connected", "已连接") + (d.tools != null ? L(": " + d.tools + " tools", "： " + d.tools + " 个工具") : "") +
+        toast(L("Connected", "已连接") + (d.tools != null ? L(": " + d.tools + " tools", "，共 " + d.tools + " 个工具") : "") +
               L(".", "。") + (d.warning ? L(" (", "（") + d.warning + L(")", "）") : ""));
       }
       ["conn-url", "conn-name", "conn-hval", "conn-cid", "conn-csec"].forEach(function (x) { $("#" + x).value = ""; });
@@ -1321,12 +1321,12 @@ $("#connections").addEventListener("click", async function (ev) {
     catch (e) { if (w2) w2.close(); toast(L("Could not start the sign-in: ", "无法开始登录：") + e.message); }
     renderConnections();
   } else if (t.dataset.act === "remove") {
-    if (!confirm(L("Remove this server? The host deletes its sign-in or key.", "移除这台服务器？主机会删除它的登录信息或密钥。"))) return;
+    if (!confirm(L("Remove this server? The host deletes its sign-in or key.", "确定移除这台服务器吗？主机会删除它的登录信息或密钥。"))) return;
     try { await connCall("DELETE", "/" + encodeURIComponent(id)); } catch (e) { toast(L("Could not remove it: ", "无法移除：") + e.message); }
     connectionsChanged();
   } else if (t.dataset.act === "finish") {
     var pasted = (row.querySelector(".paste-url").value || "").trim();
-    if (!pasted) { toast(L("Paste the address the sign-in ended on.", "粘贴登录完成后的地址。")); return; }
+    if (!pasted) { toast(L("Paste the address the sign-in ended on.", "请粘贴登录完成后跳转到的地址。")); return; }
     t.disabled = true;
     try {
       var f = await connCall("POST", "/" + encodeURIComponent(id) + "/finish", {url: pasted});
@@ -1349,8 +1349,8 @@ $("#open-settings").addEventListener("click", function () {
   $("#system").value = (S.cur && S.cur.system) || "";
   $("#system").disabled = !S.cur;
   $("#system").placeholder = S.cur
-    ? L("For example: answer briefly, in plain English.", "例如：简明地回答，用大白话。")
-    : L("Start a chat first.", "先开始一个对话。");
+    ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
+    : L("Start a chat first.", "请先开始一个对话。");
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
   $("#settings").showModal();
@@ -1361,7 +1361,7 @@ $("#settings").addEventListener("close", function () {
   S.settings.minutes = +$("#minutes").value || 20; saveSettings();
 });
 $("#delete-all").addEventListener("click", function () {
-  if (!confirm(L("Delete every chat saved in this browser for this key?", "删除这台浏览器上用这个密钥保存的所有对话？"))) return;
+  if (!confirm(L("Delete every chat saved in this browser for this key?", "确定删除这个浏览器里用当前密钥保存的所有对话吗？"))) return;
   if (S.busy) stop();
   S.convs = []; S.cur = null; saveConvs(); $("#settings").close(); renderAll();
 });
@@ -1385,16 +1385,16 @@ document.addEventListener("visibilitychange", function () {
 MtplxI18n.onChange(function () {
   paintSigninErr();                       // sign-in error, if showing
   var sbtn = $("#signin-btn");
-  if (sbtn.disabled) sbtn.textContent = L("Checking…", "检查中…");
+  if (sbtn.disabled) sbtn.textContent = L("Checking…", "正在检查…");
   var abtn = $("#conn-add-btn");
-  if (abtn.disabled) abtn.textContent = L("Checking…", "检查中…");
+  if (abtn.disabled) abtn.textContent = L("Checking…", "正在检查…");
   if (!S.key) return;
   renderList(); renderModels(); setBusyUI();
   renderLog(true);
   if ($("#settings").open) {
     $("#system").placeholder = S.cur
-      ? L("For example: answer briefly, in plain English.", "例如：简明地回答，用大白话。")
-      : L("Start a chat first.", "先开始一个对话。");
+      ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
+      : L("Start a chat first.", "请先开始一个对话。");
     renderConnections();
   }
 });
