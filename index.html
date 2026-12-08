@@ -365,7 +365,7 @@ chmod +x mtplx-client-install.sh
         <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i>Qwen4 35B-A3B</b><span class="muted small">58 GB · 448k window · <span class="acc acc-e">everyone</span></span><p>The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
         <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i>Qwen4 35B-A3B OpenUncensored 8-bit</b><span class="muted small">68 GB · 448k window · <span class="acc acc-r">restricted</span></span><p>The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
         <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window · <span class="acc acc-e">everyone</span></span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen35u)"></i>Qwen3.5 9B Uncensored · fast lane</b><span class="muted small">9 GB · 128k window · <span class="acc acc-r">restricted</span> · always loaded</span><p>A small refusal-removed Qwen3.5 that stays loaded next to everything else. Its requests skip the queue, so it starts within seconds even when the big models are busy. It steps aside when a big job needs its memory. Good for quick questions and simple jobs, weaker than the big models on hard problems, and it reads text only.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen35u)"></i>Qwen3.5 9B Uncensored · fast lane</b><span class="muted small">9 GB · 64k window · <span class="acc acc-r">restricted</span> · always loaded</span><p>A small refusal-removed Qwen3.5 that stays loaded next to everything else. Its requests skip the queue, so it starts within seconds even when the big models are busy. It steps aside when a big job needs its memory. Good for quick questions and simple jobs, weaker than the big models on hard problems, and it reads text only.</p></div>
       </div>
       <h3 class="retired-h">Retired</h3>
       <p class="muted small" style="margin:.2rem 0 .6rem">No longer offered to user keys. Re-run the installer with <code>--update</code> if your OpenCode still lists one.</p>
@@ -657,26 +657,36 @@ async function refresh() {
     // The router's "used" counts every loaded model, including ones sitting idle that it
     // will unload the moment something needs the space. Show what is really committed
     // (running requests, media-job and ComfyUI reservations) and the idle part separately.
-    var reclaim = 0;
+    // The fast lane (a small model the router keeps loaded) is shown apart: its weights are
+    // almost always there, while its requests count as running work like any other.
+    var reclaim = 0, fastGb = 0, idleOther = 0;
     Object.values(data.models || {}).forEach(function(m) {
+      var up = m.status === 'ready' || m.status === 'loaded' || m.status === 'starting' || m.status === 'loading';
+      if (m.fast_lane && up && m.base_gb > 0) fastGb += m.base_gb;
       if ((m.status === 'ready' || m.status === 'loaded') && m.active === 0 && m.base_gb > 0) {
         reclaim += m.base_gb;
+        if (!m.fast_lane) idleOther += m.base_gb;
       }
     });
     reclaim = Math.min(reclaim, used);
-    var committed = Math.max(0, used - reclaim);
+    fastGb = Math.min(fastGb, used);
+    idleOther = Math.min(idleOther, used - fastGb);
+    var committed = Math.max(0, used - fastGb - idleOther);
     document.getElementById('mem-used').textContent = fmtGb(committed);
-    document.getElementById('mem-sub').textContent = 'of ' + fmtGb(budget) + ' budget' +
-      (reclaim > 0 ? ' · +' + fmtGb(reclaim) + ' loaded but idle (freed on demand)' : '');
+    document.getElementById('mem-sub').innerHTML = 'of ' + fmtGb(budget) + ' budget' +
+      (fastGb > 0 ? ' · <i class="sw" style="background:var(--m-qwen35u);margin-right:.3rem;vertical-align:-1px"></i>' + fmtGb(fastGb) + ' fast lane (always loaded)' : '') +
+      (idleOther > 0 ? ' · +' + fmtGb(idleOther) + ' loaded but idle (freed on demand)' : '');
     var pct = Math.min(100, committed / budget * 100);
     var pctAll = Math.min(100, used / budget * 100);
     var bar = document.getElementById('mem-bar');
     var barColor = pct > 85 ? 'var(--bad)' : pct > 65 ? 'var(--warn)' : 'var(--good)';
-    // one bar: committed part in colour, idle part dimmed behind it
+    // one bar: the fast lane first in its own colour, then running work, then idle models dimmed
     bar.style.width = pctAll + '%';
-    bar.style.background = reclaim > 0 && used > 0
-      ? 'linear-gradient(90deg,' + barColor + ' 0,' + barColor + ' ' + (committed / used * 100) + '%,rgba(255,255,255,.25) ' + (committed / used * 100) + '%,rgba(255,255,255,.25) 100%)'
-      : barColor;
+    if (used > 0 && (fastGb > 0 || idleOther > 0)) {
+      var a = fastGb / used * 100, b = (fastGb + committed) / used * 100, dim = 'rgba(255,255,255,.25)';
+      bar.style.background = 'linear-gradient(90deg,var(--m-qwen35u) 0,var(--m-qwen35u) ' + a + '%,' +
+        barColor + ' ' + a + '%,' + barColor + ' ' + b + '%,' + dim + ' ' + b + '%,' + dim + ' 100%)';
+    } else bar.style.background = barColor;
 
     document.getElementById('pressure').textContent = (data.pressure_level || '—');
     document.getElementById('pressure-sub').textContent = 'system memory headroom';

@@ -29,7 +29,7 @@ var MODELS = [
   { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 202.7 },
   { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 54, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 126.2 },
   { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 97.5 },
-  { k: "qwen35u",   name: "Qwen3.5 9B Uncensored (fast lane)", base: 9, kib: 32, ctx: 131072, color: "var(--m-qwen35u)", pre: [3685, 1685], dec: 101.3 }
+  { k: "qwen35u",   name: "Qwen3.5 9B Uncensored (fast lane)", base: 9, kib: 32, ctx: 65536, color: "var(--m-qwen35u)", pre: [3685, 1685], dec: 101.3, fast: true }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
@@ -65,7 +65,7 @@ var NODES = [
     see: "Live tab: queue, active requests and memory. Usage tab: waiting in line." },
   { id: "models", zone: "host", label: "Chat models", sub: "six language models",
     where: "The host: each model is its own server process holding its weights in the Mac’s memory.",
-    text: "The Mac’s 128 GB is shared between its CPU and GPU, and the router lets models use up to a 100 GB budget, so only some models fit at once. They are started when a request needs them. An idle model is stopped after 15 minutes.",
+    text: "The Mac’s 128 GB is shared between its CPU and GPU, and the router lets models use up to a 100 GB budget, so only some models fit at once. They are started when a request needs them. An idle model is stopped after 15 minutes, except the fast lane: a small model that stays loaded and steps aside when a big job needs its memory.",
     see: "Live tab: Models table. Usage tab: Models." },
   { id: "media", zone: "host", label: "Image, video, 3D", sub: "slow, memory-hungry jobs",
     where: "The host: separate job services that run on the Mac’s GPU, one job at a time.",
@@ -177,15 +177,57 @@ function initMemory(root) {
 
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
-  function reset() { clearTimers(); S = { res: [], run: [], q: [], log: [], id: 0, tokens: 2000 }; draw(); }
+  // The fast lane (FAST in MODELS) starts loaded and behaves like the router's: it is never
+  // stopped for idling, its requests may skip the line into memory the front one does not
+  // need, it is stopped first when that alone makes room, and it comes back afterwards.
+  var FAST = MODELS.filter(function (m) { return m.fast; })[0];
+  function reset() {
+    clearTimers();
+    S = { res: FAST ? [{ k: FAST.k, last: 0, busy: 0, loading: false }] : [], run: [], q: [], log: [], id: 0, tokens: 2000 };
+    draw();
+  }
   function used() {
     return S.res.reduce(function (a, r) { return a + BY[r.k].base; }, 0) + S.run.reduce(function (a, r) { return a + r.gb; }, 0);
   }
   function note(msg) { S.log.unshift(msg); S.log = S.log.slice(0, 7); }
-  function victim(exceptKey) {
+  function victim(exceptKey, need) {
     var c = S.res.filter(function (r) { return r.busy === 0 && !r.loading && r.k !== exceptKey; });
-    if (!c.length) return null;
-    return c.reduce(function (a, b) { return a.last <= b.last ? a : b; });
+    var fast = c.filter(function (r) { return FAST && r.k === FAST.k; })[0];
+    var others = c.filter(function (r) { return r !== fast; });
+    if (fast && used() - FAST.base + need <= BUDGET) return fast;   // that alone makes room
+    if (!others.length) return null;
+    return others.reduce(function (a, b) { return a.last <= b.last ? a : b; });
+  }
+  function headNeed() {
+    var h = S.q[0];
+    if (!h) return 0;
+    if (h.job) return JOBS[h.job].gb;
+    var m = BY[h.model], r = S.res.filter(function (x) { return x.k === h.model; })[0];
+    return kvGb(h.tokens, m) + (r ? 0 : m.base);
+  }
+  function fastJump() {
+    // the first fast-lane request behind the front one, if it fits beside what the front needs
+    if (!FAST) return false;
+    var r = S.res.filter(function (x) { return x.k === FAST.k && !x.loading; })[0];
+    if (!r) return false;
+    for (var i = 1; i < S.q.length; i++) {
+      if (S.q[i].model === FAST.k) {
+        var need = kvGb(S.q[i].tokens, FAST);
+        if (used() + headNeed() + need > BUDGET) return false;
+        var h = S.q.splice(i, 1)[0];
+        note(FAST.name + " skipped the line");
+        admit(h, r, need);
+        return true;
+      }
+    }
+    return false;
+  }
+  function reloadFast() {
+    if (!FAST || S.q.length || S.res.some(function (x) { return x.k === FAST.k; })) return;
+    if (used() + FAST.base + 8 > BUDGET) return;
+    S.res.push({ k: FAST.k, last: 0, busy: 0, loading: true });
+    note("Reloaded the fast lane (" + gb(FAST.base) + ")");
+    later(function () { S.res.forEach(function (x) { if (x.k === FAST.k) x.loading = false; }); draw(); }, LOAD_MS);
   }
   function pump() {
     var guard = 0;
@@ -197,11 +239,13 @@ function initMemory(root) {
         need = kvGb(h.tokens, m) + (r ? 0 : m.base); who = m.name;
       }
       if (used() + need <= BUDGET) { S.q.shift(); admit(h, r, need); continue; }
-      var v = victim(h.job ? "" : h.model);
+      if (fastJump()) continue;
+      var v = victim(h.job ? "" : h.model, need);
       if (!v) break;                                   // everything left is busy: keep waiting
       S.res.splice(S.res.indexOf(v), 1);
-      note("Stopped " + BY[v.k].name + " (idle) to make room for " + who);
+      note("Stopped " + BY[v.k].name + (FAST && v.k === FAST.k ? " (the fast lane steps aside first)" : " (idle)") + " to make room for " + who);
     }
+    reloadFast();
     draw();
   }
   function admit(h, r, need) {
@@ -234,7 +278,8 @@ function initMemory(root) {
     var parts = [];
     S.res.forEach(function (r) {
       var m = BY[r.k];
-      parts.push('<div class="seg-m' + (r.loading ? " ld" : "") + '" style="width:' + m.base / BUDGET * 100 + '%;background:' + m.color + '" title="' + esc(m.name) + '"><span>' + (m.base >= 15 ? esc(m.k === "flashnext" ? "Flash-Next" : m.k === "sushi" ? "Uncensored" : m.name.replace("Qwen", "Q").replace(" 2 Mini", "")) : "") + '</span></div>');
+      var label = m.fast ? "Fast lane" : m.base >= 15 ? (m.k === "flashnext" ? "Flash-Next" : m.k === "sushi" ? "Uncensored" : m.name.replace("Qwen", "Q").replace(" 2 Mini", "")) : "";
+      parts.push('<div class="seg-m' + (r.loading ? " ld" : "") + (m.fast ? " fast" : "") + '" style="width:' + m.base / BUDGET * 100 + '%;background:' + m.color + '" title="' + esc(m.name) + (m.fast ? ", always loaded" : "") + '"><span>' + esc(label) + '</span></div>');
       S.run.filter(function (x) { return x.model === r.k; }).forEach(function (x) {
         parts.push('<div class="seg-m kv" style="width:' + x.gb / BUDGET * 100 + '%;background:' + m.color + '" title="conversation memory"></div>');
       });
@@ -245,7 +290,8 @@ function initMemory(root) {
     $("#membar", root).innerHTML = parts.join("");
     var u = used();
     $("#memnote", root).innerHTML = '<b>' + gb(u) + '</b> of ' + BUDGET + ' GB reserved · <b>' + gb(Math.max(0, BUDGET - u)) + '</b> free' +
-      '<span class="key"><i class="sw" style="background:var(--muted)"></i>model weights <i class="sw kvsw"></i>conversation memory <i class="sw leasesw"></i>media job</span>';
+      '<span class="key"><i class="sw" style="background:var(--muted)"></i>model weights <i class="sw kvsw"></i>conversation memory <i class="sw leasesw"></i>media job' +
+      (FAST ? ' <i class="sw fastsw" style="background:' + FAST.color + '"></i>fast lane, always loaded' : '') + '</span>';
     $("#memq", root).innerHTML = S.q.length ? S.q.map(function (h, i) {
       return '<span class="qchip">#' + (i + 1) + ' ' + esc(h.job ? JOBS[h.job].name : BY[h.model].name) + '</span>';
     }).join("") : '<span class="muted small">nobody waiting</span>';
@@ -297,7 +343,7 @@ function initContext(root) {
     $("#ctx-out", root).innerHTML = '<p>Reserved for this request: <b>' + gb(tot) + '</b> = ' + gb(m.base) + ' for the model plus <b>' + gb(kv) + '</b> to remember the conversation.</p>' +
       '<p>That leaves <b>' + gb(left) + '</b> of the ' + BUDGET + ' GB budget. ' +
       (others.length ? 'Models that could still be loaded next to it: ' + esc(others.join(", ")) + '.' : 'No other chat model fits next to it.') + '</p>' +
-      '<p class="muted small">Why it grows: the model keeps a few numbers for every token it has read, so it does not re-read the conversation to write each word. Longer conversations cost more, and a model with a big window cannot be allowed to reserve more than the whole budget, which is why Flash-Next is limited to ' + fmtWin(BY.flashnext.ctx) + '.</p>';
+      '<p class="muted small">Why it grows: the model keeps a few numbers for every token it has read, so it does not re-read the conversation to write each word. Longer conversations cost more, and a model with a big window cannot be allowed to reserve more than the whole budget, which is why the retired Flash-Next was limited to 96k.</p>';
   }
   root.addEventListener("click", function (e) {
     var b = e.target.closest(".chip"); if (!b) return;
