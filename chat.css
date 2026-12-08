@@ -160,6 +160,13 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 8px; padding: 0.4rem 0.55rem; max-width: 100%; }
 .conn-add { margin-top: 0.7rem; }
+/* per-model access, inside a server's row */
+.conn-models { flex: 1 0 100%; font-size: 0.85rem; }
+.conn-models > summary { cursor: pointer; color: var(--text2); }
+.conn-models > p { margin: 0.3rem 0; }
+.conn-model { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0; }
+.conn-model > span { min-width: 0; overflow-wrap: anywhere; }
+.conn-model > select { flex: none; max-width: 58%; }
 .conn-add > summary, .conn-adv > summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
 .conn-add label:not(.check) { display: block; font-weight: 600; font-size: 0.85rem; margin: 0.6rem 0 0.25rem; }
 .conn-add input:not([type=checkbox]), .conn-add select { width: 100%; }

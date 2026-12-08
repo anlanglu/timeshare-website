@@ -360,7 +360,9 @@ function renderModels() {
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = loaded ? "● " + statWord("ready") : statWord("not loaded");
-  var conns = (S.agent.connections || []).map(function (c) { return typeof c === "string" ? c : c.name; });
+  var conns = (S.agent.connections || []).filter(function (c) {
+    return typeof c === "string" || modelLevel(c, m.id) !== "none";
+  }).map(function (c) { return typeof c === "string" ? c : c.name; });
   var base = toolsOn()
     ? L("Tools on: the agent can run code and search the web", "工具已开：代理可以运行代码、联网搜索") +
       (S.agent.comfy ? L(", and make pictures", "、生成图片") : "") +
@@ -1200,10 +1202,39 @@ function connRow(c) {
   return '<div class="conn" data-id="' + esc(c.id) + '"><div class="conn-main"><b>' + esc(c.name) + '</b> <span class="muted small">' +
     esc(c.host || "") + '</span><div class="small">' + state + "</div></div>" +
     '<select class="conn-access-sel" aria-label="' + esc(L("Access for " + c.name, c.name + " 的访问权限")) + '">' +
-    opt("read", L("Read-only", "只读")) + opt("full", L("Full access", "完全访问")) + "</select>" +
+    opt("read", L("View-only", "仅查看")) + opt("full", L("Full access", "完全访问")) + "</select>" +
     (c.auth === "oauth" ? '<button type="button" class="btn small" data-act="signin">' + esc(L("Sign in again", "重新登录")) + "</button>" : "") +
-    '<button type="button" class="btn small danger" data-act="remove">' + esc(L("Remove", "移除")) + "</button></div>" +
+    '<button type="button" class="btn small danger" data-act="remove">' + esc(L("Remove", "移除")) + "</button>" +
+    modelAccessBox(c) + "</div>" +
     (c.paste && (c.needs_signin || S.pasting === c.id) ? pasteBox(c.id, c.name) : "");
+}
+// Per-model access for one connected server: each model this key may use follows the server's
+// default, or has its own level. The host enforces it: "No access" means that model's tasks do
+// not get the server at all, and view-only hides and blocks the tools that change things.
+function accessWord(v) {
+  return v === "full" ? L("Full access", "完全访问") : v === "none" ? L("No access", "无权访问") : L("View-only", "仅查看");
+}
+function modelLevel(c, modelId) {
+  var v = (c.model_access || {})[modelId];
+  return v === "full" || v === "read" || v === "none" ? v : (c.access || "read");
+}
+function modelAccessBox(c) {
+  var ma = c.model_access || {}, n = Object.keys(ma).length;
+  var rows = S.models.map(function (m) {
+    var v = ma[m.id] || "";
+    var o = function (val, label) { return '<option value="' + val + '"' + (v === val ? " selected" : "") + ">" + esc(label) + "</option>"; };
+    return '<label class="conn-model"><span>' + esc(m.name) + "</span>" +
+      '<select class="conn-model-sel" data-model="' + esc(m.id) + '" aria-label="' +
+      esc(L(c.name + " with " + m.name, c.name + "（" + m.name + "）")) + '">' +
+      o("", L("Default", "默认") + " · " + accessWord(c.access)) + o("full", accessWord("full")) +
+      o("read", accessWord("read")) + o("none", accessWord("none")) + "</select></label>";
+  }).join("");
+  return '<details class="conn-models"' + (S.openModels === c.id ? " open" : "") + "><summary>" +
+    esc(L("Per model", "按模型")) + (n ? " · " + esc(L(n + " set", "已设 " + n + " 个")) : "") + "</summary>" +
+    '<p class="muted small">' + esc(L("Each model can follow the default above, or have its own level. " +
+      "No access: that model's tasks do not get this server at all.",
+      "每个模型可以沿用上面的默认设置，也可以单独设置。无权访问：这个模型的任务完全拿不到这台服务器。")) + "</p>" +
+    rows + "</details>";
 }
 async function connCall(method, path, body) {
   var r = await fetch(TASKS + "/v1/agent/connections" + path, {method: method,
@@ -1226,6 +1257,23 @@ $("#connections").addEventListener("change", async function (ev) {
   var t = ev.target;
   if (t.id === "conn-auth") $("#conn-header").hidden = t.value !== "header";
   if (t.id === "conn-access") $("#conn-full-note").hidden = t.value !== "full";
+  if (t.classList.contains("conn-model-sel")) {
+    var cid = t.closest(".conn").dataset.id, mid = t.dataset.model, change = {};
+    var mname = (S.byId[mid] || {}).name || mid;
+    S.openModels = cid;
+    if (t.value === "full" && !confirm(L("Give " + mname + " full access to this server? Its tasks will be able to " +
+        "use every tool, including ones that change things (orders, messages, deletions).",
+        "给 " + mname + " 对这台服务器的完全访问权限？它的任务可以使用所有工具，包括会改动内容的（下单、发消息、删除）。"))) {
+      connectionsChanged(); return;
+    }
+    change[mid] = t.value || "default";
+    try {
+      await connCall("POST", "/" + encodeURIComponent(cid) + "/settings", {model_access: change});
+      toast(t.value ? mname + ": " + accessWord(t.value) + "." : L(mname + ": back to the default.", mname + "：已恢复默认。"));
+    } catch (e) { toast(L("Could not change it: ", "无法修改：") + e.message); }
+    connectionsChanged();
+    return;
+  }
   if (t.classList.contains("conn-access-sel")) {
     var id = t.closest(".conn").dataset.id;
     if (t.value === "full" && !confirm(L("Give the agent full access to this server? It will be able to use every " +
@@ -1234,7 +1282,7 @@ $("#connections").addEventListener("change", async function (ev) {
         "给代理对这台服务器的完全访问权限？它可以使用所有工具，包括会改动内容的（下单、发消息、删除）。" +
         "只有你明确要求时它才会这么做，但它读到的网页可能想骗它。"))) { t.value = "read"; return; }
     try { await connCall("POST", "/" + encodeURIComponent(id) + "/settings", {access: t.value});
-         toast(t.value === "full" ? L("Full access.", "已设为完全访问。") : L("Read-only.", "已设为只读。")); }
+         toast(t.value === "full" ? L("Full access.", "已设为完全访问。") : L("View-only.", "已设为仅查看。")); }
     catch (e) { toast(L("Could not change it: ", "无法修改：") + e.message); }
     connectionsChanged();
   }
