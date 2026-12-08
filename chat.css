@@ -154,6 +154,10 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .connections h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
 .conn { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0; font-size: 0.9rem; }
 .conn .ok { color: var(--good); font-size: 0.82rem; }
+.conn-paste { padding: 0.4rem 0 0.6rem; }
+.conn-paste p { margin: 0 0 0.4rem; color: var(--text2); }
+.conn-paste input { width: 100%; font: inherit; font-size: 16px; padding: 0.45rem 0.6rem; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 0.4rem; }
 
 /* ---- settings and toast ---- */
 .settings { margin: auto; width: min(92vw, 30rem); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; }

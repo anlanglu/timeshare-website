@@ -1087,11 +1087,17 @@ async function renderConnections() {
   box.hidden = !d.allowed;
   if (!d.allowed) return;
   list.innerHTML = (d.providers || []).map(function (p) {
+    var paste = S.pasting === p.id && !p.connected ? '<div class="conn-paste"><p class="small">After you approve, ' +
+      esc(p.name) + ' sends you to a page that cannot load (its address starts with <code>http://localhost</code>). ' +
+      'That is expected: copy that whole address from the address bar and paste it here.</p>' +
+      '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
+      'autocapitalize="off"><button type="button" class="btn small primary" data-conn="' + esc(p.id) +
+      '" data-action="finish">Finish connecting</button></div>' : "";
     return '<div class="conn"><span><b>' + esc(p.name) + "</b> " +
       (p.connected ? '<span class="ok">connected</span>' : '<span class="muted">not connected</span>') + "</span>" +
       '<button type="button" class="btn small' + (p.connected ? " danger" : " primary") + '" data-conn="' + esc(p.id) +
       '" data-action="' + (p.connected ? "disconnect" : "connect") + '">' + (p.connected ? "Disconnect" : "Connect") +
-      "</button></div>";
+      "</button></div>" + paste;
   }).join("");
 }
 $("#conn-list").addEventListener("click", async function (ev) {
@@ -1106,11 +1112,27 @@ $("#conn-list").addEventListener("click", async function (ev) {
       var d = await r.json();
       if (!r.ok || !d.url) throw new Error((d.error && d.error.message) || "could not start");
       if (w) w.location.href = d.url; else location.href = d.url;
-      toast("Sign in on the page that opened, then come back here.");
+      if (d.paste) { S.pasting = id; renderConnections(); }
+      toast(d.paste ? "Sign in on the page that opened, then paste the address it ends on here."
+                    : "Sign in on the page that opened, then come back here.");
     } catch (e) {
       if (w) w.close();
       toast("Could not connect: " + e.message);
     }
+  } else if (b.dataset.action === "finish") {
+    var input = b.parentNode.querySelector(".paste-url");
+    var url = (input && input.value || "").trim();
+    if (!url) { toast("Paste the address the sign-in ended on."); return; }
+    b.disabled = true;
+    try {
+      var fr = await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id) + "/finish",
+        {method: "POST", headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify({url: url})});
+      var fd = await fr.json();
+      toast(fd.message || (fr.ok ? "Connected." : "That did not work."));
+      if (fr.ok) { S.pasting = ""; await loadAgentInfo(); renderModels(); }
+    } catch (e) { toast("Could not reach the host."); }
+    b.disabled = false;
+    renderConnections();
   } else if (confirm("Disconnect this account? The host deletes its access token.")) {
     await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id), {method: "DELETE", headers: authHeaders()}).catch(function () {});
     await renderConnections(); await loadAgentInfo(); renderModels();
