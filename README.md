@@ -34,6 +34,9 @@ lives in `~/repos/mtplx-host`.
   `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
   survives a phone going to sleep. Model output is rendered by a small Markdown
   renderer that escapes everything first; the page's CSP blocks inline script.
+  Long conversations are compacted in the background: the page starts a summary job on
+  the host (`POST /v1/chat/jobs`), never waits for it, and then sends the summary plus
+  the newest messages. The full chat stays in the browser.
   Read the header of `chat.js` before changing it.
 - `status.json` — live snapshot written every 60 s by
   `~/repos/mtplx-host/update_status.py` via the launchd job
