@@ -191,10 +191,14 @@ function initTools(root) {
           '<label class="slider">' + esc(L("Other people with jobs waiting: ", "有任务在排队的其他人数：")) + '<b id="mt-n">' + ahead + '</b>' +
           '<input type="range" id="mt-r" min="0" max="8" step="1" value="' + ahead + '"></label>' +
           '<div class="kpi"><div class="label">' + esc(L("Done in about", "预计完成时间")) + '</div><div class="value">' + fmtSec(wait) + '</div>' +
-          '<div class="sub">' + (ahead === 0 ? L("the running job finishes, then yours", "等正在运行的任务完成，就轮到你") : L("each person ahead gets one job before you; your own earlier jobs go first", "排在你前面的每个人先各跑一个任务；你自己更早提交的任务也会先跑")) + '</div></div></div>' +
+          '<div class="sub">' + esc(waitSub()) + '</div></div></div>' +
       '</div>';
     var r = $("#mt-r", root);
     r.addEventListener("input", function () { ahead = +r.value; $("#mt-n", root).textContent = ahead; redrawWait(); });
+  }
+  function waitSub() { // chats in progress go first while a job waits (router LEASE_YIELD_S)
+    return (ahead === 0 ? L("the running job finishes, then yours", "等正在运行的任务完成，就轮到你") : L("each person ahead gets one job before you; your own earlier jobs go first", "排在你前面的每个人先各跑一个任务；你自己更早提交的任务也会先跑")) +
+      L(". Chats in progress go first and can add up to 3 minutes.", "。正在进行的聊天会先走，最多再多等 3 分钟。");
   }
   function redrawWait() { // update the estimate without rebuilding (keeps slider focus)
     var t = TOOLS[tool];
@@ -202,7 +206,7 @@ function initTools(root) {
     var wait = (ahead + 0.5) * v.sec + v.sec;
     var val = $("#mt-body .kpi .value", root); if (val) val.textContent = fmtSec(wait);
     var sub = $("#mt-body .kpi .sub", root);
-    if (sub) sub.textContent = ahead === 0 ? L("the running job finishes, then yours", "等正在运行的任务完成，就轮到你") : L("each person ahead gets one job before you; your own earlier jobs go first", "排在你前面的每个人先各跑一个任务；你自己更早提交的任务也会先跑");
+    if (sub) sub.textContent = waitSub();
   }
   root.addEventListener("click", function (e) {
     var b = e.target.closest(".chip"); if (!b) return;
