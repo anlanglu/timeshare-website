@@ -44,6 +44,7 @@ var L = window.MtplxI18n.L;   // i18n.js loads first; L reads the live language
 
 // Chinese words for the raw status keys this file renders; unknown keys fall through
 var STATUS = {loaded: "已加载", loading: "加载中", ready: "就绪", "not loaded": "未加载",
+              starting: "启动中", stopping: "停止中", idle: "空闲", running: "运行中",
               stopped: "已停止", interrupted: "已中断", error: "错误"};
 function statWord(x) { return L(x, STATUS[x] || x); }
 // an Error that keeps both languages, so the sign-in page can re-render after a switch

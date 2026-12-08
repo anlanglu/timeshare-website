@@ -433,7 +433,7 @@ function render(d, mount) {
       L("Slowest 5% waited ", "最慢的 5% 等待了 ") + '<b>' + esc(d.queue.p95) +
       '</b></span><span>' + L("Longest ", "最长 ") + '<b>' + esc(d.queue.max) + '</b></span></div>' +
       '<div class="foot" style="margin-top:1rem">' +
-      L("Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly waits for a model to load.",
+      L("Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly requests waiting for a model to load.",
         "请求按顺序处理。如果所需的模型还在加载，或者需要先腾出内存（为一个大模型，或者图像、视频、3D 任务），请求就要等待。最后一组大多是在等模型加载。") + '</div></div>' +
     '<div class="card"><header><h2>' + L("How long answers take", "回复需要多久") + '</h2><div class="lede">' +
       (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")

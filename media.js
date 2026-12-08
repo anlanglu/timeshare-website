@@ -63,7 +63,7 @@ var TOOLS = {
     tips: [
       ["Be concrete: subject, style, lighting, composition.", "描述要具体：主体、风格、光线、构图。"],
       ["To change a picture, hand it back as a reference and describe only the change.", "要修改一张图，就把它作为参考图传回去，只描述需要改的地方。"],
-      ["Put wording you need drawn as text in quotes; the default model is the best at lettering.", "需要在图里出现的文字请加上引号；默认模型最擅长渲染文字。"],
+      ["Put any words you want drawn in the picture in quotes; the default model is the best at lettering.", "需要在图里出现的文字请加上引号；默认模型最擅长渲染文字。"],
       ["Short prompt? Ask the agent to “improve my prompt first”: it rewrites it with the model you are already chatting with, shows you the rewrite, and falls back to your words if that fails.",
        "提示词太简短？让智能体“先帮我改进一下提示词”：它会用你正在聊天的模型改写，把改写结果给你看；改写失败就用你的原话。"]
     ],
@@ -90,8 +90,8 @@ var TOOLS = {
   video: {
     label: ["Video", "视频"], tool: "generate_video", status: "live",
     give: ["A description of the clip: subject, motion, camera, sound. Optionally an aspect ratio and a picture to animate as the first or last frame.", "对视频的描述：主体、动作、镜头运动、声音。可选：画面比例，以及一张作为首帧或尾帧的图片。"],
-    get: ["A 5-second MP4 with sound, saved on your computer, plus a still of the first frame so a model that can see pictures can check the clip cheaply. The job keeps running if you close your session; the job id lets it be picked up again.", "一段 5 秒、带声音的 MP4，保存在你的电脑上，另附一张首帧截图，方便能看图的模型低成本地检查视频。即使你关掉会话，任务也会继续运行；凭任务 ID 可以随时取回。"],
-    good: ["A short, special clip. Not for iterating: one clip takes hours.", "适合制作一段精心设计的短片。不适合反复修改：一段视频要好几个小时。"],
+    get: ["A 5-second MP4 with sound, saved on your computer, plus a still of the first frame so a model that can see pictures can check the clip cheaply. The job keeps running if you close your session; you can pick it up again with the job id.", "一段 5 秒、带声音的 MP4，保存在你的电脑上，另附一张首帧截图，方便能看图的模型低成本地检查视频。即使你关掉会话，任务也会继续运行；凭任务 ID 可以随时取回。"],
+    good: ["A short clip worth waiting for. Not for iterating: each clip takes hours.", "适合制作一段精心设计的短片。不适合反复修改：一段视频要好几个小时。"],
     tips: [
       ["Your agent should ask before starting one; it ties up the Mac for hours.", "智能体在开始之前应该先征得你的同意，因为它会占用 Mac 好几个小时。"],
       ["Animate a picture you already like (a keyframe) instead of hoping for a fresh result.", "与其碰运气重新生成，不如让一张你已经满意的图片（关键帧）动起来。"],
@@ -103,7 +103,7 @@ var TOOLS = {
   },
   comfy: {
     label: ["ComfyUI", "ComfyUI"], tool: "comfyui · run_workflow", status: "live",
-    give: ["A workflow name (or a preset) and its settings: prompt, size, steps, seed. Pictures you want it to use go up first with comfy_upload; an earlier result is passed as its handle.", "工作流名称（或预设）及其设置：提示词、尺寸、步数、种子。要用到的图片先用 comfy_upload 上传；之前的结果直接传它的句柄。"],
+    give: ["A workflow name (or a preset) and its settings: prompt, size, steps, seed. Upload any pictures it should use with comfy_upload first; pass an earlier result by its handle.", "工作流名称（或预设）及其设置：提示词、尺寸、步数、种子。要用到的图片先用 comfy_upload 上传；之前的结果直接传它的句柄。"],
     get: ["A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.mtplx/comfy-out/). Results are locked to your key on the host.", "先返回任务 ID，再返回 job:<id>/<文件> 形式的结果句柄。comfy_download 会把结果保存到你的电脑上（默认在 ~/.mtplx/comfy-out/）。结果在主机上用你的密钥加密。"],
     good: ["Workflows the built-in tools do not have: Sean’s kit of image, edit, inspiration, masking, upscale, audio and video workflows.", "内置工具没有的工作流：Sean 整理的一整套图像、编辑、灵感、蒙版、放大、音频和视频工作流。"],
     tips: [
@@ -122,7 +122,7 @@ var TOOLS = {
     get: ["A written review from one of the host’s vision models, ending with VERDICT: ok or problem (with a reference: ARTIFACTS and LIKENESS 0–10).", "主机上的视觉模型给出一段文字评价，最后给出结论 VERDICT: ok 或 problem（提供参考图时，还会给出 ARTIFACTS 和 0–10 分的 LIKENESS）。"],
     good: ["Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that cannot see judge a picture.", "在开始耗时几小时的视频之前检查关键帧、比较相似度，或者让不能看图的聊天模型也能判断一张图片。"],
     tips: [
-      ["If your chat model can see pictures (every Qwen4 model can), it can just look itself.", "如果你的聊天模型本身就能看图（所有 Qwen4 模型都可以），让它直接看就行。"],
+      ["If your chat model can see pictures (every Qwen4 model can), it can just look for itself.", "如果你的聊天模型本身就能看图（所有 Qwen4 模型都可以），让它直接看就行。"],
       ["The same question about the same picture within 10 minutes returns the first answer.", "10 分钟内对同一张图提出同样的问题，会直接返回第一次的答案。"],
       ["Not a job: it does not wait in the image line.", "它不算任务：不用在图像队列里排队。"]
     ],
@@ -281,7 +281,7 @@ function decide(text) {
     out.tool = "upscale_image";
     out.fields.push(["scale", has(/\b(4 ?x|4k|four)\b/i) ? "4" : "2"]);
     out.fields.push(["image", picture ? L("the picture you gave it", "你提供的图片") : L("the file from the last generate_image result", "上一次 generate_image 生成的文件")]);
-    why.push(L("You asked for a larger or sharper copy, which is what the upscaler adds; the original stays as it is.", "你要的是更大或更清晰的版本，这正是放大工具的作用；原图保持不变。"));
+    why.push(L("You asked for a larger or sharper copy, which is what the upscaler is for; the original stays as it is.", "你要的是更大或更清晰的版本，这正是放大工具的作用；原图保持不变。"));
     out.note = L("A new file is written; nothing is overwritten.", "会写入新文件，不会覆盖任何文件。");
     return out;
   }
@@ -298,9 +298,9 @@ function decide(text) {
     model = "qwen";
     why.push(L("“", "“") + style.name + L("” is a style add-on (LoRA) for Qwen, so a style means the Qwen model. If you say “use H3”, the style is dropped and the result tells you.", "”是 Qwen 的风格插件（LoRA），所以只要用风格，就意味着用 Qwen 模型。如果你说“用 H3”，风格就会被去掉，结果里会注明。"));
     if (styles.length > 1) why.push(L("Several styles matched; the agent picks the closest (here “", "匹配到了好几种风格；智能体会选最接近的一种（这里是“") + style.name + L("”) and can mention the others.", "”），也可能顺便提到其他几种。"));
-    if (textInImg) why.push(L("There is wording to draw, which H3 does best. Redo it with H3 if the lettering looks off.", "图里有需要画出的文字，这是 H3 最擅长的。如果文字看起来不对，换 H3 重新生成。"));
+    if (textInImg) why.push(L("There is text to draw, which H3 does best. Redo it with H3 if the lettering looks off.", "图里有需要画出的文字，这是 H3 最擅长的。如果文字看起来不对，换 H3 重新生成。"));
   } else if (textInImg && !fast) {
-    model = "h3"; why.push(L("The picture contains wording, and H3 is the best at drawing text correctly.", "图片里包含文字，而 H3 最擅长把文字画对。"));
+    model = "h3"; why.push(L("The picture contains text, and H3 is the best at drawing text correctly.", "图片里包含文字，而 H3 最擅长把文字画对。"));
   } else if (fast) {
     model = "qwen"; why.push(L("You want something quick or many options, which is what Qwen is for: about 15 seconds, and light on memory.", "你想快点出图，或者想多要几个版本，这正是 Qwen 的强项：约 15 秒，内存占用也小。"));
   } else if (hands) {
@@ -534,8 +534,8 @@ function initPipes(root) {
 }
 
 var JOBSTEPS = [
-  [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, for example “draw a lighthouse at dusk”. Your agent reads the tool descriptions and calls the one that fits, with a size, a model and a seed. Your key is checked here: restricted tools need a key that was given them.", "你用日常语言提要求，比如“画一座黄昏时分的灯塔”。智能体阅读各个工具的说明，选出合适的那个，带上尺寸、模型和种子去调用。这一步会检查你的密钥：受限工具只对开通了权限的密钥开放。"]],
-  [["Job joins the line", "任务进入队列"], ["The job is added to that tool’s own line. Lines are fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs or 2 video jobs waiting at once.", "任务被加入该工具自己的队列。队列在不同用户之间保持公平：最久没轮到的人排在下一个，所以就算有人提交了很多任务，也挡不住其他人。每人最多可以同时有 8 个图像任务、8 个 3D 任务或 2 个视频任务在排队。"]],
+  [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, for example “draw a lighthouse at dusk”. Your agent reads the tool descriptions and calls the one that fits, with a size, a model and a seed. Your key is checked here: restricted tools need a key that has been granted them.", "你用日常语言提要求，比如“画一座黄昏时分的灯塔”。智能体阅读各个工具的说明，选出合适的那个，带上尺寸、模型和种子去调用。这一步会检查你的密钥：受限工具只对开通了权限的密钥开放。"]],
+  [["Job joins the line", "任务进入队列"], ["The job is added to that tool’s own line. Each line is fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs or 2 video jobs waiting at once.", "任务被加入该工具自己的队列。队列在不同用户之间保持公平：最久没轮到的人排在下一个，所以就算有人提交了很多任务，也挡不住其他人。每人最多可以同时有 8 个图像任务、8 个 3D 任务或 2 个视频任务在排队。"]],
   [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen about 11 GB, video about 92 GB). Idle chat models are stopped if they are in the way. A chat message that arrived earlier still goes first.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 约 11 GB，视频约 92 GB）。如果有闲置的聊天模型占着空间，会被停掉。更早到达的聊天消息仍然优先处理。"]],
   [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D one to three minutes, video a couple of hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 一到三分钟，视频两个多小时。"]],
   [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file into your project folder and tells you where it is.", "智能体把生成的文件下载到你的项目文件夹里，并告诉你保存在哪里。"]]
