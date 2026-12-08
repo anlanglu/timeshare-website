@@ -4,18 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>MTPLX Host — Usage</title>
+<title data-en="MTPLX Host — Usage" data-zh="MTPLX 主机 — 使用统计">MTPLX Host — Usage</title>
 <!--
   Standalone copy of the Usage tab. The main page (index.html) now renders the
   same thing natively in its Usage tab; this page stays so old links keep
   working. Look and feel live in app.css, the rendering in usage.js: edit those,
   not this file. It reports its height to a parent page in case an older
   cached index.html still embeds it as an iframe.
+  Language: i18n.js (EN/中文 toggle; the .lang-slot below is where the button
+  mounts — a page with no slot gets a fixed top-right one instead).
 -->
 <link rel="stylesheet" href="app.css">
+<script src="i18n.js"></script>
 </head>
 <body>
-<main class="wrap" style="padding-top:1.25rem;padding-bottom:2rem"><div id="app"></div></main>
+<main class="wrap" style="padding-top:1.25rem;padding-bottom:2rem">
+<div style="display:flex;justify-content:flex-end;margin-bottom:0.6rem"><span class="lang-slot"></span></div>
+<div id="app"></div></main>
 <div id="tip" role="tooltip"></div>
 <script src="usage.js"></script>
 <script>

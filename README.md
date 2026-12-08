@@ -10,6 +10,8 @@ lives in `~/repos/mtplx-host`.
   Setup, How it works, Images/video/3D, Privacy &amp; security) in one document. Polls `status.json` every 30 s; the Usage tab is
   rendered in place (no iframe) and loads `stats.json` the first time it is
   opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`, `#how`, `#media`, `#privacy`).
+- `i18n.js` — the EN/中文 language toggle (loaded first on every page). See
+  "Language" below.
 - `app.css` — the one stylesheet for every tab. Start here for look and feel.
   Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
   code blocks wrap), and tables marked `class="rt"` become stacked cards under
@@ -48,6 +50,40 @@ lives in `~/repos/mtplx-host`.
 `status.json` and `stats.json` are gitignored generated artifacts — never
 commit them and never edit them by hand; the host regenerates them from
 its router/model logs.
+
+## Language (EN/中文)
+
+`i18n.js` (loaded first on every page) switches the whole UI between English
+and Simplified Chinese. The choice lives in `localStorage` as `mtplx-lang`;
+the first visit follows the browser language (zh* → 中文). The toggle button
+mounts into every `<span class="lang-slot"></span>` (site header, chat
+sidebar/footer); a page with no slot gets one small fixed button (stats.html).
+Nothing about the models or the data changes with the language — only UI
+strings.
+
+How to add a translatable string:
+
+- **Static HTML with children** — paired elements, one per language; the CSS
+  hides the inactive side and the shown side keeps its own classes (this is
+  how the responsive `.long`/`.short` tab labels work):
+  `<span data-lang="en">Live Status</span><span data-lang="zh">实时状态</span>`
+  (same for `<p>`, `<div>`, `<li>`, `<h2>`, `<summary>`, …; inside an `<td>`
+  of an `.rt` table keep ONE cell and pair spans inside it).
+- **Plain-text elements, `<option>`, `<title>`** — `data-en="…" data-zh="…"`
+  attributes; `i18n.js` sets their text.
+- **Attributes** — `data-en-title`/`data-zh-title`, `data-en-ph`/`data-zh-ph`
+  (placeholder), `data-en-aria`/`data-zh-aria` (aria-label),
+  `data-en-label`/`data-zh-label` (data-label, the stacked .rt card labels).
+- **JS-built strings** — `L("English", "中文")` (`var L = MtplxI18n.L` at the
+  top of the IIFE; `i18n.js` loads first). Data values (model names, initials,
+  numbers, model output) are never translated.
+- **Re-render on switch** — `MtplxI18n.onChange(fn)`: usage.js re-renders its
+  cached data, learn/media/privacy rebuild when their tab is (re)opened,
+  chat.js rebuilds the chrome around its state, index.html just calls
+  `refresh()`.
+
+Check a language switch on a phone-sized screen too — the paired spans must
+not break the no-sideways-scroll rule.
 
 ## How it is served
 

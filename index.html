@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b1020">
-<title>MTPLX Server Status — luckysourdough.com</title>
+<title data-en="MTPLX Server Status — luckysourdough.com" data-zh="MTPLX 服务器状态 — luckysourdough.com">MTPLX Server Status — luckysourdough.com</title>
 <!--
   One page, five tabs (Live Status, Usage, Client Setup, How it works, Images/video/3D), all styled by app.css.
   The Usage tab is rendered by usage.js from stats.json (generated hourly by the
   host); stats.html is the same view as a standalone page. Edit look and feel in
   app.css, never the generated status.json / stats.json.
+  i18n.js (EN/中文) loads first and translates this page: paired data-lang
+  spans, data-en/data-zh attributes, and L("en","zh") in the inline script.
 -->
 <link rel="stylesheet" href="app.css">
+<script src="i18n.js"></script>
 </head>
 <body>
 
@@ -20,121 +23,127 @@
   <div class="brand">
     <div class="logo">🍞</div>
     <div>
-      <div class="name">MTPLX Server Status</div>
-      <div class="sub">luckysourdough.com · shared model server · refreshes automatically</div>
+      <div class="name" data-en="MTPLX Server Status" data-zh="MTPLX 服务器状态">MTPLX Server Status</div>
+      <div class="sub" data-en="luckysourdough.com · shared model server · refreshes automatically" data-zh="luckysourdough.com · 共享模型服务器 · 自动刷新">luckysourdough.com · shared model server · refreshes automatically</div>
     </div>
   </div>
-  <div class="status-badge warn" id="overall"><span class="dot pulse"></span><span id="overall-text">Loading…</span></div>
-  <a class="btn primary small chat-link" href="chat.html">Chat</a>
+  <div class="status-badge warn" id="overall"><span class="dot pulse"></span><span id="overall-text" data-en="Loading…" data-zh="加载中…">Loading…</span></div>
+  <a class="btn primary small chat-link" href="chat.html" data-en="Chat" data-zh="聊天">Chat</a>
+  <span class="lang-slot"></span>
 </div></header>
 
 <nav class="tabs-bar"><div class="wrap"><div class="tabs" role="tablist">
-  <button class="tab active" data-tab="live" role="tab"><span class="long">Live Status</span><span class="short">Live</span></button>
-  <button class="tab" data-tab="stats" role="tab"><span class="long">Usage Stats</span><span class="short">Usage</span></button>
-  <button class="tab" data-tab="setup" role="tab"><span class="long">Client Setup</span><span class="short">Setup</span></button>
-  <button class="tab" data-tab="learn" role="tab"><span class="long">How it works</span><span class="short">How</span></button>
-  <button class="tab" data-tab="media" role="tab"><span class="long">Images, video &amp; 3D</span><span class="short">Media</span></button>
-  <button class="tab" data-tab="privacy" role="tab"><span class="long">Privacy &amp; security</span><span class="short">Privacy</span></button>
+  <button class="tab active" data-tab="live" role="tab"><span class="long" data-lang="en">Live Status</span><span class="long" data-lang="zh">实时状态</span><span class="short" data-lang="en">Live</span><span class="short" data-lang="zh">实时</span></button>
+  <button class="tab" data-tab="stats" role="tab"><span class="long" data-lang="en">Usage Stats</span><span class="long" data-lang="zh">使用统计</span><span class="short" data-lang="en">Usage</span><span class="short" data-lang="zh">用量</span></button>
+  <button class="tab" data-tab="setup" role="tab"><span class="long" data-lang="en">Client Setup</span><span class="long" data-lang="zh">客户端设置</span><span class="short" data-lang="en">Setup</span><span class="short" data-lang="zh">设置</span></button>
+  <button class="tab" data-tab="learn" role="tab"><span class="long" data-lang="en">How it works</span><span class="long" data-lang="zh">工作原理</span><span class="short" data-lang="en">How</span><span class="short" data-lang="zh">原理</span></button>
+  <button class="tab" data-tab="media" role="tab"><span class="long" data-lang="en">Images, video &amp; 3D</span><span class="long" data-lang="zh">图像、视频与 3D</span><span class="short" data-lang="en">Media</span><span class="short" data-lang="zh">媒体</span></button>
+  <button class="tab" data-tab="privacy" role="tab"><span class="long" data-lang="en">Privacy &amp; security</span><span class="long" data-lang="zh">隐私与安全</span><span class="short" data-lang="en">Privacy</span><span class="short" data-lang="zh">隐私</span></button>
 </div></div></nav>
 
 <main class="wrap">
 
   <!-- ============ LIVE STATUS ============ -->
   <section class="panel" id="panel-live">
-    <div class="top"><h1>Live status</h1><div class="range">updated <span id="updated-at">—</span></div></div>
+    <div class="top"><h1 data-en="Live status" data-zh="实时状态">Live status</h1><div class="range"><span data-lang="en">updated </span><span data-lang="zh">更新于 </span><span id="updated-at">—</span></div></div>
 
     <div class="kpis four">
       <div class="kpi">
-        <div class="label">Current queue</div>
+        <div class="label" data-en="Current queue" data-zh="当前队列">Current queue</div>
         <div class="value" id="queue-count">—</div>
-        <div class="sub" id="queue-sub">requests waiting</div>
+        <div class="sub" id="queue-sub" data-en="requests waiting" data-zh="个请求等待">requests waiting</div>
       </div>
       <div class="kpi">
-        <div class="label">Longest wait</div>
+        <div class="label" data-en="Longest wait" data-zh="最长等待">Longest wait</div>
         <div class="value" id="longest-wait">—</div>
-        <div class="sub">front request, time queued</div>
+        <div class="sub" data-en="front request, time queued" data-zh="队首请求的排队时长">front request, time queued</div>
       </div>
       <div class="kpi">
-        <div class="label">Memory in use</div>
+        <div class="label" data-en="Memory in use" data-zh="已用内存">Memory in use</div>
         <div class="value" id="mem-used">—</div>
         <div class="meter"><div id="mem-bar" style="width:0%;background:var(--good)"></div></div>
-        <div class="sub" id="mem-sub">of budget reserved by running work</div>
+        <div class="sub" id="mem-sub" data-en="of budget reserved by running work" data-zh="预算中由运行中的工作占用">of budget reserved by running work</div>
       </div>
       <div class="kpi">
-        <div class="label">Memory pressure</div>
+        <div class="label" data-en="Memory pressure" data-zh="内存压力">Memory pressure</div>
         <div class="value" id="pressure">—</div>
-        <div class="sub" id="pressure-sub">system memory headroom</div>
+        <div class="sub" id="pressure-sub" data-en="system memory headroom" data-zh="系统内存余量">system memory headroom</div>
       </div>
     </div>
 
     <div class="card">
       <header>
-        <h2>Memory</h2>
+        <h2 data-en="Memory" data-zh="内存">Memory</h2>
         <div class="lede">
-          This server fits large models into one 128 GB machine. Model weights are loaded on
+          <span data-lang="en">This server fits large models into one 128 GB machine. Model weights are loaded on
           demand: a model that sits idle is either stopped or will soon be evicted, so its
           memory is counted as <em>usable</em> even while still loaded. “Room for models”
           is what a new request could really get: the smaller of the model budget
           still unspent and the RAM that is actually free, after the safety margin.
           (macOS reports more free RAM than the budget allows, because the budget leaves
-          room for the system and growing caches.)
+          room for the system and growing caches.)</span>
+          <span data-lang="zh">这台服务器把大模型装进一台 128 GB 的机器。模型权重按需加载：
+          闲置的模型要么被停掉、要么很快被逐出，所以它的内存虽然仍被占用，也算作
+          <em>可用</em>。“模型可用空间”是新请求真正能拿到的量：模型预算中
+          尚未花掉的部分，与实际空闲内存（扣除安全余量后）两者中较小的那个。
+          （macOS 报告的空闲内存比预算允许的更多，因为预算给系统和不断增长的缓存留了余地。）</span>
         </div>
       </header>
       <div class="tiles">
         <div class="kpi">
-          <div class="label">Room for models</div>
+          <div class="label" data-en="Room for models" data-zh="模型可用空间">Room for models</div>
           <div class="value" id="avail-gb">—</div>
           <div class="meter"><div id="avail-bar" style="width:0%;background:var(--good)"></div></div>
-          <div class="sub" id="avail-sub">budget left or free RAM, whichever is smaller</div>
+          <div class="sub" id="avail-sub" data-en="budget left or free RAM, whichever is smaller" data-zh="剩余预算或空闲内存中较小者">budget left or free RAM, whichever is smaller</div>
         </div>
         <div class="kpi">
-          <div class="label">Idle-reclaimable</div>
+          <div class="label" data-en="Idle-reclaimable" data-zh="可回收闲置">Idle-reclaimable</div>
           <div class="value" id="reclaim-gb">—</div>
-          <div class="sub">loaded but unused, free on demand</div>
+          <div class="sub" data-en="loaded but unused, free on demand" data-zh="已加载但未使用，按需释放">loaded but unused, free on demand</div>
         </div>
         <div class="kpi">
-          <div class="label">Swap used</div>
+          <div class="label" data-en="Swap used" data-zh="已用交换空间">Swap used</div>
           <div class="value" id="swap-gb">—</div>
-          <div class="sub">disk standing in for RAM</div>
+          <div class="sub" data-en="disk standing in for RAM" data-zh="用磁盘顶替内存">disk standing in for RAM</div>
         </div>
         <div class="kpi">
-          <div class="label">Margin kept</div>
+          <div class="label" data-en="Margin kept" data-zh="保留余量">Margin kept</div>
           <div class="value" id="margin-gb">—</div>
-          <div class="sub">safety headroom under budget</div>
+          <div class="sub" data-en="safety headroom under budget" data-zh="预算之下的安全余量">safety headroom under budget</div>
         </div>
       </div>
     </div>
 
     <div class="card">
       <header>
-        <h2>Active requests</h2>
-        <div class="lede">Requests currently being served (admitted from the queue, response not finished yet). Users are shown by initials. <b>Waited</b> is how long the request sat in line before it started, which shows how busy the host is; <b>Running for</b> is how long it has been working since then, which shows how fast the host is.</div>
+        <h2 data-en="Active requests" data-zh="进行中的请求">Active requests</h2>
+        <div class="lede"><span data-lang="en">Requests currently being served (admitted from the queue, response not finished yet). Users are shown by initials. <b>Waited</b> is how long the request sat in line before it started, which shows how busy the host is; <b>Running for</b> is how long it has been working since then, which shows how fast the host is.</span><span data-lang="zh">当前正在服务的请求（已从队列放行、回复尚未完成）。用户只显示首字母缩写。<b>已等待</b>是请求开始前排队的时长，反映主机有多忙；<b>已运行</b>是它开始之后工作的时长，反映主机有多快。</span></div>
       </header>
-      <div id="active-table"><div class="empty">Nothing running right now.</div></div>
+      <div id="active-table"><div class="empty"><span data-lang="en">Nothing running right now.</span><span data-lang="zh">当前没有运行中的请求。</span></div></div>
     </div>
 
     <div class="card">
       <header>
-        <h2>Queue right now</h2>
-        <div class="lede">Chat requests are served strictly first-in-first-out: nobody can jump the line. Image, video and 3D jobs run one at a time in their own queues and take turns between users, so one person’s backlog doesn’t make everyone else wait for all of it. A chat request doesn’t queue behind a backlog of jobs, only the one already running. Users are shown by initials.</div>
+        <h2 data-en="Queue right now" data-zh="当前队列">Queue right now</h2>
+        <div class="lede"><span data-lang="en">Chat requests are served strictly first-in-first-out: nobody can jump the line. Image, video and 3D jobs run one at a time in their own queues and take turns between users, so one person’s backlog doesn’t make everyone else wait for all of it. A chat request doesn’t queue behind a backlog of jobs, only the one already running. Users are shown by initials.</span><span data-lang="zh">聊天请求严格先进先出：谁都不能插队。图像、视频和 3D 任务在各自的队列里一次跑一个，用户之间轮流，所以一个人的积压不会让别人把整份都等完。聊天请求不会排在一堆任务后面，只会排在正在跑的那一个后面。用户只显示首字母缩写。</span></div>
       </header>
-      <div id="queue-table"><div class="empty">No requests waiting — the queue is empty.</div></div>
+      <div id="queue-table"><div class="empty"><span data-lang="en">No requests waiting — the queue is empty.</span><span data-lang="zh">没有请求在等待 — 队列为空。</span></div></div>
     </div>
 
     <div class="card">
       <header>
-        <h2>Models and media generation</h2>
-        <div class="lede">Chat models and the image, video and 3D services share one memory budget.</div>
+        <h2 data-en="Models and media generation" data-zh="模型与媒体生成">Models and media generation</h2>
+        <div class="lede"><span data-lang="en">Chat models and the image, video and 3D services share one memory budget.</span><span data-lang="zh">聊天模型与图像、视频、3D 服务共享同一个内存预算。</span></div>
       </header>
       <table class="rt">
-        <thead><tr><th>Model</th><th>Port</th><th>Status</th><th>Active</th><th>Memory needed</th><th>Runs at once</th><th>Access</th><th>Last used</th></tr></thead>
-        <tbody id="model-rows"><tr><td class="span" colspan="8"><span class="empty">Loading…</span></td></tr></tbody>
+        <thead><tr><th data-en="Model" data-zh="模型">Model</th><th data-en="Port" data-zh="端口">Port</th><th data-en="Status" data-zh="状态">Status</th><th data-en="Active" data-zh="活跃">Active</th><th data-en="Memory needed" data-zh="所需内存">Memory needed</th><th data-en="Runs at once" data-zh="并发数">Runs at once</th><th data-en="Access" data-zh="访问">Access</th><th data-en="Last used" data-zh="最近使用">Last used</th></tr></thead>
+        <tbody id="model-rows"><tr><td class="span" colspan="8"><span class="empty"><span data-lang="en">Loading…</span><span data-lang="zh">加载中…</span></span></td></tr></tbody>
       </table>
-      <p class="small muted" style="margin:12px 0 0">How to read this: <b>Memory needed</b> is what a job or model sets aside from the shared budget while it is loaded or running. <b>Runs at once</b> is how many requests it works on together. Chat models answer several people at the same time. Image, video and 3D jobs run <b>one at a time</b> and wait in line, so a heavy job ahead of yours is the wait. A picture takes about 20–35 seconds, a 3D model 1–2½ minutes and a 5-second video about 2½ hours. Each person can have 8 image or 3D jobs, or 2 video jobs, queued or running.</p>
-      <p class="small muted" style="margin:8px 0 0"><b>Access:</b> <i>Everyone</i> means any key works. <i>Testing</i> also works for any key, but the model may change or be withdrawn. <i>Restricted</i> means your key must have been given that model; if you get a “not allowed” error, ask Lucky or Sourdough. <i>Retired</i> models are no longer offered to user keys.</p>
+      <p class="small muted" style="margin:12px 0 0"><span data-lang="en">How to read this: <b>Memory needed</b> is what a job or model sets aside from the shared budget while it is loaded or running. <b>Runs at once</b> is how many requests it works on together. Chat models answer several people at the same time. Image, video and 3D jobs run <b>one at a time</b> and wait in line, so a heavy job ahead of yours is the wait. A picture takes about 20–35 seconds, a 3D model 1–2½ minutes and a 5-second video about 2½ hours. Each person can have 8 image or 3D jobs, or 2 video jobs, queued or running.</span><span data-lang="zh">怎么看这张表：<b>所需内存</b>是一个任务或模型加载、运行期间从共享预算中划走的部分。<b>并发数</b>是它同时处理多少个请求。聊天模型可以同时回答多个人。图像、视频和 3D 任务<b>一次只跑一个</b>、排队等待，所以你前面的重任务就是等待本身。一张图约 20–35 秒，一个 3D 模型 1–2.5 分钟，一段 5 秒视频约 2.5 小时。每人最多可有 8 个图像/3D 任务或 2 个视频任务在排队或运行。</span></p>
+      <p class="small muted" style="margin:8px 0 0"><span data-lang="en"><b>Access:</b> <i>Everyone</i> means any key works. <i>Testing</i> also works for any key, but the model may change or be withdrawn. <i>Restricted</i> means your key must have been given that model; if you get a “not allowed” error, ask Lucky or Sourdough. <i>Retired</i> models are no longer offered to user keys.</span><span data-lang="zh"><b>访问级别：</b><i>所有人</i>表示任何密钥都能用。<i>测试中</i>任何密钥也能用，但模型可能变更或撤下。<i>受限</i>表示你的密钥必须被单独开通该模型；遇到“not allowed”错误就找 Lucky 或 Sourdough。<i>已退役</i>的模型不再提供给用户密钥。</span></p>
     </div>
 
-    <div class="foot">Data refreshed by a job on the server every minute.</div>
+    <div class="foot"><span data-lang="en">Data refreshed by a job on the server every minute.</span><span data-lang="zh">服务器上的定时任务每分钟刷新数据。</span></div>
   </section>
 
   <!-- ============ USAGE ============ -->
@@ -144,104 +153,104 @@
 
   <!-- ============ CLIENT SETUP ============ -->
   <section class="panel" id="panel-setup" hidden>
-    <div class="top"><h1>Client setup</h1><div class="range">use the models from your own machine</div></div>
+    <div class="top"><h1 data-en="Client setup" data-zh="客户端设置">Client setup</h1><div class="range" data-en="use the models from your own machine" data-zh="在自己的机器上使用这些模型">use the models from your own machine</div></div>
 
     <div class="card">
-      <header><h2>Just want to chat?</h2></header>
-      <p>Open the <a href="chat.html"><b>chat page</b></a> and sign in with your <code>mtr_…</code> key. It works
+      <header><h2 data-en="Just want to chat?" data-zh="只想聊天？">Just want to chat?</h2></header>
+      <p><span data-lang="en">Open the <a href="chat.html"><b>chat page</b></a> and sign in with your <code>mtr_…</code> key. It works
       in any browser, phones included, with no install. Your chats are saved in that browser only. Install
-      OpenCode (below) if you also want an agent that works on files on your own computer.</p>
+      OpenCode (below) if you also want an agent that works on files on your own computer.</span><span data-lang="zh">打开<a href="chat.html"><b>聊天页面</b></a>，用你的 <code>mtr_…</code> 密钥登录。任何浏览器都能用，手机也一样，无需安装。聊天记录只保存在那个浏览器里。如果你还想让代理操作自己电脑上的文件，请安装 OpenCode（见下）。</span></p>
     </div>
 
     <div class="card">
-      <header><h2>How it works</h2></header>
-      <p>Anyone with an API key can point their own local OpenCode at these shared
+      <header><h2 data-en="How it works" data-zh="它是怎么工作的">How it works</h2></header>
+      <p><span data-lang="en">Anyone with an API key can point their own local OpenCode at these shared
       models over Tailscale using the installer scripts below. You only
       ever install scripts; the models stay on the host. Only prompts and
       streamed tokens cross the wire. Your session, files and tool output stay
-      on your machine.</p>
+      on your machine.</span><span data-lang="zh">任何有 API 密钥的人，都能用下面的安装脚本，通过 Tailscale 把自己本地的 OpenCode 指向这些共享模型。你只需安装脚本，模型都留在主机上。只有提示词和流式输出的 token 会经过网络。你的会话、文件和工具输出都留在你自己的机器上。</span></p>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">1</span>Get a key</h2></header>
-      <p>No key? <strong>Request one from Lucky or Sourdough</strong>. They
+      <header><h2><span class="step">1</span><span data-en="Get a key" data-zh="获取密钥">Get a key</span></h2></header>
+      <p><span data-lang="en">No key? <strong>Request one from Lucky or Sourdough</strong>. They
       run <code>./mtplx-router.sh key add &lt;Your Name&gt;</code> and give
       you the <code>mtr_…</code> value (shown once). You also need to be
-      added to their Tailscale network, which is the same conversation.</p>
+      added to their Tailscale network, which is the same conversation.</span><span data-lang="zh">没有密钥？<strong>向 Lucky 或 Sourdough 申请一个</strong>。他们会运行 <code>./mtplx-router.sh key add &lt;你的名字&gt;</code>，把 <code>mtr_…</code> 值交给你（只显示一次）。你还需要加入他们的 Tailscale 网络，同一件事一起说就行。</span></p>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">2</span>Download the installer</h2></header>
-      <p>Download from the GitHub release. These links always fetch the latest
+      <header><h2><span class="step">2</span><span data-en="Download the installer" data-zh="下载与安装脚本">Download the installer</span></h2></header>
+      <p><span data-lang="en">Download from the GitHub release. These links always fetch the latest
       version, and the installer is safe to re-run anytime (use <code>--update</code>
       / <code>-Update</code> to refresh an existing setup). It also adds the host&rsquo;s
       <strong>ComfyUI</strong> server to OpenCode: Sean&rsquo;s agent kit, with the extra
       image, edit, upscale, video and audio workflows. It needs your key and the
       restricted class (ask Lucky or Sourdough); your agent sends pictures with
-      <code>comfy_upload</code> and saves results with <code>comfy_download</code>.</p>
+      <code>comfy_upload</code> and saves results with <code>comfy_download</code>.</span><span data-lang="zh">从 GitHub release 下载。这两个链接始终获取最新版本，安装脚本随时可以重跑（用 <code>--update</code> / <code>-Update</code> 刷新已有安装）。它还会把主机的 <strong>ComfyUI</strong> 服务器加进 OpenCode：Sean 的代理套件，附带额外的图像、编辑、放大、视频和音频工作流。这需要你的密钥和受限权限（找 Lucky 或 Sourdough 开通）；你的代理用 <code>comfy_upload</code> 发图片、用 <code>comfy_download</code> 保存结果。</span></p>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh">Download for macOS (.sh)</a>
-        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1">Download for Windows (.ps1)</a>
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh" data-en="Download for macOS (.sh)" data-zh="下载 macOS 版（.sh）">Download for macOS (.sh)</a>
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1" data-en="Download for Windows (.ps1)" data-zh="下载 Windows 版（.ps1）">Download for Windows (.ps1)</a>
       </div>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">3</span>Paste your key, copy the command</h2></header>
-      <p>Enter the <code>mtr_…</code> key you got from Lucky or Sourdough.
+      <header><h2><span class="step">3</span><span data-en="Paste your key, copy the command" data-zh="粘贴密钥，复制命令">Paste your key, copy the command</span></h2></header>
+      <p><span data-lang="en">Enter the <code>mtr_…</code> key you got from Lucky or Sourdough.
       The commands below update as you type. Nothing is sent anywhere; the
-      command is built in your browser.</p>
-      <input id="key-input" placeholder="Paste your mtr_… key here" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
+      command is built in your browser.</span><span data-lang="zh">输入你从 Lucky 或 Sourdough 那里拿到的 <code>mtr_…</code> 密钥。下面的命令会随输入实时更新。任何内容都不会发送出去，命令是在你的浏览器里拼出来的。</span></p>
+      <input id="key-input" placeholder="Paste your mtr_… key here" data-en-ph="Paste your mtr_… key here" data-zh-ph="在这里粘贴你的 mtr_… 密钥" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
     </div>
     <div class="twocol even">
       <div class="card">
-        <div class="label">macOS</div>
-        <p>Download the <code>.sh</code> file, open Terminal, then:</p>
+        <div class="label" data-en="macOS" data-zh="macOS">macOS</div>
+        <p><span data-lang="en">Download the <code>.sh</code> file, open Terminal, then:</span><span data-lang="zh">下载 <code>.sh</code> 文件，打开终端，然后：</span></p>
         <pre><code id="cmd-sh"></code></pre>
-        <button class="btn small copy" data-target="cmd-sh">Copy</button>
+        <button class="btn small copy" data-target="cmd-sh" data-en="Copy" data-zh="复制">Copy</button>
       </div>
       <div class="card">
-        <div class="label">Windows</div>
-        <p>Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <div class="label" data-en="Windows" data-zh="Windows">Windows</div>
+        <p><span data-lang="en">Download the <code>.ps1</code> file, open PowerShell, then:</span><span data-lang="zh">下载 <code>.ps1</code> 文件，打开 PowerShell，然后：</span></p>
         <pre><code id="cmd-win"></code></pre>
-        <button class="btn small copy" data-target="cmd-win">Copy</button>
-        <p class="sub">If Windows says the script “is not digitally signed”, run
+        <button class="btn small copy" data-target="cmd-win" data-en="Copy" data-zh="复制">Copy</button>
+        <p class="sub"><span data-lang="en">If Windows says the script “is not digitally signed”, run
         <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
         from the internet are blocked by default), or run it once with
-        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
+        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</span><span data-lang="zh">如果 Windows 提示脚本“没有数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>（从网上下载的文件默认被阻止），或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code> 运行一次。</span></p>
       </div>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">3b</span>Already set up? Just update</h2></header>
-      <p>If you ran the installer before and only need to refresh the plugins
+      <header><h2><span class="step">3b</span><span data-en="Already set up? Just update" data-zh="已经装过？只需更新">Already set up? Just update</span></h2></header>
+      <p><span data-lang="en">If you ran the installer before and only need to refresh the plugins
       or config, download the latest installer and run it with
       <code>--update</code> (PowerShell: <code>-Update</code>). It reads
       your existing key from <code>~/.config/opencode/opencode.jsonc</code>
-      so you don't have to paste it again.</p>
+      so you don't have to paste it again.</span><span data-lang="zh">如果你之前跑过安装脚本，只需要刷新插件或配置，下载最新的安装脚本并用 <code>--update</code>（PowerShell：<code>-Update</code>）运行即可。它会从 <code>~/.config/opencode/opencode.jsonc</code> 读出你已有的密钥，不用再粘贴一次。</span></p>
     </div>
     <div class="twocol even">
       <div class="card">
-        <div class="label">macOS</div>
-        <p>Download the <code>.sh</code> file, open Terminal, then:</p>
+        <div class="label" data-en="macOS" data-zh="macOS">macOS</div>
+        <p><span data-lang="en">Download the <code>.sh</code> file, open Terminal, then:</span><span data-lang="zh">下载 <code>.sh</code> 文件，打开终端，然后：</span></p>
         <pre><code id="cmd-sh-update">cd ~/Downloads   # or wherever the file is
 chmod +x mtplx-client-install.sh
 ./mtplx-client-install.sh --update</code></pre>
-        <button class="btn small copy" data-target="cmd-sh-update">Copy</button>
+        <button class="btn small copy" data-target="cmd-sh-update" data-en="Copy" data-zh="复制">Copy</button>
       </div>
       <div class="card">
-        <div class="label">Windows</div>
-        <p>Download the <code>.ps1</code> file, open PowerShell, then:</p>
+        <div class="label" data-en="Windows" data-zh="Windows">Windows</div>
+        <p><span data-lang="en">Download the <code>.ps1</code> file, open PowerShell, then:</span><span data-lang="zh">下载 <code>.ps1</code> 文件，打开 PowerShell，然后：</span></p>
         <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
 .\mtplx-client-install.ps1 -Update</code></pre>
-        <button class="btn small copy" data-target="cmd-win-update">Copy</button>
-        <p class="sub">If Windows says the script “is not digitally signed”, run
+        <button class="btn small copy" data-target="cmd-win-update" data-en="Copy" data-zh="复制">Copy</button>
+        <p class="sub"><span data-lang="en">If Windows says the script “is not digitally signed”, run
         <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
         from the internet are blocked by default), or run it once with
-        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</p>
+        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</span><span data-lang="zh">如果 Windows 提示脚本“没有数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>（从网上下载的文件默认被阻止），或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code> 运行一次。</span></p>
       </div>
     </div>
     <div class="card">
-      <p>The installer installs Tailscale and OpenCode (and, on Windows, Python if it is missing), adds the MTPLX
+      <p><span data-lang="en">The installer installs Tailscale and OpenCode (and, on Windows, Python if it is missing), adds the MTPLX
       providers your key can use, plus the host-side image, video and 3D plugins, the host’s ComfyUI
       workflows, and the opt-in <b>resumable chat</b> commands (<code>/resumable on|off|status</code>:
       a reply keeps being written on the host if your connection drops; <code>/background</code>: finish it
@@ -249,12 +258,12 @@ chmod +x mtplx-client-install.sh
       <code>-Fresh</code> for a clean MTPLX-only config, or omit it to merge
       into your existing config. Re-run it any time to repair or to pick up
       models the host has added. It discovers the model list from the host,
-      so you don't need to do anything unless the config changed.</p>
+      so you don't need to do anything unless the config changed.</span><span data-lang="zh">安装脚本会装上 Tailscale 和 OpenCode（Windows 上如果缺 Python 也会装），把你的密钥能用的 MTPLX 提供方、主机侧的图像/视频/3D 插件、主机的 ComfyUI 工作流，以及可选的<b>可恢复聊天</b>命令（<code>/resumable on|off|status</code>：连接断了，回复仍在主机上继续写；<code>/background</code>：你走开时把它跑完；Esc 停止）写进你的 OpenCode 配置，并验证连接。用 <code>--fresh</code> / <code>-Fresh</code> 得到一份只含 MTPLX 的干净配置；不加则合并进你已有的配置。随时可以重跑来修复，或获取主机新加的模型。模型列表是从主机发现的，所以除非配置变了，你什么都不用做。</span></p>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">4</span>Chat</h2></header>
-      <p>Run <code>opencode</code> in a new terminal. It starts on Qwen4 35B-A3B
+      <header><h2><span class="step">4</span><span data-en="Chat" data-zh="聊天">Chat</span></h2></header>
+      <p><span data-lang="en">Run <code>opencode</code> in a new terminal. It starts on Qwen4 35B-A3B
       OpenUncensored if your key has the restricted class, otherwise on Qwen4 35B-A3B, which
       every key can use;
       switch models with <code>/models</code>. The first message after a model has
@@ -262,12 +271,12 @@ chmod +x mtplx-client-install.sh
       show a 503; later requests are fast. You can also
       ask for an image or a short clip: <code>generate_image</code> takes ~30 s plus
       queue wait, but a <strong>5-second video takes 2–2.5 hours</strong>, so keep
-      the session open and confirm before firing one.</p>
+      the session open and confirm before firing one.</span><span data-lang="zh">在新终端里运行 <code>opencode</code>。如果你的密钥有所限权限，它默认使用 Qwen4 35B-A3B OpenUncensored，否则使用每个密钥都能用的 Qwen4 35B-A3B；用 <code>/models</code> 切换模型。模型闲置后的第一条消息要等它加载（默认模型约 54 GB），可能显示 503；之后的请求就快了。你也可以要一张图或一段小视频：<code>generate_image</code> 约 30 秒加排队时间，但一段 <strong>5 秒视频要 2–2.5 小时</strong>，所以保持会话开着，发起前先确认。</span></p>
     </div>
 
     <div class="card">
-      <header><h2><span class="step">5</span>Optional: let Claude and other agents use the host</h2></header>
-      <p>The <b>task server</b> lets another AI agent, such as Claude, Codex or anything else that
+      <header><h2><span class="step">5</span><span data-en="Optional: let Claude and other agents use the host" data-zh="可选：让 Claude 和其他代理使用主机">Optional: let Claude and other agents use the host</span></h2></header>
+      <p><span data-lang="en">The <b>task server</b> lets another AI agent, such as Claude, Codex or anything else that
       speaks MCP, hand a task to an agent that runs on these models. By default that is a full
       <b>OpenCode agent</b> working on the host: it can run commands (python, git, curl), write files in
       its own scratch folder, and search and read the web. If your key has the restricted class, it can also run the
@@ -275,30 +284,30 @@ chmod +x mtplx-client-install.sh
       it made. It runs in a locked-down sandbox, so it cannot see your files or anyone else's: the
       agent that sends the task includes what it needs. Tasks keep running if the agent disconnects,
       and the results are locked to your key and deleted after 48 hours. It does not need the
-      installer: just the URL and your key.</p>
+      installer: just the URL and your key.</span><span data-lang="zh"><b>任务服务器</b>让别的 AI 代理——比如 Claude、Codex 或任何会说 MCP 的——把一个任务交给跑在这些模型上的代理。默认是一个完整的 <b>OpenCode 代理</b>在主机上干活：它能运行命令（python、git、curl），在自己的草稿文件夹里写文件，还能搜索和阅读网页。如果你的密钥有所限权限，它还能跑主机的 ComfyUI 工作流（图片、编辑、放大、视频、音频）。干完它把答案和做出的文件发回来。它跑在封闭的沙盒里，看不到你的文件或别人的文件：发任务的代理会把需要的东西带上。代理断开连接任务也会继续跑，结果用你的密钥上锁，48 小时后删除。它不需要安装脚本：只要这个 URL 和你的密钥。</span></p>
       <pre><code>https://mtplx-host.taild96075.ts.net/tasks/mcp</code></pre>
     </div>
     <div class="twocol even">
       <div class="card">
-        <div class="label">Claude Code</div>
-        <p>In a terminal (it uses the key you pasted above):</p>
+        <div class="label" data-en="Claude Code" data-zh="Claude Code">Claude Code</div>
+        <p><span data-lang="en">In a terminal (it uses the key you pasted above):</span><span data-lang="zh">在终端里（它会使用你上面粘贴的密钥）：</span></p>
         <pre><code id="cmd-claude"></code></pre>
-        <button class="btn small copy" data-target="cmd-claude">Copy</button>
+        <button class="btn small copy" data-target="cmd-claude" data-en="Copy" data-zh="复制">Copy</button>
       </div>
       <div class="card">
-        <div class="label">claude.ai and Claude Desktop</div>
-        <p>Settings → Connectors → <b>Add custom connector</b>. Paste the URL above, click
+        <div class="label" data-en="claude.ai and Claude Desktop" data-zh="claude.ai 与 Claude Desktop">claude.ai and Claude Desktop</div>
+        <p><span data-lang="en">Settings → Connectors → <b>Add custom connector</b>. Paste the URL above, click
         Add, then <b>Connect</b>. A page on the host asks for your key once; claude.ai gets a
-        sign-in token, not the key itself.</p>
-        <p class="sub">Other agents: a streamable-HTTP MCP server at the URL above, with the
+        sign-in token, not the key itself.</span><span data-lang="zh">Settings → Connectors → <b>Add custom connector</b>。粘贴上面的 URL，点 Add，再点 <b>Connect</b>。主机上的页面会问你要一次密钥；claude.ai 拿到的是登录令牌，不是密钥本身。</span></p>
+        <p class="sub"><span data-lang="en">Other agents: a streamable-HTTP MCP server at the URL above, with the
         header <code>Authorization: Bearer</code> and your key, or OAuth sign-in. Details in
-        <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>.</p>
+        <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>.</span><span data-lang="zh">其他代理：上面 URL 上的 streamable-HTTP MCP 服务器，带 <code>Authorization: Bearer</code> 头和你的密钥，或用 OAuth 登录。详见 <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>。</span></p>
       </div>
     </div>
 
     <div class="card">
-      <header><h2>Troubleshooting</h2></header>
-      <p>“NeedsLogin” or “Could not connect” → open the Tailscale app and log
+      <header><h2 data-en="Troubleshooting" data-zh="排障">Troubleshooting</h2></header>
+      <p><span data-lang="en">“NeedsLogin” or “Could not connect” → open the Tailscale app and log
       in. 401 key rejected → ask the admin to <code>key rm</code> then
       <code>key add</code> you, and re-run the installer with the new key.
       503 on model requests → the router is busy or loading a model; wait
@@ -307,235 +316,235 @@ chmod +x mtplx-client-install.sh
       “Not allowed to use model” on a model you used before → it may have been
       retired: re-run the installer with <code>--update</code>, which removes it.
       <code>/resumable</code> answers in a red error-style box → that is
-      normal: OpenCode has no quieter way for a plugin to reply.</p>
+      normal: OpenCode has no quieter way for a plugin to reply.</span><span data-lang="zh">“NeedsLogin” 或 “Could not connect” → 打开 Tailscale 应用并登录。401 密钥被拒 → 请管理员 <code>key rm</code> 后再 <code>key add</code> 你，并用新密钥重跑安装脚本。模型请求返回 503 → 路由器正忙或在加载模型；等一下再试。ComfyUI 工具说 “unauthorized” → 你的配置早于 ComfyUI 登录：用 <code>--update</code> 重跑安装脚本。以前用过的模型提示 “Not allowed to use model” → 它可能已退役：用 <code>--update</code> 重跑安装脚本，它会把它移除。<code>/resumable</code> 用红色错误框回复 → 这是正常的：OpenCode 没有给插件更安静的回复渠道。</span></p>
     </div>
   </section>
 
   <!-- ============ HOW IT WORKS ============ -->
   <section class="panel" id="panel-learn" hidden>
-    <div class="top"><h1>How it works</h1><div class="range">a hands-on tour, about five minutes</div></div>
+    <div class="top"><h1 data-en="How it works" data-zh="工作原理">How it works</h1><div class="range" data-en="a hands-on tour, about five minutes" data-zh="动手导览，约五分钟">a hands-on tour, about five minutes</div></div>
 
     <div class="card">
-      <header><h2>One Mac, many models</h2></header>
-      <p>Everything on this site runs on a single laptop-class Mac with 128 GB of memory. Language models are big: each one has to sit in that memory to answer, and several friends want different models at the same time. Most of this system exists to share that one pool of memory fairly, so that nobody’s request breaks someone else’s. Tap and drag the pieces below to see how.</p>
+      <header><h2 data-en="One Mac, many models" data-zh="一台 Mac，很多模型">One Mac, many models</h2></header>
+      <p data-en="Everything on this site runs on a single laptop-class Mac with 128 GB of memory. Language models are big: each one has to sit in that memory to answer, and several friends want different models at the same time. Most of this system exists to share that one pool of memory fairly, so that nobody’s request breaks someone else’s. Tap and drag the pieces below to see how." data-zh="这个网站的一切都跑在一台 128 GB 内存的笔记本级 Mac 上。语言模型很大：每个模型都得待在那块内存里才能回答，而好几个朋友想同时用不同的模型。这套系统的大部分存在，就是为了公平地共享那一份内存，让谁请求都不挤掉别人。点一点、拖一拖下面的部件，看看是怎么做到的。">Everything on this site runs on a single laptop-class Mac with 128 GB of memory. Language models are big: each one has to sit in that memory to answer, and several friends want different models at the same time. Most of this system exists to share that one pool of memory fairly, so that nobody’s request breaks someone else’s. Tap and drag the pieces below to see how.</p>
     </div>
 
     <div class="card">
-      <header><h2>The parts, and where each one lives</h2><div class="lede">Tap a part to see what it does, which machine it runs on, and where to watch it on this site.</div></header>
+      <header><h2 data-en="The parts, and where each one lives" data-zh="各个部件，以及它们在哪">The parts, and where each one lives</h2><div class="lede" data-en="Tap a part to see what it does, which machine it runs on, and where to watch it on this site." data-zh="点一个部件，看它做什么、跑在哪台机器上、在这个网站的哪里能看到它。">Tap a part to see what it does, which machine it runs on, and where to watch it on this site.</div></header>
       <div id="learn-map"></div>
     </div>
 
     <div class="card">
-      <header><h2>Follow one request</h2><div class="lede">From pressing enter to the log line, step by step.</div></header>
+      <header><h2 data-en="Follow one request" data-zh="跟着一个请求走一遍">Follow one request</h2><div class="lede" data-en="From pressing enter to the log line, step by step." data-zh="从按下回车到日志出现，一步一步。">From pressing enter to the log line, step by step.</div></header>
       <div id="learn-journey"></div>
     </div>
 
     <div class="card">
-      <header><h2>The memory budget</h2><div class="lede">The router may use 100 GB of the Mac’s 128 GB for models; the rest is left for macOS and everything else. Send requests and watch it make room, keep order and say no.</div></header>
+      <header><h2 data-en="The memory budget" data-zh="内存预算">The memory budget</h2><div class="lede" data-en="The router may use 100 GB of the Mac’s 128 GB for models; the rest is left for macOS and everything else. Send requests and watch it make room, keep order and say no." data-zh="路由器最多拿这台 Mac 128 GB 中的 100 GB 给模型；其余留给 macOS 和其他一切。发几个请求，看它怎么腾地方、怎么排队、怎么拒绝。">The router may use 100 GB of the Mac’s 128 GB for models; the rest is left for macOS and everything else. Send requests and watch it make room, keep order and say no.</div></header>
       <div id="learn-memory"></div>
     </div>
 
     <div class="card">
-      <header><h2>What a conversation costs</h2><div class="lede">Besides the model itself, every request reserves memory that grows with how much text is in the conversation.</div></header>
+      <header><h2 data-en="What a conversation costs" data-zh="一段对话要花多少">What a conversation costs</h2><div class="lede" data-en="Besides the model itself, every request reserves memory that grows with how much text is in the conversation." data-zh="除了模型本身，每个请求还会预留内存，对话里的文本越多，预留得越多。">Besides the model itself, every request reserves memory that grows with how much text is in the conversation.</div></header>
       <div id="learn-context"></div>
     </div>
 
     <div class="card">
-      <header><h2>Why the first word can be slow</h2><div class="lede">A model first reads everything it was sent, then writes. Reading a long conversation from scratch takes a while; a follow-up is quick because the server remembers it.</div></header>
+      <header><h2 data-en="Why the first word can be slow" data-zh="为什么第一个字可能很慢">Why the first word can be slow</h2><div class="lede" data-en="A model first reads everything it was sent, then writes. Reading a long conversation from scratch takes a while; a follow-up is quick because the server remembers it." data-zh="模型要先读完收到的全部内容，然后才开始写。长对话从头读一遍要花时间；追问很快，因为服务器记得前面的内容。">A model first reads everything it was sent, then writes. Reading a long conversation from scratch takes a while; a follow-up is quick because the server remembers it.</div></header>
       <div id="learn-speed"></div>
     </div>
 
     <div class="card">
-      <header><h2>Images, video and 3D</h2><div class="lede">These are jobs, not chats, and they are much heavier.</div></header>
+      <header><h2 data-en="Images, video and 3D" data-zh="图像、视频与 3D">Images, video and 3D</h2><div class="lede" data-en="These are jobs, not chats, and they are much heavier." data-zh="这些是任务，不是聊天，而且重得多。">These are jobs, not chats, and they are much heavier.</div></header>
       <div class="cast">
-        <div class="cast-i"><b>Image</b><span class="muted small">about 20–30 s once running</span><p>Draws a picture from a description, or edits pictures you give it. Needs about 52 GB set aside while it runs.</p></div>
-        <div class="cast-i"><b>3D</b><span class="muted small">about 1–2.5 min</span><p>Turns one picture into a 3D model file. Needs 24–37 GB, depending on the quality you choose.</p></div>
-        <div class="cast-i"><b>ComfyUI workflows</b><span class="muted small">about half a minute to several minutes</span><p>Sean’s kit of extra image, edit, upscale, audio and video workflows. Sets aside 32 GB (64 GB for video) and keeps it between jobs for up to 10 minutes so the next one starts warm, but gives it back within seconds if anything else needs the memory.</p></div>
-        <div class="cast-i"><b>Image review</b><span class="muted small">seconds if a vision model is loaded</span><p>One of the host’s vision models looks at a picture and writes what it sees. Not a job: it uses a chat model that can see, preferring one that is already loaded (usually the one you are chatting with), else Qwen4 OpenUncensored (54 GB).</p></div>
-        <div class="cast-i"><b>Video</b><span class="muted small">a 5-second clip takes 2–2.5 hours</span><p>The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs.</p></div>
+        <div class="cast-i"><b data-en="Image" data-zh="图像生成">Image</b><span class="muted small" data-en="about 20–30 s once running" data-zh="跑起来后约 20–30 秒">about 20–30 s once running</span><p data-en="Draws a picture from a description, or edits pictures you give it. Needs about 52 GB set aside while it runs." data-zh="根据描述画图，或编辑你给的图片。运行期间需要预留约 52 GB。">Draws a picture from a description, or edits pictures you give it. Needs about 52 GB set aside while it runs.</p></div>
+        <div class="cast-i"><b data-en="3D" data-zh="3D 生成">3D</b><span class="muted small" data-en="about 1–2.5 min" data-zh="约 1–2.5 分钟">about 1–2.5 min</span><p data-en="Turns one picture into a 3D model file. Needs 24–37 GB, depending on the quality you choose." data-zh="把一张图片变成 3D 模型文件。看你选的质量，需要 24–37 GB。">Turns one picture into a 3D model file. Needs 24–37 GB, depending on the quality you choose.</p></div>
+        <div class="cast-i"><b data-en="ComfyUI workflows" data-zh="ComfyUI 工作流">ComfyUI workflows</b><span class="muted small" data-en="about half a minute to several minutes" data-zh="约半分钟到几分钟">about half a minute to several minutes</span><p data-en="Sean’s kit of extra image, edit, upscale, audio and video workflows. Sets aside 32 GB (64 GB for video) and keeps it between jobs for up to 10 minutes so the next one starts warm, but gives it back within seconds if anything else needs the memory." data-zh="Sean 的额外图像、编辑、放大、音频和视频工作流套件。预留 32 GB（视频 64 GB），并在任务之间保留最多 10 分钟，让下一个任务热启动；但只要别的任务需要内存，几秒内就还回去。">Sean’s kit of extra image, edit, upscale, audio and video workflows. Sets aside 32 GB (64 GB for video) and keeps it between jobs for up to 10 minutes so the next one starts warm, but gives it back within seconds if anything else needs the memory.</p></div>
+        <div class="cast-i"><b data-en="Image review" data-zh="图片审看">Image review</b><span class="muted small" data-en="seconds if a vision model is loaded" data-zh="视觉模型已加载时只需几秒">seconds if a vision model is loaded</span><p data-en="One of the host’s vision models looks at a picture and writes what it sees. Not a job: it uses a chat model that can see, preferring one that is already loaded (usually the one you are chatting with), else Qwen4 OpenUncensored (54 GB)." data-zh="主机的某个视觉模型看一张图片，写下它看到的内容。不是任务：它用一个能看图的聊天模型，优先选已加载的那个（通常就是你正在聊的），否则用 Qwen4 OpenUncensored（54 GB）。">One of the host’s vision models looks at a picture and writes what it sees. Not a job: it uses a chat model that can see, preferring one that is already loaded (usually the one you are chatting with), else Qwen4 OpenUncensored (54 GB).</p></div>
+        <div class="cast-i"><b data-en="Video" data-zh="视频生成">Video</b><span class="muted small" data-en="a 5-second clip takes 2–2.5 hours" data-zh="5 秒的片段要 2–2.5 小时">a 5-second clip takes 2–2.5 hours</span><p data-en="The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs." data-zh="遥遥领先的最重一个：约 92 GB，而且全程占着内存，所以它运行时聊天模型要么等待、要么被停掉。">The heaviest by far: about 92 GB, and it keeps the memory for the whole time, so chat models wait or are stopped while it runs.</p></div>
       </div>
-      <p class="muted small" style="margin-top:.8rem">Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way.</p>
-      <div class="btns" style="margin-top:.7rem"><button type="button" class="btn" data-goto="media">Images, video &amp; 3D: how each tool works, and which model gets picked</button></div>
+      <p class="muted small" style="margin-top:.8rem" data-en="Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way." data-zh="媒体任务一次只跑一个。试试上面的内存预算：在大模型加载着的时候发起一个任务，看谁让路。">Only one media job runs at a time. Try it in the memory budget above: start a job while a big model is loaded and see which one gives way.</p>
+      <div class="btns" style="margin-top:.7rem"><button type="button" class="btn" data-goto="media" data-en="Images, video &amp; 3D: how each tool works, and which model gets picked" data-zh="图像、视频与 3D：每个工具怎么用，会选哪个模型">Images, video &amp; 3D: how each tool works, and which model gets picked</button></div>
     </div>
 
     <div class="card">
-      <header><h2>The models today</h2><div class="lede">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
+      <header><h2 data-en="The models today" data-zh="当前的模型阵容">The models today</h2><div class="lede" data-en="Sizes are what the router reserves for the weights. The lineup changes over time." data-zh="大小是路由器为权重预留的内存。阵容会变。">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
       <div class="cast">
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i>Qwen4 35B-A3B OpenUncensored</b><span class="muted small">54 GB · 448k window · <span class="acc acc-r">restricted</span> · the default</span><p>The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i>Qwen4 35B-A3B</b><span class="muted small">58 GB · 448k window · <span class="acc acc-e">everyone</span></span><p>The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i>Qwen4 35B-A3B OpenUncensored 8-bit</b><span class="muted small">68 GB · 448k window · <span class="acc acc-r">restricted</span></span><p>The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i>Inkling 2 Mini</b><span class="muted small">34.5 GB · 192k window · <span class="acc acc-e">everyone</span></span><p>A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen35u)"></i>Qwen3.5 9B Uncensored · fast lane</b><span class="muted small">9 GB · 64k window · <span class="acc acc-r">restricted</span> · always loaded</span><p>A small refusal-removed Qwen3.5 that stays loaded next to everything else. Its requests skip the queue, so it starts within seconds even when the big models are busy. It steps aside when a big job needs its memory. Good for quick questions and simple jobs, weaker than the big models on hard problems, and it reads text only.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored</span></b><span class="muted small"><span data-lang="en">54 GB · 448k window · <span class="acc acc-r">restricted</span> · the default</span><span data-lang="zh">54 GB · 448k 上下文 · <span class="acc acc-r">受限</span> · 默认</span></span><p data-en="The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images." data-zh="OpenUncensored 团队去掉拒绝行为的 Qwen4，6-bit 版本。你的密钥有所限权限时，OpenCode 默认用它。它能看图。">The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i><span data-lang="en">Qwen4 35B-A3B</span><span data-lang="zh">Qwen4 35B-A3B</span></b><span class="muted small"><span data-lang="en">58 GB · 448k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">58 GB · 448k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images." data-zh="第一个开放的 Qwen4 模型：每个词只有约 30 亿参数在工作，外加一个读文本极快的检索技巧。所有密钥都能用；如果你的密钥用不了默认模型，OpenCode 就以它启动。它能看图。">The first open Qwen4 model: only about 3 billion parameters work per word, plus a retrieval trick that reads text very fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored 8-bit</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored 8-bit</span></b><span class="muted small"><span data-lang="en">68 GB · 448k window · <span class="acc acc-r">restricted</span></span><span data-lang="zh">68 GB · 448k 上下文 · <span class="acc acc-r">受限</span></span></span><p data-en="The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images." data-zh="同一个 OpenUncensored Qwen4 的 8-bit 重制版：更重，更接近原始权重，也稍慢一点。它能看图。">The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i><span data-lang="en">Inkling 2 Mini</span><span data-lang="zh">Inkling 2 Mini</span></b><span class="muted small"><span data-lang="en">34.5 GB · 192k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">34.5 GB · 192k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs." data-zh="推理模型：它会先把问题想一遍，所以简短的回答也要等一会儿才开始。大多数任务都能和它并存。">A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen35u)"></i><span data-lang="en">Qwen3.5 9B Uncensored · fast lane</span><span data-lang="zh">Qwen3.5 9B Uncensored · 快速通道</span></b><span class="muted small"><span data-lang="en">9 GB · 64k window · <span class="acc acc-r">restricted</span> · always loaded</span><span data-lang="zh">9 GB · 64k 上下文 · <span class="acc acc-r">受限</span> · 常驻加载</span></span><p data-en="A small refusal-removed Qwen3.5 that stays loaded next to everything else. Its requests skip the queue, so it starts within seconds even when the big models are busy. It steps aside when a big job needs its memory. Good for quick questions and simple jobs, weaker than the big models on hard problems, and it reads text only." data-zh="去掉拒绝行为的小号 Qwen3.5，一直加载着和别的模型并存。它的请求可以插队，所以大模型再忙它也能几秒内开始。大任务需要内存时它会给让位。适合快速提问和简单任务，难题上不如大模型，而且只读文本。">A small refusal-removed Qwen3.5 that stays loaded next to everything else. Its requests skip the queue, so it starts within seconds even when the big models are busy. It steps aside when a big job needs its memory. Good for quick questions and simple jobs, weaker than the big models on hard problems, and it reads text only.</p></div>
       </div>
-      <h3 class="retired-h">Retired</h3>
-      <p class="muted small" style="margin:.2rem 0 .6rem">No longer offered to user keys. Re-run the installer with <code>--update</code> if your OpenCode still lists one.</p>
+      <h3 class="retired-h" data-en="Retired" data-zh="已退役">Retired</h3>
+      <p class="muted small" style="margin:.2rem 0 .6rem"><span data-lang="en">No longer offered to user keys. Re-run the installer with <code>--update</code> if your OpenCode still lists one.</span><span data-lang="zh">不再提供给用户密钥。如果你的 OpenCode 里还列着一个，用 <code>--update</code> 重跑安装脚本。</span></p>
       <div class="cast retired">
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4u)"></i>Qwen4 35B-A3B Uncensored</b><span class="muted small">38 GB · 448k window · <span class="acc acc-x">retired</span></span><p>An “ablated” Qwen4 with its refusal behaviour dialled down. Replaced by Qwen4 OpenUncensored.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i>Flash-Next Uncensored</b><span class="muted small">71.5 GB · 256k window · <span class="acc acc-x">retired</span></span><p>A Flash-Next variant with a very long window that could also look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i>Flash-Next 125B</b><span class="muted small">87 GB · 96k window · <span class="acc acc-x">retired</span></span><p>The largest. It needed nearly the whole budget, so loading it stopped the other models.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i>Qwen3.5 9B</b><span class="muted small">17 GB · 128k window · <span class="acc acc-x">retired</span></span><p>Small and quick, for light questions.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i>Qwen3.6 35B-A3B</b><span class="muted small">38.5 GB · 256k window · <span class="acc acc-x">retired</span></span><p>A “mixture of experts” that thought before it answered.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i>Qwen3.8 27B</b><span class="muted small">37 GB · 128k window · <span class="acc acc-x">retired</span></span><p>A denser model that read long prompts slowly.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4u)"></i><span data-lang="en">Qwen4 35B-A3B Uncensored</span><span data-lang="zh">Qwen4 35B-A3B Uncensored</span></b><span class="muted small"><span data-lang="en">38 GB · 448k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">38 GB · 448k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="An “ablated” Qwen4 with its refusal behaviour dialled down. Replaced by Qwen4 OpenUncensored." data-zh="一个“消融”过的 Qwen4，拒绝行为被调低了。已被 Qwen4 OpenUncensored 取代。">An “ablated” Qwen4 with its refusal behaviour dialled down. Replaced by Qwen4 OpenUncensored.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-sushi)"></i><span data-lang="en">Flash-Next Uncensored</span><span data-lang="zh">Flash-Next Uncensored</span></b><span class="muted small"><span data-lang="en">71.5 GB · 256k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">71.5 GB · 256k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="A Flash-Next variant with a very long window that could also look at images." data-zh="一个窗口非常长的 Flash-Next 变体，也能看图。">A Flash-Next variant with a very long window that could also look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-flashnext)"></i><span data-lang="en">Flash-Next 125B</span><span data-lang="zh">Flash-Next 125B</span></b><span class="muted small"><span data-lang="en">87 GB · 96k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">87 GB · 96k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="The largest. It needed nearly the whole budget, so loading it stopped the other models." data-zh="最大的一个。它几乎要占满整个预算，加载它时其他模型都得停。">The largest. It needed nearly the whole budget, so loading it stopped the other models.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-9b)"></i><span data-lang="en">Qwen3.5 9B</span><span data-lang="zh">Qwen3.5 9B</span></b><span class="muted small"><span data-lang="en">17 GB · 128k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">17 GB · 128k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="Small and quick, for light questions." data-zh="小而快，适合轻量问题。">Small and quick, for light questions.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-35b)"></i><span data-lang="en">Qwen3.6 35B-A3B</span><span data-lang="zh">Qwen3.6 35B-A3B</span></b><span class="muted small"><span data-lang="en">38.5 GB · 256k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">38.5 GB · 256k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="A “mixture of experts” that thought before it answered." data-zh="一个“混合专家”模型，回答前会先思考。">A “mixture of experts” that thought before it answered.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-27b)"></i><span data-lang="en">Qwen3.8 27B</span><span data-lang="zh">Qwen3.8 27B</span></b><span class="muted small"><span data-lang="en">37 GB · 128k window · <span class="acc acc-x">retired</span></span><span data-lang="zh">37 GB · 128k 上下文 · <span class="acc acc-x">已退役</span></span></span><p data-en="A denser model that read long prompts slowly." data-zh="一个更稠密的模型，读长提示词很慢。">A denser model that read long prompts slowly.</p></div>
       </div>
     </div>
 
     <div class="card">
-      <header><h2>Words you will meet</h2></header>
-      <details><summary>Token</summary><p>A piece of text, a bit under a word on average; a long word like “tokenization” is often two or three. Models read and write in tokens, and sizes and speeds are measured in them.</p></details>
-      <details><summary>Context window</summary><p>The most tokens a model can look at in one conversation: your messages, its answers and any files or tool output. Past it, the model cannot continue the same conversation.</p></details>
-      <details><summary>Prefill and decode</summary><p>Prefill is the model reading your conversation. Decode is it writing the answer, one token at a time. Prefill is fast per token but there may be a lot to read; decode is slower per token.</p></details>
-      <details><summary>KV cache (“conversation memory”)</summary><p>Numbers the model keeps for every token it has read so it does not re-read the whole conversation for each new word. It is the part of memory that grows with conversation length.</p></details>
-      <details><summary>Prompt reuse</summary><p>When a follow-up starts with the same text as a recent request, the server skips re-reading that part. Follow-ups in a long session can be ten to a hundred times faster than the first message.</p></details>
-      <details><summary>Eviction</summary><p>Stopping a loaded model to free its memory. The router evicts the model that was used longest ago, and only one that is not answering anyone. An idle model is also stopped after 15 minutes, except the fast lane, which stays loaded and is the first to go when memory is needed.</p></details>
-      <details><summary>Lease</summary><p>A temporary claim on memory. Image, video, 3D and ComfyUI jobs take a lease before they start and give it back when they finish. ComfyUI may keep its lease between jobs for up to 10 minutes, marked idle, and hands it back within seconds when a chat or another job is waiting.</p></details>
-      <details><summary>Quantization</summary><p>Storing a model’s numbers with fewer bits (for example 8 or 4 instead of 16), so it takes a half to a quarter of the memory for a small loss in quality. That is how a 125-billion-parameter model fits in 87 GB.</p></details>
-      <details><summary>First-in, first-out (FIFO)</summary><p>Requests are served in the order they arrive, no matter who sent them. A request that needs a model that is still loading can make the ones behind it wait.</p></details>
-      <details><summary>Fast lane</summary><p>The one exception to first-in, first-out. A small model stays loaded, and its requests may go ahead of the line, but only into memory that the request at the front does not need. When a bigger job is short of memory, the fast lane takes no new requests and is unloaded first. It comes back once nothing big is waiting.</p></details>
+      <header><h2 data-en="Words you will meet" data-zh="你会遇到的词">Words you will meet</h2></header>
+      <details><summary data-en="Token" data-zh="Token">Token</summary><p data-en="A piece of text, a bit under a word on average; a long word like “tokenization” is often two or three. Models read and write in tokens, and sizes and speeds are measured in them." data-zh="文本的一小块，平均比一个词略短；“tokenization”这样的长词常常要两三个。模型按 token 读写，大小和速度也以 token 计。">A piece of text, a bit under a word on average; a long word like “tokenization” is often two or three. Models read and write in tokens, and sizes and speeds are measured in them.</p></details>
+      <details><summary data-en="Context window" data-zh="上下文窗口">Context window</summary><p data-en="The most tokens a model can look at in one conversation: your messages, its answers and any files or tool output. Past it, the model cannot continue the same conversation." data-zh="一次对话里模型最多能看多少 token：你的消息、它的回答、附加的文件或工具输出。超过之后，模型就没法接着同一段对话了。">The most tokens a model can look at in one conversation: your messages, its answers and any files or tool output. Past it, the model cannot continue the same conversation.</p></details>
+      <details><summary data-en="Prefill and decode" data-zh="预填充与解码">Prefill and decode</summary><p data-en="Prefill is the model reading your conversation. Decode is it writing the answer, one token at a time. Prefill is fast per token but there may be a lot to read; decode is slower per token." data-zh="预填充是模型读你的对话；解码是它逐个 token 地写答案。预填充按 token 算很快，但可能有很多要读；解码每个 token 较慢。">Prefill is the model reading your conversation. Decode is it writing the answer, one token at a time. Prefill is fast per token but there may be a lot to read; decode is slower per token.</p></details>
+      <details><summary data-en="KV cache (“conversation memory”)" data-zh="KV 缓存（“对话记忆”）">KV cache (“conversation memory”)</summary><p data-en="Numbers the model keeps for every token it has read so it does not re-read the whole conversation for each new word. It is the part of memory that grows with conversation length." data-zh="模型为读过的每个 token 记下的数字，这样每个新词就不必重读整段对话。它是随对话长度增长的内存部分。">Numbers the model keeps for every token it has read so it does not re-read the whole conversation for each new word. It is the part of memory that grows with conversation length.</p></details>
+      <details><summary data-en="Prompt reuse" data-zh="提示词复用">Prompt reuse</summary><p data-en="When a follow-up starts with the same text as a recent request, the server skips re-reading that part. Follow-ups in a long session can be ten to a hundred times faster than the first message." data-zh="当追问的开头和最近的某个请求相同时，服务器跳过重读那部分。长会话里的追问可以比第一条消息快十倍到一百倍。">When a follow-up starts with the same text as a recent request, the server skips re-reading that part. Follow-ups in a long session can be ten to a hundred times faster than the first message.</p></details>
+      <details><summary data-en="Eviction" data-zh="逐出">Eviction</summary><p data-en="Stopping a loaded model to free its memory. The router evicts the model that was used longest ago, and only one that is not answering anyone. An idle model is also stopped after 15 minutes, except the fast lane, which stays loaded and is the first to go when memory is needed." data-zh="停掉一个已加载的模型，腾出它的内存。路由器逐出最久没用的那个，而且只逐出没在回答任何人的。闲置模型 15 分钟后也会被停掉，快速通道除外——它常驻加载，内存不够时第一个让位。">Stopping a loaded model to free its memory. The router evicts the model that was used longest ago, and only one that is not answering anyone. An idle model is also stopped after 15 minutes, except the fast lane, which stays loaded and is the first to go when memory is needed.</p></details>
+      <details><summary data-en="Lease" data-zh="租约">Lease</summary><p data-en="A temporary claim on memory. Image, video, 3D and ComfyUI jobs take a lease before they start and give it back when they finish. ComfyUI may keep its lease between jobs for up to 10 minutes, marked idle, and hands it back within seconds when a chat or another job is waiting." data-zh="对内存的临时占用声明。图像、视频、3D 和 ComfyUI 任务开始前先拿租约，结束后还回去。ComfyUI 可能在任务之间保留租约最多 10 分钟（标记为闲置），有聊天或其他任务在等时几秒内就还。">A temporary claim on memory. Image, video, 3D and ComfyUI jobs take a lease before they start and give it back when they finish. ComfyUI may keep its lease between jobs for up to 10 minutes, marked idle, and hands it back within seconds when a chat or another job is waiting.</p></details>
+      <details><summary data-en="Quantization" data-zh="量化">Quantization</summary><p data-en="Storing a model’s numbers with fewer bits (for example 8 or 4 instead of 16), so it takes a half to a quarter of the memory for a small loss in quality. That is how a 125-billion-parameter model fits in 87 GB." data-zh="用更少的位存模型的数字（比如 8 位或 4 位而不是 16 位），只用一半甚至四分之一的内存，质量略降。一个 1250 亿参数的模型就是这样塞进 87 GB 的。">Storing a model’s numbers with fewer bits (for example 8 or 4 instead of 16), so it takes a half to a quarter of the memory for a small loss in quality. That is how a 125-billion-parameter model fits in 87 GB.</p></details>
+      <details><summary data-en="First-in, first-out (FIFO)" data-zh="先进先出（FIFO）">First-in, first-out (FIFO)</summary><p data-en="Requests are served in the order they arrive, no matter who sent them. A request that needs a model that is still loading can make the ones behind it wait." data-zh="请求按到达顺序服务，不管是谁发的。一个需要某个还在加载的模型的请求，会让排在它后面的也跟着等。">Requests are served in the order they arrive, no matter who sent them. A request that needs a model that is still loading can make the ones behind it wait.</p></details>
+      <details><summary data-en="Fast lane" data-zh="快速通道">Fast lane</summary><p data-en="The one exception to first-in, first-out. A small model stays loaded, and its requests may go ahead of the line, but only into memory that the request at the front does not need. When a bigger job is short of memory, the fast lane takes no new requests and is unloaded first. It comes back once nothing big is waiting." data-zh="先进先出唯一的例外。一个小模型常驻加载，它的请求可以插队，但只用队首请求不需要的内存。更大的任务缺内存时，快速通道不接新请求，而且最先被卸载。等大的都不在等了，它就回来。">The one exception to first-in, first-out. A small model stays loaded, and its requests may go ahead of the line, but only into memory that the request at the front does not need. When a bigger job is short of memory, the fast lane takes no new requests and is unloaded first. It comes back once nothing big is waiting.</p></details>
     </div>
 
     <div class="card">
-      <header><h2>See it for real</h2><div class="lede">Everything above is live on this site.</div></header>
+      <header><h2 data-en="See it for real" data-zh="亲眼看看">See it for real</h2><div class="lede" data-en="Everything above is live on this site." data-zh="上面的一切都是这个网站的实时数据。">Everything above is live on this site.</div></header>
       <div class="btns">
-        <button type="button" class="btn" data-goto="live">Live Status: the queue and memory right now</button>
-        <button type="button" class="btn" data-goto="stats">Usage Stats: who uses what, and how fast</button>
-        <button type="button" class="btn" data-goto="setup">Client Setup: connect your own OpenCode</button>
+        <button type="button" class="btn" data-goto="live" data-en="Live Status: the queue and memory right now" data-zh="实时状态：当前队列与内存">Live Status: the queue and memory right now</button>
+        <button type="button" class="btn" data-goto="stats" data-en="Usage Stats: who uses what, and how fast" data-zh="使用统计：谁在用什么，有多快">Usage Stats: who uses what, and how fast</button>
+        <button type="button" class="btn" data-goto="setup" data-en="Client Setup: connect your own OpenCode" data-zh="客户端设置：接入你自己的 OpenCode">Client Setup: connect your own OpenCode</button>
       </div>
     </div>
   </section>
 
   <section class="panel" id="panel-media" hidden>
-    <div class="top"><h1>Images, video &amp; 3D</h1><div class="range">how the generation tools work, about five minutes</div></div>
+    <div class="top"><h1 data-en="Images, video &amp; 3D" data-zh="图像、视频与 3D">Images, video &amp; 3D</h1><div class="range" data-en="how the generation tools work, about five minutes" data-zh="生成工具是怎么工作的，约五分钟">how the generation tools work, about five minutes</div></div>
 
     <div class="card">
-      <header><h2>Three kinds of job, one way of working</h2></header>
-      <p>Besides chatting, your agent can <b>draw pictures</b>, <b>make short videos</b>, <b>turn a picture into a 3D model</b>, run Sean’s <b>ComfyUI workflows</b>, and have a vision model <b>review a picture</b>. You do not call these yourself: you ask in plain words, and your agent (OpenCode) uses a tool. The work happens on the host Mac, then the finished file is saved on <b>your</b> computer.</p>
+      <header><h2 data-en="Three kinds of job, one way of working" data-zh="三种任务，一种用法">Three kinds of job, one way of working</h2></header>
+      <p><span data-lang="en">Besides chatting, your agent can <b>draw pictures</b>, <b>make short videos</b>, <b>turn a picture into a 3D model</b>, run Sean’s <b>ComfyUI workflows</b>, and have a vision model <b>review a picture</b>. You do not call these yourself: you ask in plain words, and your agent (OpenCode) uses a tool. The work happens on the host Mac, then the finished file is saved on <b>your</b> computer.</span><span data-lang="zh">除了聊天，你的代理还能<b>画图</b>、<b>做短视频</b>、<b>把图片变成 3D 模型</b>、跑 Sean 的 <b>ComfyUI 工作流</b>，以及让视觉模型<b>审看图片</b>。你不用自己调用：用大白话说出来就行，你的代理（OpenCode）会去用工具。活儿都在主机 Mac 上干，做完的文件保存到<b>你的</b>电脑上。</span></p>
       <div id="media-steps"></div>
-      <p class="muted small" style="margin-top:.8rem">These tools are in the “restricted” access class: your key has to have been given them. If a tool says you are not allowed, ask Lucky or Sourdough. Tags like <span class="bd live">live</span> mark what is running on the host today; anything still being built gets a <span class="bd soon">coming soon</span> tag.</p>
+      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">These tools are in the “restricted” access class: your key has to have been given them. If a tool says you are not allowed, ask Lucky or Sourdough. Tags like <span class="bd live">live</span> mark what is running on the host today; anything still being built gets a <span class="bd soon">coming soon</span> tag.</span><span data-lang="zh">这些工具属于“受限”访问级别：你的密钥必须先被开通。工具说你没权限时，找 Lucky 或 Sourdough。像 <span class="bd live">live</span> 这样的标签表示今天主机上在跑的；还在做的会标 <span class="bd soon">coming soon</span>。</span></p>
     </div>
 
     <div class="card">
-      <header><h2>Pick a tool</h2><div class="lede">What each one needs, what you get back, how long it takes, and what it does to the chat model you were using.</div></header>
+      <header><h2 data-en="Pick a tool" data-zh="挑一个工具">Pick a tool</h2><div class="lede" data-en="What each one needs, what you get back, how long it takes, and what it does to the chat model you were using." data-zh="每个需要什么、你会拿到什么、要多久，以及对你正在用的聊天模型有什么影响。">What each one needs, what you get back, how long it takes, and what it does to the chat model you were using.</div></header>
       <div id="media-tools"></div>
     </div>
 
     <div class="card">
-      <header><h2>Which model would your agent pick?</h2><div class="lede">Type what you would say. See the tool, model and settings an agent would likely choose, and why.</div></header>
+      <header><h2 data-en="Which model would your agent pick?" data-zh="你的代理会选哪个模型？">Which model would your agent pick?</h2><div class="lede" data-en="Type what you would say. See the tool, model and settings an agent would likely choose, and why." data-zh="打出你会说的话，看代理可能选的工具、模型和设置，以及为什么。">Type what you would say. See the tool, model and settings an agent would likely choose, and why.</div></header>
       <div id="media-router"></div>
       <details>
-        <summary>What your agent actually reads</summary>
-        <p>The choice is not made by the host. Each tool comes with a description, and the agent reasons from it. For images it reads, in short: <i>“H3 is the default: best quality and best at rendering text. Use qwen for fast drafts, many variations, or quick edits; it keeps compositions similar across seeds.”</i> For styles the host adds a one-line “use when” for each style, so the agent can match your wording to a style. The host never keyword-matches your prompt itself, which is why you can always override with a direct instruction.</p>
+        <summary data-en="What your agent actually reads" data-zh="你的代理实际读到的是什么">What your agent actually reads</summary>
+        <p><span data-lang="en">The choice is not made by the host. Each tool comes with a description, and the agent reasons from it. For images it reads, in short: <i>“H3 is the default: best quality and best at rendering text. Use qwen for fast drafts, many variations, or quick edits; it keeps compositions similar across seeds.”</i> For styles the host adds a one-line “use when” for each style, so the agent can match your wording to a style. The host never keyword-matches your prompt itself, which is why you can always override with a direct instruction.</span><span data-lang="zh">这个选择不是主机做的。每个工具都带一段描述，代理据此推理。图像工具的描述大意是：<i>“H3 是默认：质量最好、最擅长渲染文字。qwen 适合快速草稿、多方案对比或快速编辑；它跨 seed 的构图相近。”</i>对风格，主机会给每个风格加一句“何时使用”，让代理把你的措辞对上一个风格。主机自己从不按关键词匹配你的提示词，所以你总可以用直接的指令来覆盖。</span></p>
       </details>
     </div>
 
     <div class="card">
-      <header><h2>Styles (LoRAs)</h2><div class="lede">Small add-ons that give the fast model a look or a skill. These 11 are on the host now: each was checked for compatibility and test-rendered before it was switched on. Naming one (“use the anime style”) is enough.</div></header>
+      <header><h2 data-en="Styles (LoRAs)" data-zh="风格（LoRA）">Styles (LoRAs)</h2><div class="lede" data-en="Small add-ons that give the fast model a look or a skill. These 11 are on the host now: each was checked for compatibility and test-rendered before it was switched on. Naming one (“use the anime style”) is enough." data-zh="给快速模型加一种外观或技能的小插件。主机上现在开着这 11 个：每个都查过兼容性、试渲过才打开。说出名字（“用 anime 风格”）就够了。">Small add-ons that give the fast model a look or a skill. These 11 are on the host now: each was checked for compatibility and test-rendered before it was switched on. Naming one (“use the anime style”) is enough.</div></header>
       <div id="media-styles"></div>
       <details>
-        <summary>What about hands and feet?</summary>
-        <p>Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest candidates, the “Fix” styles, target the generic AI look but do not claim to fix anatomy, and they are not on the host. A fair test (the same prompts with the default model, the fast model, and the fast model with a negative prompt such as “missing fingers, badly drawn hands”) is still to be done. Today the default model is the safest bet.</p>
+        <summary data-en="What about hands and feet?" data-zh="手和脚怎么样？">What about hands and feet?</summary>
+        <p data-en="Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest candidates, the “Fix” styles, target the generic AI look but do not claim to fix anatomy, and they are not on the host. A fair test (the same prompts with the default model, the fast model, and the fast model with a negative prompt such as “missing fingers, badly drawn hands”) is still to be done. Today the default model is the safest bet." data-zh="每个图像模型都画不好手脚，而我们也没找到这个模型的专门手脚风格。最接近的候选是那些“Fix”风格：它们针对通用的 AI 感，但不声称修解剖结构，而且主机上没开。一个公平的对比（同样的提示词，分别用默认模型、快速模型、以及带“missing fingers, badly drawn hands”负向提示词的快速模型）还没做。今天最稳的选择还是默认模型。">Every image model struggles with them, and no hands-and-feet style exists for this model that we could find. The closest candidates, the “Fix” styles, target the generic AI look but do not claim to fix anatomy, and they are not on the host. A fair test (the same prompts with the default model, the fast model, and the fast model with a negative prompt such as “missing fingers, badly drawn hands”) is still to be done. Today the default model is the safest bet.</p>
       </details>
       <details>
-        <summary>Which styles are left out, and why</summary>
-        <p>Four wanted styles (a candid phone-snapshot look, a true 35 mm film texture, natural skin detail and colored pencil) are only published on a site that needs an account to download from; they can be added later by hand, and “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model already is the fast version), and so are adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself.</p>
+        <summary data-en="Which styles are left out, and why" data-zh="哪些风格没上，为什么">Which styles are left out, and why</summary>
+        <p data-en="Four wanted styles (a candid phone-snapshot look, a true 35 mm film texture, natural skin detail and colored pencil) are only published on a site that needs an account to download from; they can be added later by hand, and “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model already is the fast version), and so are adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself." data-zh="有四个想要的风格（随性的手机快照感、真正的 35 mm 胶片质感、自然皮肤细节和彩色铅笔）只发布在一个需要账号才能下载的网站里；以后可以手动加上，胶片感先用“Dot Film”顶着。加速类风格跳过了（快速模型本身就是快的版本），成人向的也跳过了。Qwen Image 和许多社区风格是研究或非商用发布，所以除非你自己查过某个风格的许可证，结果都当个人用途看待。">Four wanted styles (a candid phone-snapshot look, a true 35 mm film texture, natural skin detail and colored pencil) are only published on a site that needs an account to download from; they can be added later by hand, and “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model already is the fast version), and so are adult-oriented ones. Qwen Image and many community styles are released for research or non-commercial use, so treat results as personal-use unless you check a style’s licence yourself.</p>
       </details>
     </div>
 
     <div class="card">
-      <header><h2>The edit loop</h2><div class="lede">Pictures rarely come out right the first time. This is how an agent refines one, step by step.</div></header>
+      <header><h2 data-en="The edit loop" data-zh="编辑循环">The edit loop</h2><div class="lede" data-en="Pictures rarely come out right the first time. This is how an agent refines one, step by step." data-zh="图片很少一次就画对。代理是这样一步步改的。">Pictures rarely come out right the first time. This is how an agent refines one, step by step.</div></header>
       <div id="media-loop"></div>
       <details>
-        <summary>What is a seed?</summary>
-        <p>A seed is the random starting point of a picture. The host always picks one and tells you. The same words with the same seed give the same picture, so you can reproduce a result, or change one setting and compare fairly. A new seed gives a different take on the same idea.</p>
+        <summary data-en="What is a seed?" data-zh="什么是种子？">What is a seed?</summary>
+        <p data-en="A seed is the random starting point of a picture. The host always picks one and tells you. The same words with the same seed give the same picture, so you can reproduce a result, or change one setting and compare fairly. A new seed gives a different take on the same idea." data-zh="种子是一张图的随机起点。主机总会挑一个并告诉你。同样的文字加同样的种子得到同样的图，所以你可以复现一个结果，或者只改一个设置做公平对比。换个种子就是同一个想法的另一种演绎。">A seed is the random starting point of a picture. The host always picks one and tells you. The same words with the same seed give the same picture, so you can reproduce a result, or change one setting and compare fairly. A new seed gives a different take on the same idea.</p>
       </details>
     </div>
 
     <div class="card">
-      <header><h2>Taking turns</h2><div class="lede">One media job runs at a time. Here is how the line stays fair when someone queues a lot.</div></header>
+      <header><h2 data-en="Taking turns" data-zh="轮流来">Taking turns</h2><div class="lede" data-en="One media job runs at a time. Here is how the line stays fair when someone queues a lot." data-zh="媒体任务一次只跑一个。有人排了很多队时，队伍怎么保持公平。">One media job runs at a time. Here is how the line stays fair when someone queues a lot.</div></header>
       <div id="media-turns"></div>
     </div>
 
     <div class="card">
-      <header><h2>Chaining tools</h2><div class="lede">The tools hand files to each other by path, so one request can use several. ComfyUI results stay on the host and are passed as handles (<code>job:…</code>) instead; <code>review_image</code> takes those handles too.</div></header>
+      <header><h2 data-en="Chaining tools" data-zh="工具串联">Chaining tools</h2><div class="lede"><span data-lang="en">The tools hand files to each other by path, so one request can use several. ComfyUI results stay on the host and are passed as handles (<code>job:…</code>) instead; <code>review_image</code> takes those handles too.</span><span data-lang="zh">工具之间用路径互相传文件，所以一个请求可以串好几个。ComfyUI 的结果留在主机上，改用句柄（<code>job:…</code>）传递；<code>review_image</code> 也接受这种句柄。</span></div></header>
       <div id="media-pipes"></div>
     </div>
 
     <div class="card">
-      <header><h2>Good to know</h2></header>
-      <details><summary>Where do my files go?</summary><p>On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool (ComfyUI results: <code>~/.mtplx/comfy-out/</code>, via <code>comfy_download</code>), or wherever you ask. The host deletes a result 1 hour after you download it, or 48 hours after it finished, and locks it to your key in the meantime (see the Privacy tab).</p></details>
-      <details><summary>Can the agent improve my prompt first?</summary><p>Yes, if you ask (“improve my prompt first”). The agent rewrites a short prompt into a fuller description using the chat model you are already talking to, so it does not load anything extra, shows you the rewrite, and uses your original words if the rewrite fails or takes too long. For edits it writes a precise change instruction instead. It is off unless asked for.</p></details>
-      <details><summary>Can I cancel a job?</summary><p>Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</p></details>
-      <details><summary>Why did my chat get slow when someone made an image?</summary><p>A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. Inkling 2 Mini (34.5 GB) is the smallest model left and fits next to most jobs.</p></details>
-      <details><summary>Why is video so slow?</summary><p>A 5-second clip means generating hundreds of frames plus sound, one pass at a time, and the model takes almost all of the Mac’s memory while it works. Two and a half hours is normal. Faster video models are being evaluated, but nothing is promised yet.</p></details>
-      <details><summary>How many jobs can I queue?</summary><p>Up to 8 queued or running per person for images and 3D, and 2 for video. There is no limit on the line as a whole; jobs take turns between people.</p></details>
+      <header><h2 data-en="Good to know" data-zh="你需要知道的">Good to know</h2></header>
+      <details><summary data-en="Where do my files go?" data-zh="我的文件去哪了？">Where do my files go?</summary><p><span data-lang="en">On your own computer. The host makes the file, your tool downloads it and saves it, by default under <code>~/.mtplx/</code> in a folder for that tool (ComfyUI results: <code>~/.mtplx/comfy-out/</code>, via <code>comfy_download</code>), or wherever you ask. The host deletes a result 1 hour after you download it, or 48 hours after it finished, and locks it to your key in the meantime (see the Privacy tab).</span><span data-lang="zh">在你自己的电脑上。主机做出文件，你的工具下载并保存它，默认在 <code>~/.mtplx/</code> 下该工具的文件夹里（ComfyUI 结果：<code>~/.mtplx/comfy-out/</code>，经 <code>comfy_download</code>），也可以存到你指定的地方。结果在你下载后 1 小时删除，或任务完成后 48 小时删除，期间用你的密钥上锁（见隐私标签页）。</span></p></details>
+      <details><summary data-en="Can the agent improve my prompt first?" data-zh="代理能先帮我优化提示词吗？">Can the agent improve my prompt first?</summary><p><span data-lang="en">Yes, if you ask (“improve my prompt first”). The agent rewrites a short prompt into a fuller description using the chat model you are already talking to, so it does not load anything extra, shows you the rewrite, and uses your original words if the rewrite fails or takes too long. For edits it writes a precise change instruction instead. It is off unless asked for.</span><span data-lang="zh">可以，只要你开口（“先优化一下我的提示词”）。代理会把你简短的提示词改写成更完整的描述，用的是你正在聊的那个聊天模型，所以不会额外加载什么；改写结果会给你看，改写失败或太慢就用你原来的话。编辑任务则改写成一条精确的修改指令。不问就不开。</span></p></details>
+      <details><summary data-en="Can I cancel a job?" data-zh="能取消任务吗？">Can I cancel a job?</summary><p><span data-lang="en">Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</span><span data-lang="zh">能。还在排队的任务直接移除；正在跑的被停掉，内存还回去。让你的代理取消就行；它记着任务 id。</span></p></details>
+      <details><summary data-en="Why did my chat get slow when someone made an image?" data-zh="为什么别人画图时我的聊天变慢了？">Why did my chat get slow when someone made an image?</summary><p><span data-lang="en">A generation job needs a big slice of the Mac’s memory. If a big chat model does not fit next to it, that model is stopped to make room, and your next message has to wait for it to load again. The “Pick a tool” card above shows exactly which models stay loaded for each job. Inkling 2 Mini (34.5 GB) is the smallest model left and fits next to most jobs.</span><span data-lang="zh">生成任务要占很大一块 Mac 内存。如果大聊天模型放不下，它就被停掉让位，你的下一条消息就得等它重新加载。上面“挑一个工具”那张卡片列出了每种任务下哪些模型会保持加载。Inkling 2 Mini（34.5 GB）是剩下最小的模型，大多数任务都能和它并存。</span></p></details>
+      <details><summary data-en="Why is video so slow?" data-zh="为什么视频这么慢？">Why is video so slow?</summary><p><span data-lang="en">A 5-second clip means generating hundreds of frames plus sound, one pass at a time, and the model takes almost all of the Mac’s memory while it works. Two and a half hours is normal. Faster video models are being evaluated, but nothing is promised yet.</span><span data-lang="zh">5 秒的片段意味着要生成几百帧加声音，一趟一趟地跑，而且模型干活时几乎占满 Mac 的内存。两个半小时是正常的。更快的视频模型在评估中，但还没有承诺。</span></p></details>
+      <details><summary data-en="How many jobs can I queue?" data-zh="能排多少个任务？">How many jobs can I queue?</summary><p><span data-lang="en">Up to 8 queued or running per person for images and 3D, and 2 for video. There is no limit on the line as a whole; jobs take turns between people.</span><span data-lang="zh">图像和 3D 每人最多 8 个排队或运行中的任务，视频 2 个。整条队列没有总量限制；任务在人与人之间轮流。</span></p></details>
     </div>
   </section>
 
   <section class="panel" id="panel-privacy" hidden>
-    <div class="top"><h1>Privacy &amp; security</h1><div class="range">what the host keeps, how it is locked, and when it is deleted</div></div>
+    <div class="top"><h1 data-en="Privacy &amp; security" data-zh="隐私与安全">Privacy &amp; security</h1><div class="range" data-en="what the host keeps, how it is locked, and when it is deleted" data-zh="主机留了什么、怎么上锁、什么时候删除">what the host keeps, how it is locked, and when it is deleted</div></div>
 
     <div class="card">
-      <header><h2>The short version</h2></header>
-      <p>Your normal <b>chat</b> lives on your own computer. For <b>pictures, video, 3D and ComfyUI workflows</b>, and for <b>background chats</b> (a reply the host finishes for you even if your app is closed or your phone goes to sleep), your prompt, anything you attach and the result are <b>locked with a key made from your own API key</b> as soon as the job finishes, and then <b>deleted</b> within 48 hours. Lucky and Sourdough run the host, and the host cannot unlock a finished job without your key.</p>
+      <header><h2 data-en="The short version" data-zh="简版">The short version</h2></header>
+      <p><span data-lang="en">Your normal <b>chat</b> lives on your own computer. For <b>pictures, video, 3D and ComfyUI workflows</b>, and for <b>background chats</b> (a reply the host finishes for you even if your app is closed or your phone goes to sleep), your prompt, anything you attach and the result are <b>locked with a key made from your own API key</b> as soon as the job finishes, and then <b>deleted</b> within 48 hours. Lucky and Sourdough run the host, and the host cannot unlock a finished job without your key.</span><span data-lang="zh">你平时的<b>聊天</b>存在你自己的电脑上。<b>图片、视频、3D 和 ComfyUI 工作流</b>，以及<b>后台聊天</b>（你的应用关了或手机睡了，主机也替你把回复写完），你的提示词、附加的东西和结果在任务一完成就<b>用由你自己的 API 密钥派生出的密钥上锁</b>，然后在 48 小时内<b>删除</b>。Lucky 和 Sourdough 运营主机，而没有你的密钥，主机解不开一个完成的任务。</span></p>
       <div class="kpis four" style="margin-top:1rem">
-        <div class="kpi"><div class="label">Locked</div><div class="value">on finish</div><div class="sub">prompt, attached pictures and result, for jobs and background chats</div></div>
-        <div class="kpi"><div class="label">Deleted</div><div class="value">1 hour</div><div class="sub">after you download a picture, video or 3D result</div></div>
-        <div class="kpi"><div class="label">At most</div><div class="value">48 hours</div><div class="sub">after it finished, even if never downloaded. Background chats are kept the full 48 hours</div></div>
-        <div class="kpi"><div class="label">Chat cache</div><div class="value">48 hours</div><div class="sub">after last use</div></div>
+        <div class="kpi"><div class="label" data-en="Locked" data-zh="上锁">Locked</div><div class="value" data-en="on finish" data-zh="完成即锁">on finish</div><div class="sub" data-en="prompt, attached pictures and result, for jobs and background chats" data-zh="提示词、附加图片和结果，任务与后台聊天都算">prompt, attached pictures and result, for jobs and background chats</div></div>
+        <div class="kpi"><div class="label" data-en="Deleted" data-zh="删除">Deleted</div><div class="value" data-en="1 hour" data-zh="1 小时">1 hour</div><div class="sub" data-en="after you download a picture, video or 3D result" data-zh="在你下载图片、视频或 3D 结果之后">after you download a picture, video or 3D result</div></div>
+        <div class="kpi"><div class="label" data-en="At most" data-zh="最多">At most</div><div class="value" data-en="48 hours" data-zh="48 小时">48 hours</div><div class="sub" data-en="after it finished, even if never downloaded. Background chats are kept the full 48 hours" data-zh="任务完成之后，哪怕从没下载过。后台聊天会存满 48 小时">after it finished, even if never downloaded. Background chats are kept the full 48 hours</div></div>
+        <div class="kpi"><div class="label" data-en="Chat cache" data-zh="聊天缓存">Chat cache</div><div class="value" data-en="48 hours" data-zh="48 小时">48 hours</div><div class="sub" data-en="after last use" data-zh="最后一次使用之后">after last use</div></div>
       </div>
     </div>
 
     <div class="card">
-      <header><h2>Follow one job</h2><p class="lede">Tap a step to see what is on the host’s disk at that moment. A background chat follows the same steps, with your messages and the reply in place of a picture, and with no one-hour clock: it is simply deleted 48 hours after it finished, so you can fetch the reply again, for example from another device.</p></header>
+      <header><h2 data-en="Follow one job" data-zh="跟着一个任务走一遍">Follow one job</h2><p class="lede" data-en="Tap a step to see what is on the host’s disk at that moment. A background chat follows the same steps, with your messages and the reply in place of a picture, and with no one-hour clock: it is simply deleted 48 hours after it finished, so you can fetch the reply again, for example from another device." data-zh="点一个步骤，看那一刻主机磁盘上有什么。后台聊天走同样的步骤，只是把你的消息和回复放在图片的位置，而且没有一小时倒计时：它在完成后 48 小时直接删除，所以你可以再取回回复，比如从另一台设备。">Tap a step to see what is on the host’s disk at that moment. A background chat follows the same steps, with your messages and the reply in place of a picture, and with no one-hour clock: it is simply deleted 48 hours after it finished, so you can fetch the reply again, for example from another device.</p></header>
       <div id="privacy-follow"></div>
     </div>
 
     <div class="card">
-      <header><h2>How the lock works</h2></header>
+      <header><h2 data-en="How the lock works" data-zh="锁是怎么做的">How the lock works</h2></header>
       <ol class="pipe">
-        <li><b>Your key makes a key pair</b><span>Your API key is turned, with a standard one-way recipe (HKDF), into a private key and a public key. The host stores only a fingerprint (a hash) of your API key, and that cannot be turned back into either one.</span></li>
-        <li><b>The host keeps the public half</b><span>When you send a job, only the public half is saved with it. A public key can lock things but cannot unlock them.</span></li>
-        <li><b>Finished jobs are locked with it</b><span>Each file gets its own fresh lock (X25519 and AES-256-GCM, the same family used by modern messaging apps and web browsers).</span></li>
-        <li><b>Your key opens it</b><span>When your agent downloads the result, your key rebuilds the private half for that one request. Nobody else’s key works, and neither does the admin key.</span></li>
+        <li><b data-en="Your key makes a key pair" data-zh="你的密钥生成一对密钥">Your key makes a key pair</b><span data-en="Your API key is turned, with a standard one-way recipe (HKDF), into a private key and a public key. The host stores only a fingerprint (a hash) of your API key, and that cannot be turned back into either one." data-zh="你的 API 密钥经过一个标准单向算法（HKDF）变成私钥和公钥。主机只保存你 API 密钥的指纹（哈希），反推不回其中任何一个。">Your API key is turned, with a standard one-way recipe (HKDF), into a private key and a public key. The host stores only a fingerprint (a hash) of your API key, and that cannot be turned back into either one.</span></li>
+        <li><b data-en="The host keeps the public half" data-zh="主机保管公钥那一半">The host keeps the public half</b><span data-en="When you send a job, only the public half is saved with it. A public key can lock things but cannot unlock them." data-zh="你发任务时，只有公钥那一半跟着任务保存。公钥能上锁，但开不了锁。">When you send a job, only the public half is saved with it. A public key can lock things but cannot unlock them.</span></li>
+        <li><b data-en="Finished jobs are locked with it" data-zh="完成的任务用它上锁">Finished jobs are locked with it</b><span data-en="Each file gets its own fresh lock (X25519 and AES-256-GCM, the same family used by modern messaging apps and web browsers)." data-zh="每个文件都有自己的新锁（X25519 和 AES-256-GCM，和现代聊天应用、浏览器用的是同一家族）。">Each file gets its own fresh lock (X25519 and AES-256-GCM, the same family used by modern messaging apps and web browsers).</span></li>
+        <li><b data-en="Your key opens it" data-zh="你的密钥来开锁">Your key opens it</b><span data-en="When your agent downloads the result, your key rebuilds the private half for that one request. Nobody else’s key works, and neither does the admin key." data-zh="你的代理下载结果时，你的密钥只为那一次请求重建私钥那一半。别人的密钥不行，管理员密钥也不行。">When your agent downloads the result, your key rebuilds the private half for that one request. Nobody else’s key works, and neither does the admin key.</span></li>
       </ol>
-      <p class="muted small" style="margin-top:.7rem">You do not have to do anything: your agent already sends your key with every request, and the host does the locking and unlocking. Keep your key private, because it is the only thing that opens your finished jobs.</p>
+      <p class="muted small" style="margin-top:.7rem" data-en="You do not have to do anything: your agent already sends your key with every request, and the host does the locking and unlocking. Keep your key private, because it is the only thing that opens your finished jobs." data-zh="你什么都不用做：你的代理每次请求都带着你的密钥，上锁开锁都由主机完成。保管好你的密钥，因为它是唯一能打开你已完成任务的钥匙。">You do not have to do anything: your agent already sends your key with every request, and the host does the locking and unlocking. Keep your key private, because it is the only thing that opens your finished jobs.</p>
     </div>
 
     <div class="card">
-      <header><h2>Where each kind of data goes</h2></header>
+      <header><h2 data-en="Where each kind of data goes" data-zh="每类数据去了哪里">Where each kind of data goes</h2></header>
       <div class="scroll"><table>
-        <thead><tr><th>What</th><th>Kept for</th><th>Protection</th></tr></thead>
+        <thead><tr><th data-en="What" data-zh="内容">What</th><th data-en="Kept for" data-zh="保留多久">Kept for</th><th data-en="Protection" data-zh="保护方式">Protection</th></tr></thead>
         <tbody>
-          <tr><td>Normal chat messages</td><td>Not kept. They live on your computer and are sent with each request.</td><td>Travels over encrypted HTTPS. No transcript on the host.</td></tr>
-          <tr><td>Background chat: your messages, attached pictures and the reply</td><td>Deleted 48 hours after the reply finished, or sooner if your app deletes it</td><td>Plain while queued or running; <b>locked to your key</b> once finished. The host keeps your key only in memory while it works.</td></tr>
-          <tr><td>The website's chat page: your messages, pictures you attach, and the replies</td><td>Saved in your browser, on your own device, until you delete them. The host keeps no transcript.</td><td>Sent to the host over encrypted HTTPS with each message, like any chat. While a reply is being written it runs as a resumable chat (next row), so it survives your phone sleeping. With <b>Tools</b> on, each message runs as an agent task instead (the task server row below), and the agent's files are locked to your key. Your key is kept in your browser: in that tab only, unless you tick "Remember me". When a conversation gets long, the page asks the host, as a background chat (below), to summarise the older part, then keeps the summary with the chat in your browser.</td></tr>
-          <tr><td>Resumable chat (an opt-in mode for tools like OpenCode that stream a reply and may drop and retry; in OpenCode you switch it with <code>/resumable on</code> and <code>off</code>)</td><td>Deleted 15 minutes after your tool has received the reply, or 2 hours after it finished if it never did. If your tool disconnects and is not back within 2 minutes (and you did not run <code>/background</code>), the unfinished reply is cancelled and thrown away. Esc cancels at once.</td><td>Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before.</td></tr>
-          <tr><td>An image review (your agent asks one of the host’s vision models to look at a picture, for example before a long video job)</td><td>Not stored. The picture and the answer are only in the host program’s memory while it works; the answer is kept in memory for 10 minutes so an identical repeat is answered at once, and only for you.</td><td>Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours.</td></tr>
-          <tr><td>The ComfyUI kit (the extra image, edit, upscale and video workflows your agent can use): your prompt, any picture you upload, and the results</td><td>Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours.</td><td>Needs your key (nobody without one can use it or see anything). <b>Locked to your key</b> as soon as the job finishes, and the host deletes every plain copy that the workflow engine made. Only you can download your results; the host’s admin key cannot open them. While a job is running its pictures are ordinary files.</td></tr>
-          <tr><td>A task another AI agent sends to the host (for example Claude using the task server): its instructions, the text and files it sends, what the host's agent does with them, its answer and the files it makes</td><td>The working folder is deleted the moment the task ends. The answer and files are deleted 48 hours later, or sooner if your agent deletes them.</td><td>While it runs, everything is ordinary files in a private folder, inside a sandbox that cannot read the rest of the machine. When it ends, the answer and files are <b>locked to your key</b> and the rest is deleted. Your key never enters the sandbox. If you connect an app like claude.ai with the sign-in page, the app gets a token, not your key. The token holds your key encrypted with a secret that only the host has, and it works only for tasks.</td></tr>
-          <tr><td>The reply text while it is being written (background and resumable chats)</td><td>Only until the reply finishes</td><td>Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key.</td></tr>
-          <tr><td>Chat speed-up cache (the model’s memory of a long conversation) and recent reply text</td><td>48 hours after last use, then deleted</td><td>Private folder; <b>not</b> locked with your key (the model needs it to resume quickly)</td></tr>
-          <tr><td>Image, video and 3D: prompt, attached pictures, result</td><td>Deleted 1 hour after you download, or 48 hours after it finished</td><td>Plain while queued or running; <b>locked to your key</b> once finished</td></tr>
-          <tr><td>Job details everyone sees on this site: who (initials), model, size, times</td><td>With the job, then deleted; usage totals are kept</td><td>No prompts and no pictures, ever</td></tr>
-          <tr><td>Usage log</td><td>Kept, for the Usage tab</td><td>Key name, model, token counts, timings. No message text.</td></tr>
+          <tr><td data-en="Normal chat messages" data-zh="普通聊天消息">Normal chat messages</td><td data-en="Not kept. They live on your computer and are sent with each request." data-zh="不保留。它们在你的电脑上，随每次请求发送。">Not kept. They live on your computer and are sent with each request.</td><td data-en="Travels over encrypted HTTPS. No transcript on the host." data-zh="经加密的 HTTPS 传输。主机上没有记录。">Travels over encrypted HTTPS. No transcript on the host.</td></tr>
+          <tr><td data-en="Background chat: your messages, attached pictures and the reply" data-zh="后台聊天：你的消息、附加图片和回复">Background chat: your messages, attached pictures and the reply</td><td data-en="Deleted 48 hours after the reply finished, or sooner if your app deletes it" data-zh="回复完成后 48 小时删除；你的应用先删了就先删">Deleted 48 hours after the reply finished, or sooner if your app deletes it</td><td data-en="Plain while queued or running; <b>locked to your key</b> once finished. The host keeps your key only in memory while it works." data-zh="排队或运行时是普通文件；完成后<b>用你的密钥上锁</b>。工作期间主机只在内存里保留你的密钥。">Plain while queued or running; <b>locked to your key</b> once finished. The host keeps your key only in memory while it works.</td></tr>
+          <tr><td data-en="The website's chat page: your messages, pictures you attach, and the replies" data-zh="网站的聊天页面：你的消息、附加的图片和回复">The website's chat page: your messages, pictures you attach, and the replies</td><td data-en="Saved in your browser, on your own device, until you delete them. The host keeps no transcript." data-zh="保存在你自己设备的浏览器里，直到你删除。主机不保留记录。">Saved in your browser, on your own device, until you delete them. The host keeps no transcript.</td><td><span data-lang="en">Sent to the host over encrypted HTTPS with each message, like any chat. While a reply is being written it runs as a resumable chat (next row), so it survives your phone sleeping. With <b>Tools</b> on, each message runs as an agent task instead (the task server row below), and the agent's files are locked to your key. Your key is kept in your browser: in that tab only, unless you tick "Remember me". When a conversation gets long, the page asks the host, as a background chat (below), to summarise the older part, then keeps the summary with the chat in your browser.</span><span data-lang="zh">和任何聊天一样，每条消息经加密的 HTTPS 发给主机。回复正在写时，它按可恢复聊天运行（下一行），所以手机睡了也不会断。开着 <b>Tools</b> 时，每条消息改为按代理任务运行（见下面的任务服务器行），代理做出的文件用你的密钥上锁。你的密钥保存在浏览器里：只在那个标签页里，除非你勾了 "Remember me"。对话变长时，页面会把较早的部分当后台聊天（见下）请主机总结，然后把摘要和聊天一起存在你的浏览器里。</span></td></tr>
+          <tr><td><span data-lang="en">Resumable chat (an opt-in mode for tools like OpenCode that stream a reply and may drop and retry; in OpenCode you switch it with <code>/resumable on</code> and <code>off</code>)</span><span data-lang="zh">可恢复聊天（OpenCode 这类流式回复、可能断开重试的工具的可选模式；在 OpenCode 里用 <code>/resumable on</code> 和 <code>off</code> 切换）</span></td><td><span data-lang="en">Deleted 15 minutes after your tool has received the reply, or 2 hours after it finished if it never did. If your tool disconnects and is not back within 2 minutes (and you did not run <code>/background</code>), the unfinished reply is cancelled and thrown away. Esc cancels at once.</span><span data-lang="zh">你的工具收到回复后 15 分钟删除；一直没收到，则完成后 2 小时删除。如果工具断开后 2 分钟内没回来（而你没运行 <code>/background</code>），没写完的回复就取消丢掉。Esc 立即取消。</span></td><td data-en="Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before." data-zh="和后台聊天同一把锁。不开这个模式就什么都不留；关掉后，聊天和以前完全一样。">Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before.</td></tr>
+          <tr><td data-en="An image review (your agent asks one of the host’s vision models to look at a picture, for example before a long video job)" data-zh="图片审看（你的代理请主机的视觉模型看一张图，比如在做长视频任务之前）">An image review (your agent asks one of the host’s vision models to look at a picture, for example before a long video job)</td><td data-en="Not stored. The picture and the answer are only in the host program’s memory while it works; the answer is kept in memory for 10 minutes so an identical repeat is answered at once, and only for you." data-zh="不存储。图片和答案只在主机程序运行时存在于内存里；答案在内存中保留 10 分钟，同样的审看立刻给出，而且只对你生效。">Not stored. The picture and the answer are only in the host program’s memory while it works; the answer is kept in memory for 10 minutes so an identical repeat is answered at once, and only for you.</td><td data-en="Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours." data-zh="什么都不写到磁盘。它用主机的密钥去连视觉模型，但用量记在你名下、显示为你做的。">Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours.</td></tr>
+          <tr><td data-en="The ComfyUI kit (the extra image, edit, upscale and video workflows your agent can use): your prompt, any picture you upload, and the results" data-zh="ComfyUI 套件（你的代理可用的额外图像、编辑、放大和视频工作流）：你的提示词、上传的图片和结果">The ComfyUI kit (the extra image, edit, upscale and video workflows your agent can use): your prompt, any picture you upload, and the results</td><td data-en="Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours." data-zh="结果在你下载后 1 小时删除，或任务完成后 48 小时删除。上传了却没用的图片 24 小时后删除。">Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours.</td><td><span data-lang="en">Needs your key (nobody without one can use it or see anything). <b>Locked to your key</b> as soon as the job finishes, and the host deletes every plain copy that the workflow engine made. Only you can download your results; the host’s admin key cannot open them. While a job is running its pictures are ordinary files.</span><span data-lang="zh">需要你的密钥（没有密钥的人用不了、也看不到任何东西）。任务一完成就<b>用你的密钥上锁</b>，主机删掉工作流引擎做出的每份普通副本。只有你能下载你的结果；主机管理员密钥也打不开。任务运行时，图片还是普通文件。</span></td></tr>
+          <tr><td data-en="A task another AI agent sends to the host (for example Claude using the task server): its instructions, the text and files it sends, what the host's agent does with them, its answer and the files it makes" data-zh="别的 AI 代理发给主机的任务（比如 Claude 用任务服务器）：它的指令、发来的文本和文件、主机代理用它们做的事、答案和做出的文件">A task another AI agent sends to the host (for example Claude using the task server): its instructions, the text and files it sends, what the host's agent does with them, its answer and the files it makes</td><td data-en="The working folder is deleted the moment the task ends. The answer and files are deleted 48 hours later, or sooner if your agent deletes them." data-zh="工作文件夹在任务结束的那一刻删除。答案和文件 48 小时后删除；你的代理先删了就先删。">The working folder is deleted the moment the task ends. The answer and files are deleted 48 hours later, or sooner if your agent deletes them.</td><td><span data-lang="en">While it runs, everything is ordinary files in a private folder, inside a sandbox that cannot read the rest of the machine. When it ends, the answer and files are <b>locked to your key</b> and the rest is deleted. Your key never enters the sandbox. If you connect an app like claude.ai with the sign-in page, the app gets a token, not your key. The token holds your key encrypted with a secret that only the host has, and it works only for tasks.</span><span data-lang="zh">运行时，一切都在一个私有文件夹里，是普通文件；沙盒读不到机器的其他部分。结束时，答案和文件<b>用你的密钥上锁</b>，其余删除。你的密钥从不进入沙盒。如果你用登录页面连接 claude.ai 这样的应用，应用拿到的是令牌，不是你的密钥。令牌里用只有主机知道的秘密加密着你的密钥，而且只对任务有效。</span></td></tr>
+          <tr><td data-en="The reply text while it is being written (background and resumable chats)" data-zh="正在写的回复文本（后台聊天和可恢复聊天）">The reply text while it is being written (background and resumable chats)</td><td data-en="Only until the reply finishes" data-zh="只到回复写完为止">Only until the reply finishes</td><td data-en="Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key." data-zh="放在主机程序的内存里，从不写到磁盘，所以你的应用能重连接着继续；写完后再用你的密钥上锁。">Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key.</td></tr>
+          <tr><td data-en="Chat speed-up cache (the model’s memory of a long conversation) and recent reply text" data-zh="聊天加速缓存（模型对长对话的记忆）和最近的回复文本">Chat speed-up cache (the model’s memory of a long conversation) and recent reply text</td><td data-en="48 hours after last use, then deleted" data-zh="最后一次使用后 48 小时，然后删除">48 hours after last use, then deleted</td><td><span data-lang="en">Private folder; <b>not</b> locked with your key (the model needs it to resume quickly)</span><span data-lang="zh">私有文件夹；<b>没有</b>用你的密钥上锁（模型需要即时读它才能快速恢复）</span></td></tr>
+          <tr><td data-en="Image, video and 3D: prompt, attached pictures, result" data-zh="图像、视频与 3D：提示词、附加图片、结果">Image, video and 3D: prompt, attached pictures, result</td><td data-en="Deleted 1 hour after you download, or 48 hours after it finished" data-zh="你下载后 1 小时删除，或完成后 48 小时删除">Deleted 1 hour after you download, or 48 hours after it finished</td><td><span data-lang="en">Plain while queued or running; <b>locked to your key</b> once finished</span><span data-lang="zh">排队或运行时是普通文件；完成后<b>用你的密钥上锁</b></span></td></tr>
+          <tr><td data-en="Job details everyone sees on this site: who (initials), model, size, times" data-zh="站上所有人可见的任务信息：谁（首字母）、模型、大小、时间">Job details everyone sees on this site: who (initials), model, size, times</td><td data-en="With the job, then deleted; usage totals are kept" data-zh="随任务保留，然后删除；用量总计会保留">With the job, then deleted; usage totals are kept</td><td data-en="No prompts and no pictures, ever" data-zh="任何时候都没有提示词和图片">No prompts and no pictures, ever</td></tr>
+          <tr><td data-en="Usage log" data-zh="用量日志">Usage log</td><td data-en="Kept, for the Usage tab" data-zh="保留，供使用统计标签页用">Kept, for the Usage tab</td><td data-en="Key name, model, token counts, timings. No message text." data-zh="密钥名、模型、token 计数、耗时。没有消息文本。">Key name, model, token counts, timings. No message text.</td></tr>
         </tbody>
       </table></div>
     </div>
 
     <div class="card">
-      <header><h2>What this does not do</h2></header>
-      <p>We would rather say this plainly than oversell it.</p>
-      <details><summary>The host has to read your prompt to answer it</summary><p>The model reads your prompt, and the host sees your key when it handles a request. Someone who controls the running host software could read requests as they arrive. The locking limits what <b>stays behind</b> on the machine; it does not make the host blind.</p></details>
-      <details><summary>Queued and running jobs are not locked yet</summary><p>From the moment you send a job or a background chat until it finishes, the prompt and any attached pictures are ordinary files in a folder that only the host’s account can open. A long queue means a longer window. The Mac’s disk is encrypted when it is switched off (FileVault).</p></details>
-      <details><summary>A restart of the host ends unfinished background chats</summary><p>To finish a background chat the host holds your key in memory, and it never writes your key to disk. If the host software restarts before your reply is done, the job is marked failed and your app sends it again. That is the price of not storing your key.</p></details>
-      <details><summary>Some details stay readable</summary><p>The name of the key that owns a job, its size, model, seed and times stay readable, because the queue and this site need them. For a resumable chat that also includes a scrambled fingerprint of your request and the random id of your OpenCode session (no message text), so a retry can find its job and Esc or <code>/background</code> can address it.</p></details>
-      <details><summary>A background chat may wait, or start over</summary><p>A background chat nobody is watching steps aside for people waiting on a live chat: it waits for the queue to clear, and if someone has waited a minute behind it, it is stopped and started again later. Nothing partial is kept when that happens. After 15 minutes of waiting, or two restarts, it joins the regular queue and is never stopped again, so it always finishes.</p></details>
-      <details><summary>Agent tasks run commands on the host</summary><p>Anyone with a key can send a task that runs a real agent on the shared Mac: shell commands, files, the web. It runs inside a macOS sandbox. The sandbox cannot read the owner's files or anyone's jobs, cannot write outside its own folder, cannot reach the host's other programs or the home network, cannot start programs outside itself, and reaches the internet only through a filter that allows public websites. Its web searches go to an outside search company (Exa or Parallel), so the search words leave the host. A test suite tries each of those escapes on the real machine. Two limits remain. Websites see the host's internet address. And a flaw in macOS itself could, in principle, let a task escape the sandbox.</p></details>
-      <details><summary>MCP servers you connect</summary><p>In the chat page's Settings you can connect other services, any MCP server, so the agent can use their tools for you. Their address and your sign-in or API key are locked to your key: no one else's key can use them or see them, and that includes the host's admin key. You choose read-only, where the host blocks anything that would change things, or full access, where the agent can act for you. It is told to act only when you clearly ask, but a web page it reads could try to trick it. The host only connects to services on the public internet, never to its own programs or your home network.</p></details>
-      <details><summary>Connecting claude.ai means trusting its token storage</summary><p>When you connect claude.ai or Claude Desktop to the task server, you type your key once into a page on the host. claude.ai then keeps a sign-in token. The token has your key inside it, encrypted with a secret that only the host has, so claude.ai cannot read your key. But the host can, and anyone who got hold of both a token and that secret would have your key. A token on its own works only for sending tasks: for 24 hours, renewable for 90 days. If you think a token leaked, ask for a new key; your old tokens stop working within a minute.</p></details>
-      <details><summary>Chat caches are not locked with your key</summary><p>They are deleted 48 hours after last use, but while they exist they hold the conversation in the model’s own format. They are not locked, because the model needs them instantly.</p></details>
-      <details><summary>Lose your key, lose old results</summary><p>Finished jobs and background chats only open with the key that made them. A new key cannot open them. They would be deleted within 48 hours anyway.</p></details>
-      <details><summary>Can Lucky or Sourdough see my pictures or background chats?</summary><p>Not from a finished job on disk: the admin key gets a refusal. They run the host, so in principle they could change the software to look at requests as they arrive, the same trust you place in any service you send a prompt to. If that matters for something, ask them.</p></details>
-      <p class="muted small" style="margin-top:.8rem">Do not take our word for it: the code is public. The full technical description is <a href="https://github.com/anlanglu/mtplx-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>, the locking code is <a href="https://github.com/anlanglu/mtplx-host/blob/main/mtplx_vault.py" target="_blank" rel="noopener"><code>mtplx_vault.py</code></a>, and everything else on the host is in the <a href="https://github.com/anlanglu/mtplx-host" target="_blank" rel="noopener">mtplx-host repository</a>. The installers are in <a href="https://github.com/anlanglu/mtplx-client" target="_blank" rel="noopener">mtplx-client</a> and this website is <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>.</p>
+      <header><h2 data-en="What this does not do" data-zh="这些不做的事">What this does not do</h2></header>
+      <p data-en="We would rather say this plainly than oversell it." data-zh="与其夸大，不如直说。">We would rather say this plainly than oversell it.</p>
+      <details><summary data-en="The host has to read your prompt to answer it" data-zh="主机必须读你的提示词才能回答">The host has to read your prompt to answer it</summary><p><span data-lang="en">The model reads your prompt, and the host sees your key when it handles a request. Someone who controls the running host software could read requests as they arrive. The locking limits what <b>stays behind</b> on the machine; it does not make the host blind.</span><span data-lang="zh">模型读你的提示词，主机处理请求时看得到你的密钥。控制主机运行软件的人，可以在请求到达时读到它们。上锁限制的是<b>留在</b>机器上的东西，并不让主机变瞎。</span></p></details>
+      <details><summary data-en="Queued and running jobs are not locked yet" data-zh="排队中和运行中的任务还没上锁">Queued and running jobs are not locked yet</summary><p data-en="From the moment you send a job or a background chat until it finishes, the prompt and any attached pictures are ordinary files in a folder that only the host’s account can open. A long queue means a longer window. The Mac’s disk is encrypted when it is switched off (FileVault)." data-zh="从你发出任务或后台聊天到它完成，提示词和附加图片都是普通文件，放在只有主机账户能打开的文件夹里。队列越长，这个窗口越长。Mac 的磁盘在关机时是加密的（FileVault）。">From the moment you send a job or a background chat until it finishes, the prompt and any attached pictures are ordinary files in a folder that only the host’s account can open. A long queue means a longer window. The Mac’s disk is encrypted when it is switched off (FileVault).</p></details>
+      <details><summary data-en="A restart of the host ends unfinished background chats" data-zh="主机重启会终止未完成的后台聊天">A restart of the host ends unfinished background chats</summary><p data-en="To finish a background chat the host holds your key in memory, and it never writes your key to disk. If the host software restarts before your reply is done, the job is marked failed and your app sends it again. That is the price of not storing your key." data-zh="为了跑完一个后台聊天，主机要在内存里拿着你的密钥，而且从不把密钥写到磁盘。如果主机软件在你的回复完成前重启，任务标记为失败，你的应用会再发一次。这就是不存密钥的代价。">To finish a background chat the host holds your key in memory, and it never writes your key to disk. If the host software restarts before your reply is done, the job is marked failed and your app sends it again. That is the price of not storing your key.</p></details>
+      <details><summary data-en="Some details stay readable" data-zh="一些细节保持可读">Some details stay readable</summary><p><span data-lang="en">The name of the key that owns a job, its size, model, seed and times stay readable, because the queue and this site need them. For a resumable chat that also includes a scrambled fingerprint of your request and the random id of your OpenCode session (no message text), so a retry can find its job and Esc or <code>/background</code> can address it.</span><span data-lang="zh">任务所属密钥的名字、大小、模型、seed 和时间保持可读，因为队列和网站需要它们。可恢复聊天还包括你请求的一个打乱后的指纹和你 OpenCode 会话的随机 id（没有消息文本），这样重试能找到它的任务，Esc 或 <code>/background</code> 也能找到它。</span></p></details>
+      <details><summary data-en="A background chat may wait, or start over" data-zh="后台聊天可能要等，或者重来">A background chat may wait, or start over</summary><p data-en="A background chat nobody is watching steps aside for people waiting on a live chat: it waits for the queue to clear, and if someone has waited a minute behind it, it is stopped and started again later. Nothing partial is kept when that happens. After 15 minutes of waiting, or two restarts, it joins the regular queue and is never stopped again, so it always finishes." data-zh="没人在看的后台聊天会给等实时聊天的人让路：它等队列清空；如果有人在它后面等了一分钟，它就被停掉、稍后重新开始。这种情况下不保留任何半成品。等了 15 分钟或被重启两次之后，它加入普通队列，不再被停，所以总会跑完。">A background chat nobody is watching steps aside for people waiting on a live chat: it waits for the queue to clear, and if someone has waited a minute behind it, it is stopped and started again later. Nothing partial is kept when that happens. After 15 minutes of waiting, or two restarts, it joins the regular queue and is never stopped again, so it always finishes.</p></details>
+      <details><summary data-en="Agent tasks run commands on the host" data-zh="代理任务会在主机上运行命令">Agent tasks run commands on the host</summary><p data-en="Anyone with a key can send a task that runs a real agent on the shared Mac: shell commands, files, the web. It runs inside a macOS sandbox. The sandbox cannot read the owner's files or anyone's jobs, cannot write outside its own folder, cannot reach the host's other programs or the home network, cannot start programs outside itself, and reaches the internet only through a filter that allows public websites. Its web searches go to an outside search company (Exa or Parallel), so the search words leave the host. A test suite tries each of those escapes on the real machine. Two limits remain. Websites see the host's internet address. And a flaw in macOS itself could, in principle, let a task escape the sandbox." data-zh="任何有密钥的人都能发一个任务，在共享 Mac 上跑一个真正的代理：shell 命令、文件、网页。它跑在 macOS 沙盒里。沙盒读不到机主或其他人的文件与任务，写不了自己文件夹以外的地方，够不到主机的其他程序或家庭网络，不能在自身之外启动程序，上网只能通过一个放行公开网站的过滤器。它的网页搜索发给外部搜索公司（Exa 或 Parallel），所以搜索词会离开主机。一套测试在真机上逐一尝试这些逃逸。还有两个限制。网站看得到主机的公网地址。而且 macOS 本身的漏洞原则上可能让任务逃出沙盒。">Anyone with a key can send a task that runs a real agent on the shared Mac: shell commands, files, the web. It runs inside a macOS sandbox. The sandbox cannot read the owner's files or anyone's jobs, cannot write outside its own folder, cannot reach the host's other programs or the home network, cannot start programs outside itself, and reaches the internet only through a filter that allows public websites. Its web searches go to an outside search company (Exa or Parallel), so the search words leave the host. A test suite tries each of those escapes on the real machine. Two limits remain. Websites see the host's internet address. And a flaw in macOS itself could, in principle, let a task escape the sandbox.</p></details>
+      <details><summary data-en="MCP servers you connect" data-zh="你连接的 MCP 服务器">MCP servers you connect</summary><p data-en="In the chat page's Settings you can connect other services, any MCP server, so the agent can use their tools for you. Their address and your sign-in or API key are locked to your key: no one else's key can use them or see them, and that includes the host's admin key. You choose read-only, where the host blocks anything that would change things, or full access, where the agent can act for you. It is told to act only when you clearly ask, but a web page it reads could try to trick it. The host only connects to services on the public internet, never to its own programs or your home network." data-zh="在聊天页面的设置里，你可以连接其他服务、任何 MCP 服务器，让代理替你使用它们的工具。它们的地址和你的登录或 API 密钥用你的密钥上锁：别人的密钥用不了也看不到，包括主机管理员密钥。你选只读（主机挡掉一切会改变东西的操作）或完全访问（代理可以替你做）。它会被告诫只在你明确要求时才行动，但它读到的网页可能试图骗它。主机只连公网上的服务，从不连自己的程序或你的家庭网络。">In the chat page's Settings you can connect other services, any MCP server, so the agent can use their tools for you. Their address and your sign-in or API key are locked to your key: no one else's key can use them or see them, and that includes the host's admin key. You choose read-only, where the host blocks anything that would change things, or full access, where the agent can act for you. It is told to act only when you clearly ask, but a web page it reads could try to trick it. The host only connects to services on the public internet, never to its own programs or your home network.</p></details>
+      <details><summary data-en="Connecting claude.ai means trusting its token storage" data-zh="连接 claude.ai 就要信任它的令牌存储">Connecting claude.ai means trusting its token storage</summary><p data-en="When you connect claude.ai or Claude Desktop to the task server, you type your key once into a page on the host. claude.ai then keeps a sign-in token. The token has your key inside it, encrypted with a secret that only the host has, so claude.ai cannot read your key. But the host can, and anyone who got hold of both a token and that secret would have your key. A token on its own works only for sending tasks: for 24 hours, renewable for 90 days. If you think a token leaked, ask for a new key; your old tokens stop working within a minute." data-zh="把 claude.ai 或 Claude Desktop 连到任务服务器时，你要在主机上的页面里输一次密钥。之后 claude.ai 保管一个登录令牌。令牌里面加密着你的密钥，用的是只有主机知道的秘密，所以 claude.ai 读不到你的密钥。但主机可以，而且谁同时拿到令牌和那个秘密，就等于有了你的密钥。令牌本身只能用来发任务：有效期 24 小时，可续到 90 天。觉得令牌泄露了，就申请一个新密钥；旧令牌一分钟内失效。">When you connect claude.ai or Claude Desktop to the task server, you type your key once into a page on the host. claude.ai then keeps a sign-in token. The token has your key inside it, encrypted with a secret that only the host has, so claude.ai cannot read your key. But the host can, and anyone who got hold of both a token and that secret would have your key. A token on its own works only for sending tasks: for 24 hours, renewable for 90 days. If you think a token leaked, ask for a new key; your old tokens stop working within a minute.</p></details>
+      <details><summary data-en="Chat caches are not locked with your key" data-zh="聊天缓存没有用你的密钥上锁">Chat caches are not locked with your key</summary><p data-en="They are deleted 48 hours after last use, but while they exist they hold the conversation in the model’s own format. They are not locked, because the model needs them instantly." data-zh="它们在最后一次使用后 48 小时删除，但存在期间，对话以模型自己的格式存放在里面。它们没有上锁，因为模型需要即时读取。">They are deleted 48 hours after last use, but while they exist they hold the conversation in the model’s own format. They are not locked, because the model needs them instantly.</p></details>
+      <details><summary data-en="Lose your key, lose old results" data-zh="丢了密钥，就丢了旧结果">Lose your key, lose old results</summary><p data-en="Finished jobs and background chats only open with the key that made them. A new key cannot open them. They would be deleted within 48 hours anyway." data-zh="完成的任务和后台聊天只能用做出它们的密钥打开。新密钥打不开。反正它们 48 小时内也会被删除。">Finished jobs and background chats only open with the key that made them. A new key cannot open them. They would be deleted within 48 hours anyway.</p></details>
+      <details><summary data-en="Can Lucky or Sourdough see my pictures or background chats?" data-zh="Lucky 或 Sourdough 能看到我的图片或后台聊天吗？">Can Lucky or Sourdough see my pictures or background chats?</summary><p data-en="Not from a finished job on disk: the admin key gets a refusal. They run the host, so in principle they could change the software to look at requests as they arrive, the same trust you place in any service you send a prompt to. If that matters for something, ask them." data-zh="从磁盘上完成的任务里看不到：管理员密钥只会得到拒绝。他们运营主机，所以原则上可以改软件，在请求到达时就读它们——和你对任何收到提示词的服务的信任一样。如果这对你要紧，去问他们。">Not from a finished job on disk: the admin key gets a refusal. They run the host, so in principle they could change the software to look at requests as they arrive, the same trust you place in any service you send a prompt to. If that matters for something, ask them.</p></details>
+      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">Do not take our word for it: the code is public. The full technical description is <a href="https://github.com/anlanglu/mtplx-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>, the locking code is <a href="https://github.com/anlanglu/mtplx-host/blob/main/mtplx_vault.py" target="_blank" rel="noopener"><code>mtplx_vault.py</code></a>, and everything else on the host is in the <a href="https://github.com/anlanglu/mtplx-host" target="_blank" rel="noopener">mtplx-host repository</a>. The installers are in <a href="https://github.com/anlanglu/mtplx-client" target="_blank" rel="noopener">mtplx-client</a> and this website is <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>.</span><span data-lang="zh">别只信我们的话：代码是公开的。完整技术说明是 <a href="https://github.com/anlanglu/mtplx-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>，上锁代码是 <a href="https://github.com/anlanglu/mtplx-host/blob/main/mtplx_vault.py" target="_blank" rel="noopener"><code>mtplx_vault.py</code></a>，主机上的其他一切在 <a href="https://github.com/anlanglu/mtplx-host" target="_blank" rel="noopener">mtplx-host 仓库</a>里。安装脚本在 <a href="https://github.com/anlanglu/mtplx-client" target="_blank" rel="noopener">mtplx-client</a>，这个网站是 <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>。</span></p>
     </div>
   </section>
 
@@ -586,12 +595,19 @@ function esc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
   });
 }
+// i18n: L("English", "中文") picks the current language (i18n.js).
+var L = window.MtplxI18n.L;
+// Raw status words from status.json, translated for display only.
+var STATUS_ZH = { ready: '就绪', loading: '加载中', error: '错误', stopped: '已停止',
+  generating: '生成中', 'waiting for memory': '等待内存', 'downloading weights': '下载权重',
+  queued: '排队中', offline: '离线', 'not set up': '未配置' };
+function stLabel(st) { return L(st, STATUS_ZH[st] || st); }
 function fmtTime(s) {
   if (s == null) return '—';
-  if (s < 1) return Math.round(s * 1000) + ' ms';
-  if (s < 60) return s.toFixed(1) + ' s';
+  if (s < 1) return Math.round(s * 1000) + L(' ms', ' 毫秒');
+  if (s < 60) return s.toFixed(1) + L(' s', ' 秒');
   var m = Math.floor(s / 60), r = Math.round(s % 60);
-  return m + 'm ' + r + 's';
+  return m + L('m ', '分') + r + L('s', ' 秒');
 }
 function fmtGb(g) { return g == null ? '—' : Number(g).toFixed(1) + ' GB'; }
 function setBadge(cls, text) {
@@ -608,8 +624,8 @@ async function refresh() {
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     var data = await resp.json();
     if (data.ok === false) {
-      setBadge('bad', 'No data');
-      document.getElementById('overall-text').textContent = 'Unreachable: ' + (data.error || 'unknown');
+      setBadge('bad', L('No data', '无数据'));
+      document.getElementById('overall-text').textContent = L('Unreachable: ', '无法连接：') + (data.error || 'unknown');
       return;
     }
     // Image / video / 3D / ComfyUI jobs wait in their own services' queues,
@@ -617,12 +633,14 @@ async function refresh() {
     // ComfyUI jobs have no owner (the kit does not record who submitted
     // them), so they show the workflow name instead of initials.
     function who(x) { return (x.client && x.client !== '?') ? x.client : (x.workflow || '?'); }
-    var MEDIA_LABEL = { image: 'Image generation', video: 'Video generation', '3d': '3D generation', comfy: 'ComfyUI workflow' };
+    var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流') };
+    // short names for the queue table's Position column (EN "Image #3", ZH "图像 #3")
+    var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI') };
     var mediaQueued = [], mediaRunning = [];
     Object.entries(data.media || {}).forEach(function(e) {
       var n = 0;
       (e[1].jobs || []).forEach(function(j) {
-        var row = { client: j.client, workflow: j.workflow, label: MEDIA_LABEL[e[0]] || e[0], age_s: j.age_s || 0,
+        var row = { client: j.client, workflow: j.workflow, label: MEDIA_LABEL[e[0]] || e[0], mkey: e[0], age_s: j.age_s || 0,
                     wait_s: j.wait_s, run_s: j.run_s };
         // run_s = time since the job really started; wait_s = time before that (queue, memory).
         // Older status files only have the lease age, which is the run time for these jobs.
@@ -642,15 +660,15 @@ async function refresh() {
 
     // "Idle" must mean nothing in flight — a model with active requests or a
     // load in progress is NOT idle, even with an empty queue.
-    if (running > 0) setBadge('ok', 'Running — ' + running + ' active');
-    else if (loading) setBadge('warn', 'Loading a model…');
-    else if (q.length === 0) setBadge('ok', 'Idle — no queue');
-    else if (waited > 120) setBadge('warn', 'Backed up (' + q.length + ' queued)');
-    else setBadge('ok', 'Healthy — ' + q.length + ' queued');
+    if (running > 0) setBadge('ok', L('Running — ', '运行中 — ') + running + L(' active', ' 个活跃'));
+    else if (loading) setBadge('warn', L('Loading a model…', '正在加载模型…'));
+    else if (q.length === 0) setBadge('ok', L('Idle — no queue', '空闲 — 无队列'));
+    else if (waited > 120) setBadge('warn', L('Backed up (', '积压（') + q.length + L(' queued)', ' 个排队）'));
+    else setBadge('ok', L('Healthy — ', '健康 — ') + q.length + L(' queued', ' 个排队'));
 
     document.getElementById('queue-count').textContent = q.length;
-    document.getElementById('queue-sub').textContent = !q.length ? 'nothing waiting'
-      : mediaQueued.length ? chatQ.length + ' chat · ' + mediaQueued.length + ' media' : 'requests waiting';
+    document.getElementById('queue-sub').textContent = !q.length ? L('nothing waiting', '没有等待')
+      : mediaQueued.length ? chatQ.length + L(' chat · ', ' 个聊天 · ') + mediaQueued.length + L(' media', ' 个媒体') : L('requests waiting', '个请求等待');
     document.getElementById('longest-wait').textContent = q.length ? fmtTime(waited) : '—';
 
     var used = data.used_gb || 0, budget = data.budget_gb || 1;
@@ -673,9 +691,9 @@ async function refresh() {
     idleOther = Math.min(idleOther, used - fastGb);
     var committed = Math.max(0, used - fastGb - idleOther);
     document.getElementById('mem-used').textContent = fmtGb(committed);
-    document.getElementById('mem-sub').innerHTML = 'of ' + fmtGb(budget) + ' budget' +
-      (fastGb > 0 ? ' · <i class="sw" style="background:var(--m-qwen35u);margin-right:.3rem;vertical-align:-1px"></i>' + fmtGb(fastGb) + ' fast lane (always loaded)' : '') +
-      (idleOther > 0 ? ' · +' + fmtGb(idleOther) + ' loaded but idle (freed on demand)' : '');
+    document.getElementById('mem-sub').innerHTML = L('of ' + fmtGb(budget) + ' budget', '预算 ' + fmtGb(budget)) +
+      (fastGb > 0 ? ' · <i class="sw" style="background:var(--m-qwen35u);margin-right:.3rem;vertical-align:-1px"></i>' + fmtGb(fastGb) + L(' fast lane (always loaded)', ' 快速通道（常驻加载）') : '') +
+      (idleOther > 0 ? ' · ' + L('+' + fmtGb(idleOther) + ' loaded but idle (freed on demand)', '另有 ' + fmtGb(idleOther) + ' 已加载但闲置（按需释放）') : '');
     var pct = Math.min(100, committed / budget * 100);
     var pctAll = Math.min(100, used / budget * 100);
     var bar = document.getElementById('mem-bar');
@@ -689,7 +707,7 @@ async function refresh() {
     } else bar.style.background = barColor;
 
     document.getElementById('pressure').textContent = (data.pressure_level || '—');
-    document.getElementById('pressure-sub').textContent = 'system memory headroom';
+    document.getElementById('pressure-sub').textContent = L('system memory headroom', '系统内存余量');
 
     // RAM that is really available: free RAM + weights held by models that are
     // loaded-but-idle (a queued request can evict them). Active models don't count.
@@ -715,20 +733,20 @@ async function refresh() {
     document.getElementById('swap-gb').textContent = fmtGb(data.swap_used_gb);
     document.getElementById('margin-gb').textContent = fmtGb(data.margin_gb);
     document.getElementById('avail-sub').textContent =
-      (budgetLeft <= ramLeft ? 'limited by the ' + fmtGb(budget) + ' budget' : 'limited by free RAM') +
-      ' · ' + fmtGb(effective) + ' free + cache' +
-      (reclaim > 0 ? ', ' + fmtGb(reclaim) + ' of it idle models' : '');
+      (budgetLeft <= ramLeft ? L('limited by the ' + fmtGb(budget) + ' budget', '受 ' + fmtGb(budget) + ' 预算限制') : L('limited by free RAM', '受空闲内存限制')) +
+      L(' · ' + fmtGb(effective) + ' free + cache', ' · 空闲 + 缓存 ' + fmtGb(effective)) +
+      (reclaim > 0 ? L(', ' + fmtGb(reclaim) + ' of it idle models', '，其中 ' + fmtGb(reclaim) + ' 来自闲置模型') : '');
 
     var qt = document.getElementById('queue-table');
     if (q.length === 0) {
-      qt.innerHTML = '<div class="empty">No requests waiting — the queue is empty.</div>';
+      qt.innerHTML = '<div class="empty">' + L('No requests waiting — the queue is empty.', '没有请求在等待 — 队列为空。') + '</div>';
     } else {
-      qt.innerHTML = '<table class="rt"><thead><tr><th>Position</th><th>User</th><th>Model</th><th class="r">Tokens</th><th class="r">Waiting</th></tr></thead><tbody>' +
+      qt.innerHTML = '<table class="rt"><thead><tr><th>' + L('Position', '位置') + '</th><th>' + L('User', '用户') + '</th><th>' + L('Model', '模型') + '</th><th class="r">' + L('Tokens', 'Tokens') + '</th><th class="r">' + L('Waiting', '等待') + '</th></tr></thead><tbody>' +
         q.map(function(x, i) {
           var media = x.label != null;
-          return '<tr><td class="title" data-label="Position">' + (media ? esc(x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1)) + '</td>' +
-            '<td data-label="User"><strong>' + esc(who(x)) + '</strong></td><td data-label="Model">' + esc(media ? x.label : x.model) + '</td>' +
-            '<td class="r" data-label="Tokens">' + (media ? '—' : esc(x.tokens)) + '</td><td class="r" data-label="Waiting">' + fmtTime(media ? x.age_s : x.waiting_s) + '</td></tr>';
+          return '<tr><td class="title" data-label="' + L('Position', '位置') + '">' + (media ? esc(MEDIA_SHORT[x.mkey] || x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1)) + '</td>' +
+            '<td data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td><td data-label="' + L('Model', '模型') + '">' + esc(media ? x.label : x.model) + '</td>' +
+            '<td class="r" data-label="' + L('Tokens', 'Tokens') + '">' + (media ? '—' : esc(x.tokens)) + '</td><td class="r" data-label="' + L('Waiting', '等待') + '">' + fmtTime(media ? x.age_s : x.waiting_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
@@ -738,27 +756,27 @@ async function refresh() {
     function waitedOf(x) { return x.label ? x.wait_s : x.waited_s; }
     var at = document.getElementById('active-table');
     if (active.length === 0) {
-      at.innerHTML = '<div class="empty">Nothing running right now — no requests in flight.</div>';
+      at.innerHTML = '<div class="empty">' + L('Nothing running right now — no requests in flight.', '当前没有运行中的请求 — 没有进行中的请求。') + '</div>';
     } else {
-      at.innerHTML = '<table class="rt"><thead><tr><th>User</th><th>Model</th><th>Endpoint</th><th class="r">Waited</th><th class="r">Running for</th></tr></thead><tbody>' +
+      at.innerHTML = '<table class="rt"><thead><tr><th>' + L('User', '用户') + '</th><th>' + L('Model', '模型') + '</th><th>' + L('Endpoint', '端点') + '</th><th class="r">' + L('Waited', '已等待') + '</th><th class="r">' + L('Running for', '已运行') + '</th></tr></thead><tbody>' +
         active.map(function(x) {
-          return '<tr><td class="title" data-label="User"><strong>' + esc(who(x)) + '</strong></td>' +
-            '<td data-label="Model">' + esc(x.label || x.model) + '</td><td data-label="Endpoint">' + esc(x.label ? 'job' : (x.path || '')) + '</td>' +
-            '<td class="r" data-label="Waited">' + (waitedOf(x) == null ? '—' : fmtTime(waitedOf(x))) + '</td>' +
-            '<td class="r" data-label="Running for">' + fmtTime(x.label ? x.run_s : x.running_s) + '</td></tr>';
+          return '<tr><td class="title" data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td>' +
+            '<td data-label="' + L('Model', '模型') + '">' + esc(x.label || x.model) + '</td><td data-label="' + L('Endpoint', '端点') + '">' + esc(x.label ? L('job', '任务') : (x.path || '')) + '</td>' +
+            '<td class="r" data-label="' + L('Waited', '已等待') + '">' + (waitedOf(x) == null ? '—' : fmtTime(waitedOf(x))) + '</td>' +
+            '<td class="r" data-label="' + L('Running for', '已运行') + '">' + fmtTime(x.label ? x.run_s : x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
     var ACCESS = {
-      unrestricted: ['Everyone', 'ready', 'Every key can use this.'],
-      testing: ['Testing', 'loading', 'Every key can use this, but it may change or be withdrawn.'],
-      restricted: ['Restricted', 'error', 'Only keys that were given access. Ask Lucky or Sourdough.'],
-      deprecated: ['Retired', 'stopped', 'No longer available to user keys.']
+      unrestricted: [L('Everyone', '所有人'), 'ready', L('Every key can use this.', '任何密钥都能用。')],
+      testing: [L('Testing', '测试中'), 'loading', L('Every key can use this, but it may change or be withdrawn.', '任何密钥都能用，但模型可能变更或撤下。')],
+      restricted: [L('Restricted', '受限'), 'error', L('Only keys that were given access. Ask Lucky or Sourdough.', '只有被开通的密钥能用。找 Lucky 或 Sourdough。')],
+      deprecated: [L('Retired', '已退役'), 'stopped', L('No longer available to user keys.', '不再提供给用户密钥。')]
     };
     function accessCell(a) {
       var x = ACCESS[a];
-      if (!x) return '<td data-label="Access">—</td>';
-      return '<td data-label="Access"><span class="pill ' + x[1] + '" title="' + esc(x[2]) + '">' + x[0] + '</span></td>';
+      if (!x) return '<td data-label="' + L('Access', '访问') + '">—</td>';
+      return '<td data-label="' + L('Access', '访问') + '"><span class="pill ' + x[1] + '" title="' + esc(x[2]) + '">' + x[0] + '</span></td>';
     }
     var mr = document.getElementById('model-rows');
     // retired models go to the bottom of the table (sort is stable: the rest keep their order)
@@ -773,32 +791,32 @@ async function refresh() {
       // need_gb is the benchmarked size from the model's config; the router's live
       // base_gb is 0 while a model is unloaded.
       var need = m.need_gb || m.base_gb;
-      var weights = need > 0 ? fmtGb(need) + (st === 'ready' || st === 'loaded' ? ' <small>· loaded</small>' : '') : '—';
+      var weights = need > 0 ? fmtGb(need) + (st === 'ready' || st === 'loaded' ? ' <small>· ' + L('loaded', '已加载') + '</small>' : '') : '—';
       return '<tr><td class="name title">' + esc(name) + '<span class="id">' + esc(m.model_id || '') + '</span></td>' +
-        '<td data-label="Port">' + esc(m.port) + '</td>' +
-        '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
-        '<td data-label="Active">' + esc(m.active) + '</td>' +
-        '<td data-label="Memory needed">' + weights + '</td>' +
-        '<td data-label="Runs at once">' + (m.parallel ? esc(m.parallel) + ' <small>requests</small>' : '—') + '</td>' +
+        '<td data-label="' + L('Port', '端口') + '">' + esc(m.port) + '</td>' +
+        '<td data-label="' + L('Status', '状态') + '"><span class="pill ' + cls + '">' + esc(stLabel(st)) + '</span></td>' +
+        '<td data-label="' + L('Active', '活跃') + '">' + esc(m.active) + '</td>' +
+        '<td data-label="' + L('Memory needed', '所需内存') + '">' + weights + '</td>' +
+        '<td data-label="' + L('Runs at once', '并发数') + '">' + (m.parallel ? esc(m.parallel) + ' <small>' + L('requests', '个请求') + '</small>' : '—') + '</td>' +
         accessCell(m.access) +
-        '<td data-label="Last used">' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + ' ago') + '</td></tr>';
+        '<td data-label="' + L('Last used', '最近使用') + '">' + (m.last_used_s_ago == null ? '—' : fmtTime(m.last_used_s_ago) + L(' ago', ' 之前')) + '</td></tr>';
     }).join('');
 
     // Media services (image / video / 3D) sit in the same table: they reserve
     // memory from the same budget as the chat models, so they appear as rows.
     var MEDIA_NAMES = {
-      'image': ['Image generation', 'MiniMax H3-Image'],
-      'video': ['Video generation', 'MiniMax H3-Video'],
-      '3d':    ['3D generation', 'Microsoft TRELLIS.2-4B'],
-      'comfy': ['ComfyUI workflows', 'Sean’s agent kit — 46 tools']
+      'image': [L('Image generation', '图像生成'), 'MiniMax H3-Image'],
+      'video': [L('Video generation', '视频生成'), 'MiniMax H3-Video'],
+      '3d':    [L('3D generation', '3D 生成'), 'Microsoft TRELLIS.2-4B'],
+      'comfy': [L('ComfyUI workflows', 'ComfyUI 工作流'), L('Sean’s agent kit — 46 tools', 'Sean 的代理套件 — 46 个工具')]
     };
     // What a job sets aside while it runs (the services' lease sizes), and
     // how many a person may have queued or running.
     var MEDIA_NEED = {
-      'image': ['52 GB <small>· Qwen 11 GB, upscale 4–6 GB</small>', '8'],
+      'image': ['52 GB <small>· ' + L('Qwen 11 GB, upscale 4–6 GB', 'Qwen 11 GB，放大 4–6 GB') + '</small>', '8'],
       'video': ['92 GB', '2'],
       '3d':    ['24–37 GB', '8'],
-      'comfy': ['32 GB <small>· video 64 GB, models unloaded when idle</small>', '1']
+      'comfy': ['32 GB <small>· ' + L('video 64 GB, models unloaded when idle', '视频 64 GB，闲置时模型被卸载') + '</small>', '1']
     };
     mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
       var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];
@@ -807,22 +825,25 @@ async function refresh() {
               : (st === 'waiting for memory' || st === 'downloading weights' || st === 'queued') ? 'loading'
               : (st === 'offline' || st === 'not set up') ? 'error' : 'stopped';
       var need = MEDIA_NEED[key] || ['—', '—'];
-      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· reserved now</small>' : need[0];
+      var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· ' + L('reserved now', '当前已预留') + '</small>' : need[0];
       return '<tr><td class="name title">' + esc(info[0]) + '<span class="id">' + esc(info[1]) + '</span></td>' +
-        '<td data-label="Port">' + esc(m.port) + '</td>' +
-        '<td data-label="Status"><span class="pill ' + cls + '">' + esc(st) + '</span></td>' +
-        '<td data-label="Active">' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <small>+' + m.queue + ' queued</small>' : '') + '</td>' +
-        '<td data-label="Memory needed">' + weights + '</td>' +
-        '<td data-label="Runs at once">1 <small>job · ' + need[1] + ' per person in line</small></td>' +
+        '<td data-label="' + L('Port', '端口') + '">' + esc(m.port) + '</td>' +
+        '<td data-label="' + L('Status', '状态') + '"><span class="pill ' + cls + '">' + esc(stLabel(st)) + '</span></td>' +
+        '<td data-label="' + L('Active', '活跃') + '">' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <small>+' + m.queue + ' ' + L('queued', '排队') + '</small>' : '') + '</td>' +
+        '<td data-label="' + L('Memory needed', '所需内存') + '">' + weights + '</td>' +
+        '<td data-label="' + L('Runs at once', '并发数') + '">1 <small>' + L('job · ' + need[1] + ' per person in line', '任务 · 每人排队 ' + need[1] + ' 个') + '</small></td>' +
         accessCell(m.access) +
-        '<td data-label="Last used">' + (m.held_s != null ? fmtTime(m.held_s) + ' running' : '—') + '</td></tr>';
+        '<td data-label="' + L('Last used', '最近使用') + '">' + (m.held_s != null ? fmtTime(m.held_s) + L(' running', ' 运行中') : '—') + '</td></tr>';
     }).join('');
 
     document.getElementById('updated-at').textContent =
-      data.updated_at ? new Date(data.updated_at).toLocaleTimeString() : '—';
+      data.updated_at
+        ? new Date(data.updated_at).toLocaleTimeString(
+            window.MtplxI18n.lang() === "zh" ? "zh-CN" : undefined)
+        : '—';
   } catch (err) {
-    setBadge('bad', 'No data');
-    document.getElementById('overall-text').textContent = 'No data yet — status file missing';
+    setBadge('bad', L('No data', '无数据'));
+    document.getElementById('overall-text').textContent = L('No data yet — status file missing', '暂无数据 — 状态文件缺失');
     console.error(err);
   }
 }
@@ -857,8 +878,8 @@ document.querySelectorAll('.copy').forEach(function(btn) {
   btn.addEventListener('click', function() {
     var text = document.getElementById(btn.dataset.target).innerText;
     function done(ok) {
-      btn.textContent = ok ? 'Copied' : 'Select and copy manually';
-      setTimeout(function() { btn.textContent = 'Copy'; }, 1800);
+      btn.textContent = ok ? L('Copied', '已复制') : L('Select and copy manually', '请手动选择并复制');
+      setTimeout(function() { btn.textContent = L('Copy', '复制'); }, 1800);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function() { done(true); }, function() { done(false); });
@@ -872,6 +893,9 @@ document.querySelectorAll('.copy').forEach(function(btn) {
     }
   });
 });
+
+// ---- language switch: re-fetch status.json and rebuild every JS-built table ----
+MtplxI18n.onChange(function () { refresh(); });
 </script>
 </body>
 </html>
