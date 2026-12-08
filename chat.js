@@ -12,6 +12,13 @@
              and the host replays the whole reply instead of generating it again. Leaving
              the page marks the reply "background" so it finishes; Stop cancels it
              (POST /v1/chat/jobs/background and /cancel, by conversation id).
+   Tools     With "Tools" on (the default when the key may use agent mode), a message runs as
+             an agent task on the host's task server (/tasks/v1/agent, mtplx_agent.py): a
+             real OpenCode agent in a sandbox with a shell, files, web search and fetch, and
+             ComfyUI for keys that have it. The task gets the conversation so far as text and
+             the previous agent reply's files (inherit); the page polls its progress (tool
+             calls), then shows the answer, pictures inline and other files as downloads.
+             The task runs on the host, so a sleeping phone or a reload picks it up again.
    Models    The ones the key may use; status.json says which are loaded right now.
    Safety    Model output goes through a small Markdown renderer that escapes everything
              first (no raw HTML); links must be http(s) or mailto. chat.html's CSP blocks
@@ -21,6 +28,7 @@
 
 var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
+var TASKS = HOST + "/tasks";                 // the task server (agent mode)
 var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
                  "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-inkling-2-mini-optimized-quality"];
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
@@ -28,7 +36,8 @@ var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
 
 var $ = function (s) { return document.querySelector(s); };
 var S = {key: "", tag: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
-         loaded: {}, settings: {resume: true, model: ""}};
+         loaded: {}, agent: {agent: false}, blobs: {},
+         settings: {resume: true, model: "", tools: true, minutes: 20}};
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -53,6 +62,12 @@ function ago(t) {
   if (s < 3600) return Math.floor(s / 60) + "m";
   if (s < 86400) return Math.floor(s / 3600) + "h";
   return new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
+}
+function fmtSize(n) {
+  n = +n || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1048576).toFixed(1) + " MB";
 }
 function toast(text) {
   var t = $("#toast"); t.textContent = text; t.hidden = false;
@@ -141,6 +156,14 @@ async function loadModels() {
   S.byId = {};
   S.models.forEach(function (m) { S.byId[m.id] = m; });
 }
+
+async function loadAgentInfo() {
+  try {
+    var r = await fetch(TASKS + "/v1/agent/info", {headers: authHeaders()});
+    S.agent = r.ok ? await r.json() : {agent: false, why: "the host's task server answered " + r.status};
+  } catch (e) { S.agent = {agent: false, why: "the host's task server did not answer"}; }
+}
+function toolsOn() { return !!(S.agent.agent && S.settings.tools); }
 
 function isLoaded(id) { var st = S.loaded[id]; return !!st && st !== "stopped" && st !== "error"; }
 async function pollStatus() {
@@ -285,9 +308,53 @@ function renderModels() {
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = loaded ? "● ready" : "not loaded";
-  hint.textContent = loaded || !Object.keys(S.loaded).length ? "Chats are saved in this browser only." :
+  var base = toolsOn() ? "Tools on: the agent can run code and search the web" +
+    (S.agent.comfy ? ", and make pictures" : "") + ". Slower than plain chat." : "Chats are saved in this browser only.";
+  hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
     (other ? ", or switch to " + other.name + ", which is." : ".");
+  renderTools();
+}
+function renderTools() {
+  var b = $("#tools");
+  b.hidden = !S.agent.agent;
+  b.setAttribute("aria-pressed", toolsOn() ? "true" : "false");
+  b.title = S.agent.agent ? "Tools " + (toolsOn() ? "on" : "off") + ". With tools, the agent has " + (S.agent.tools || "") : "";
+}
+function toolLi(x) {
+  return '<li' + (x.status === "error" ? ' class="bad"' : "") + '><span class="tool-name">' + esc(x.tool || "?") +
+    "</span> " + esc(x.input || "") + "</li>";
+}
+function filesHTML(m) {
+  var id = m.agent.id;
+  return '<div class="files">' + m.agent.files.map(function (f) {
+    var k = id + "|" + f.path, attrs = ' data-task="' + esc(id) + '" data-path="' + esc(f.path) + '"';
+    if (/\.(png|jpe?g|webp|gif)$/i.test(f.path)) {
+      var b = S.blobs[k];
+      return '<button type="button" class="file-img"' + attrs + ' title="Download ' + esc(f.path) + '">' +
+        (b && b !== "expired" ? '<img alt="' + esc(f.path) + '" src="' + esc(b) + '">' :
+         '<span class="muted small">' + (b === "expired" ? "expired: " : "loading ") + esc(f.path) + "</span>") + "</button>";
+    }
+    return '<button type="button" class="file-chip"' + attrs + '>⬇ ' + esc(f.path) +
+      ' <span class="muted">' + esc(fmtSize(f.size)) + "</span></button>";
+  }).join("") + "</div>";
+}
+function agentHTML(m, live) {
+  var h = "", a = m.agent || {};
+  var tools = live ? a.recent || [] : a.tools || [];
+  if (live) {
+    h += '<div class="waiting"><span class="dot pulse"></span> ' +
+      esc(m.note || (a.id ? (tools.length ? "Working" : "Starting the agent") : "Sending")) + "… " +
+      fmtDur((Date.now() - (m.started || Date.now())) / 1000) +
+      (a.toolCalls ? " · " + a.toolCalls + " tool call" + (a.toolCalls > 1 ? "s" : "") : "") + "</div>";
+    if (tools.length) h += '<ul class="tool-list">' + tools.slice(-8).map(toolLi).join("") + "</ul>";
+  } else if (tools.length) {
+    h += '<details class="think"' + (m.thinkOpen ? " open" : "") + "><summary>Used " + tools.length + " tool" +
+      (tools.length > 1 ? "s" : "") + '</summary><ul class="tool-list">' + tools.map(toolLi).join("") + "</ul></details>";
+  }
+  if (m.content) h += '<div class="md">' + md(m.content) + "</div>";
+  if (!live && a.files && a.files.length) h += filesHTML(m);
+  return h;
 }
 function msgHTML(m) {
   if (m.role === "user") {
@@ -300,6 +367,9 @@ function msgHTML(m) {
   }
   var live = m.status === "waiting" || m.status === "streaming";
   var h = '<div class="msg asst' + (live ? " live" : "") + '" data-id="' + esc(m.id) + '">';
+  if (m.kind === "agent") {
+    h += agentHTML(m, live);
+  } else {
   if (m.reasoning) {
     var secs = ((m.contentAt || (live ? Date.now() : m.ended || Date.now())) - (m.started || Date.now())) / 1000;
     h += '<details class="think"' + (m.thinkOpen ? " open" : "") + "><summary>" +
@@ -313,11 +383,16 @@ function msgHTML(m) {
   } else if (live && m.note) {
     h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(m.note) + "</div>";
   }
+  }
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
   if (!live) {
     var model = S.byId[m.model], bits = [];
     if (model) bits.push(model.name);
     var u = m.usage || {};
+    if (m.kind === "agent" && m.agent) {
+      if (m.agent.steps) bits.push(m.agent.steps + " steps");
+      if (m.agent.tools && m.agent.tools.length) bits.push(m.agent.tools.length + " tool calls");
+    }
     if (u.completion_tokens) bits.push(u.completion_tokens.toLocaleString() + " tokens");
     if (u.generation_tokens_per_second) bits.push(Math.round(u.generation_tokens_per_second) + " tok/s");
     if (m.started && m.ended) bits.push(fmtDur((m.ended - m.started) / 1000));
@@ -326,6 +401,8 @@ function msgHTML(m) {
     if (m.finish === "length") bits.push("cut off at the length limit");
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">Copy</button>' : "") +
+      (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id ?
+        '<button type="button" class="linkish check-msg">Check result</button>' : "") +
       (isLast(m) ? '<button type="button" class="linkish retry-msg">Retry</button>' : "") + "</div>";
   }
   return h + "</div>";
@@ -339,6 +416,37 @@ function renderLog() {
   $("#empty").hidden = msgs.length > 0;
   $("#msgs").innerHTML = msgs.map(msgHTML).join("");
   var log = $("#log"); log.scrollTop = log.scrollHeight;
+  loadThumbs();
+}
+function fileUrl(task, path) {
+  return TASKS + "/v1/agent/tasks/" + encodeURIComponent(task) + "/files/" +
+    path.split("/").map(encodeURIComponent).join("/");
+}
+async function fetchBlob(task, path) {
+  var k = task + "|" + path;
+  if (S.blobs[k] && S.blobs[k] !== "loading") return S.blobs[k];
+  S.blobs[k] = "loading";
+  try {
+    var r = await fetch(fileUrl(task, path), {headers: authHeaders()});
+    S.blobs[k] = r.ok ? URL.createObjectURL(await r.blob()) : "expired";
+  } catch (e) { delete S.blobs[k]; }
+  return S.blobs[k];
+}
+function loadThumbs() {
+  document.querySelectorAll(".file-img").forEach(function (b) {
+    var k = b.dataset.task + "|" + b.dataset.path;
+    if (S.blobs[k]) return;
+    fetchBlob(b.dataset.task, b.dataset.path).then(function () {
+      var el = b.closest(".msg"), m = el && S.cur && S.cur.messages.find(function (x) { return x.id === el.dataset.id; });
+      if (m) paint(m);
+    });
+  });
+}
+async function downloadFile(task, path) {
+  var u = await fetchBlob(task, path);
+  if (!u || u === "expired") { toast("That file is no longer on the host (files are kept 48 hours)."); return; }
+  var a = document.createElement("a");
+  a.href = u; a.download = path.split("/").pop(); document.body.appendChild(a); a.click(); a.remove();
 }
 var painting = {};
 function paint(m) {
@@ -353,6 +461,7 @@ function paint(m) {
     if (open) m.thinkOpen = open.open;
     el.outerHTML = msgHTML(m);
     if (atBottom) log.scrollTop = log.scrollHeight;
+    loadThumbs();
   });
 }
 function setBusyUI() {
@@ -372,7 +481,7 @@ function newConv() {
 }
 function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
-  closeSide(); renderAll();
+  closeSide(); renderAll(); resumeAgent();
 }
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
@@ -504,10 +613,118 @@ async function runReply(conv, msg) {
   }
 }
 
+// ---------------------------------------------------------------- agent mode (tools)
+
+function agentTask(conv, msg, files) {
+  var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], lines = [];
+  conv.messages.slice(0, idx - 1).forEach(function (m) {
+    if (m.role === "user") lines.push("Person: " + (m.content || "(sent pictures)"));
+    else if (m.content && m.status !== "error") {
+      var made = m.agent && m.agent.files && m.agent.files.length ?
+        "\n(files you made: " + m.agent.files.map(function (f) { return f.path; }).join(", ") + ")" : "";
+      lines.push("You: " + m.content + made);
+    }
+  });
+  var transcript = lines.join("\n\n");
+  if (transcript.length > 60000) transcript = "…" + transcript.slice(-60000);
+  var t = transcript ? "The conversation so far:\n\n" + transcript + "\n\n---\n\n" : "";
+  t += "The person's new message:\n" + (user.content || "(no text)");
+  if (files.length) t += "\n\nThey attached " + files.length + " picture" + (files.length > 1 ? "s" : "") + ": " +
+    files.map(function (f) { return f.path; }).join(", ") + ".";
+  return t;
+}
+
+async function runAgent(conv, msg) {
+  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  if (!model) return endReply(conv, msg, "error", "Your key may not use any model on this host.");
+  conv.model = model.id; msg.model = model.id; msg.kind = "agent";
+  msg.status = "waiting"; msg.started = Date.now(); msg.agent = {id: "", recent: [], files: [], tools: []};
+  var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], prev = null;
+  for (var i = idx - 1; i >= 0; i--) {
+    var p = conv.messages[i];
+    if (p.kind === "agent" && p.agent && p.agent.id && p.status === "done") { prev = p; break; }
+  }
+  var files = (user.images || []).map(function (u, k) {
+    return {path: "attachments/picture-" + idx + "-" + (k + 1) + ".jpg", content: u.split(",")[1], encoding: "base64"};
+  });
+  var body = {task: agentTask(conv, msg, files), model: model.id, session: conv.id, files: files,
+              inherit: prev ? [prev.agent.id] : [], max_minutes: +S.settings.minutes || 20};
+  if (conv.system && conv.system.trim()) body.system = conv.system.trim();
+  var ctrl = new AbortController();
+  S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true};
+  if (conv === S.cur) setBusyUI();
+  var r;
+  try {
+    r = await fetch(TASKS + "/v1/agent/tasks", {method: "POST", signal: ctrl.signal,
+      headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)});
+  } catch (e) {
+    return endReply(conv, msg, ctrl.signal.aborted ? "stopped" : "error",
+                    ctrl.signal.aborted ? "" : "Could not reach the host. Check your connection and try again.");
+  }
+  if (r.status === 401) { endReply(conv, msg, "error", "Your key was not accepted."); return signOut("Your key was not accepted any more. Sign in again."); }
+  if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || "The host answered " + r.status + ".");
+  var v = await r.json();
+  msg.agent.id = v.id; msg.agent.recent = v.recent || [];
+  saveConvs();
+  return pollAgent(conv, msg, ctrl);
+}
+
+async function pollAgent(conv, msg, ctrl) {
+  ctrl = ctrl || new AbortController();
+  S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true};
+  if (msg.status === "interrupted") { msg.status = "waiting"; msg.error = ""; }
+  if (conv === S.cur) { setBusyUI(); paint(msg); }
+  var fails = 0, ticker = setInterval(function () { paint(msg); }, 1000);
+  try {
+    for (;;) {
+      var v, r;
+      try {
+        r = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(msg.agent.id) + "?wait=20",
+                        {headers: authHeaders(), signal: ctrl.signal});
+        if (r.status === 401) { endReply(conv, msg, "error", "Your key was not accepted."); return signOut("Your key was not accepted any more. Sign in again."); }
+        if (r.status === 404) return endReply(conv, msg, "error", "The host no longer has this task (results are kept 48 hours).");
+        if (!r.ok) throw new Error("status " + r.status);
+        v = await r.json(); fails = 0;
+      } catch (e) {
+        if (ctrl.signal.aborted) return;          // Stop ends the reply
+        if (++fails > 60) return endReply(conv, msg, "interrupted", "Lost the connection. Press Check result to try again.");
+        msg.note = "Connection lost, reconnecting"; paint(msg);
+        await sleep(Math.min(15000, 1000 * Math.pow(2, Math.min(fails, 4))));
+        continue;
+      }
+      msg.note = ""; msg.agent.recent = v.recent || msg.agent.recent;
+      msg.agent.steps = v.steps; msg.agent.toolCalls = v.tool_calls;
+      if (v.status === "starting" || v.status === "running") { msg.status = "streaming"; paint(msg); continue; }
+      var res;
+      try {
+        var rr = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(msg.agent.id) + "/result",
+                             {headers: authHeaders(), signal: ctrl.signal});
+        res = rr.ok ? await rr.json() : {status: v.status, error: (await errText(rr)) || v.error};
+      } catch (e) { if (ctrl.signal.aborted) return; continue; }
+      var st = res.status || v.status;
+      msg.content = res.answer || "";
+      msg.agent.files = res.files || [];
+      msg.agent.tools = (res.tools || []).map(function (x) { return {tool: x.tool, input: x.input, status: x.status}; });
+      msg.agent.steps = res.steps || msg.agent.steps;
+      msg.usage = {completion_tokens: (res.tokens || {}).output || 0};
+      return endReply(conv, msg, st === "done" ? "done" : st === "cancelled" ? "stopped" : "error",
+                      st === "done" || st === "cancelled" ? "" : (res.error || "The task failed."));
+    }
+  } finally { clearInterval(ticker); }
+}
+
 function stop() {
   if (!S.busy) return;
   var b = S.busy;
   b.ctrl.abort();
+  if (b.agent) {
+    if (b.msg.agent && b.msg.agent.id) {
+      fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(b.msg.agent.id),
+            {method: "DELETE", headers: authHeaders()}).catch(function () {});
+      endReply(b.conv, b.msg, "stopped");
+    }
+    return;
+  }
   if (S.settings.resume) post("/v1/chat/jobs/cancel", {session: b.conv.id});
 }
 
@@ -519,12 +736,13 @@ function send() {
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
   conv.messages.push({id: uid(), role: "user", content: text, images: S.images.slice()});
-  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting"};
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
+             kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
   conv.updated = Date.now(); conv.title = convTitle(conv);
   input.value = ""; autosize(); S.images = []; renderPreviews();
   saveConvs(); renderAll();
-  runReply(conv, msg);
+  (msg.kind === "agent" ? runAgent : runReply)(conv, msg);
 }
 
 function retry(id) {
@@ -533,11 +751,12 @@ function retry(id) {
   var i = conv.messages.findIndex(function (m) { return m.id === id; });
   if (i < 0 || i !== conv.messages.length - 1) { toast("Only the last reply can be retried."); return; }
   conv.messages.splice(i, 1);
-  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting"};
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
+             kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
   conv.model = $("#model").value || conv.model;
   saveConvs(); renderAll();
-  runReply(conv, msg);
+  (msg.kind === "agent" ? runAgent : runReply)(conv, msg);
 }
 
 // ---------------------------------------------------------------- pictures
@@ -585,13 +804,21 @@ function showSignin(error) {
 async function start(key) {
   S.key = key;
   await loadModels();
+  await loadAgentInfo();
   S.tag = (await sha256hex(key)).slice(0, 16);
   S.convs = loadJSON(localStorage, convKey(), []);
-  S.settings = Object.assign({resume: true, model: ""}, loadJSON(localStorage, SETTINGS_NAME, {}));
+  S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20},
+                             loadJSON(localStorage, SETTINGS_NAME, {}));
   S.cur = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; })[0] || null;
   $("#signin").hidden = true; $("#app").hidden = false;
   renderAll();
   pollStatus();
+  resumeAgent();
+}
+function resumeAgent() {
+  // an agent reply that was still running when the page closed: pick it up again
+  var msgs = S.cur ? S.cur.messages : [], m = msgs[msgs.length - 1];
+  if (!S.busy && m && m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id) pollAgent(S.cur, m);
 }
 function signOut(message) {
   if (S.busy) stop();
@@ -637,6 +864,11 @@ $("#input").addEventListener("paste", function (ev) {
   if (files.length) { ev.preventDefault(); addFiles(files); }
 });
 $("#attach").addEventListener("click", function () { $("#file").click(); });
+$("#tools").addEventListener("click", function () {
+  S.settings.tools = !toolsOn(); saveSettings(); renderModels();
+  toast(toolsOn() ? "Tools on: the agent can run code, search the web" + (S.agent.comfy ? " and make pictures" : "") + "."
+                  : "Tools off: plain chat with the model.");
+});
 $("#file").addEventListener("change", function () { addFiles(Array.from(this.files)); this.value = ""; });
 $("#previews").addEventListener("click", function (ev) {
   var b = ev.target.closest("button[data-i]");
@@ -661,6 +893,12 @@ $("#msgs").addEventListener("click", function (ev) {
   if (t.closest(".copy-code")) {
     var pre = t.closest(".code").querySelector("pre");
     navigator.clipboard.writeText(pre.textContent).then(function () { t.textContent = "Copied"; setTimeout(function () { t.textContent = "Copy"; }, 1500); });
+  } else if (t.closest(".file-img") || t.closest(".file-chip")) {
+    var f = t.closest(".file-img") || t.closest(".file-chip");
+    downloadFile(f.dataset.task, f.dataset.path);
+  } else if (t.closest(".check-msg")) {
+    var cm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    if (cm && !S.busy) pollAgent(S.cur, cm);
   } else if (t.closest(".copy-msg") || t.closest(".retry-msg")) {
     var id = t.closest(".msg").dataset.id;
     var m = S.cur && S.cur.messages.find(function (x) { return x.id === id; });
@@ -678,11 +916,13 @@ $("#open-settings").addEventListener("click", function () {
   $("#system").disabled = !S.cur;
   $("#system").placeholder = S.cur ? "For example: answer briefly, in plain English." : "Start a chat first.";
   $("#resume").checked = !!S.settings.resume;
+  $("#minutes").value = String(S.settings.minutes || 20);
   $("#settings").showModal();
 });
 $("#settings").addEventListener("close", function () {
   if (S.cur) { S.cur.system = $("#system").value; saveConvs(); }
-  S.settings.resume = $("#resume").checked; saveSettings();
+  S.settings.resume = $("#resume").checked;
+  S.settings.minutes = +$("#minutes").value || 20; saveSettings();
 });
 $("#delete-all").addEventListener("click", function () {
   if (!confirm("Delete every chat saved in this browser for this key?")) return;

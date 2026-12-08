@@ -78,6 +78,7 @@
       <div class="row">
         <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture">＋</button>
         <input type="file" id="file" accept="image/*" multiple hidden>
+        <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden>Tools</button>
         <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"></textarea>
         <button type="submit" id="send" class="btn primary send">Send</button>
       </div>
@@ -96,6 +97,11 @@
     <p class="muted small">With this on, a reply in progress is finished on the host even if your phone sleeps,
     and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it
     reaches you.</p>
+    <label for="minutes" class="inline-label">Time limit for messages with tools on</label>
+    <select id="minutes">
+      <option value="10">10 minutes</option><option value="20">20 minutes</option>
+      <option value="60">1 hour</option><option value="120">2 hours</option>
+    </select>
     <div class="settings-actions">
       <button type="button" id="delete-all" class="btn small danger">Delete all chats in this browser</button>
       <button class="btn primary small" value="close">Done</button>

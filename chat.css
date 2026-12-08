@@ -124,6 +124,24 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .pv button { position: absolute; top: -0.4rem; right: -0.4rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 0; background: var(--panel2); color: var(--text); cursor: pointer; }
 .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; min-height: 1em; }
 
+/* ---- tools (agent mode) ---- */
+.tools-btn {
+  flex: none; height: 40px; padding: 0 0.7rem; border-radius: 8px; font: inherit; font-size: 0.82rem;
+  font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--muted);
+}
+.tools-btn[aria-pressed="true"] { border-color: var(--good); color: var(--good); background: rgba(52,211,153,.12); }
+.tool-list { list-style: none; margin: 0.4rem 0 0.6rem; padding: 0; font-size: 0.82rem; color: var(--text2); }
+.tool-list li { padding: 0.15rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-list li.bad { color: var(--bad); }
+.tool-name { font-family: "SF Mono", ui-monospace, Menlo, monospace; color: var(--accent-soft); margin-right: 0.3rem; }
+.files { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+.file-img { padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; overflow: hidden; max-width: 100%; }
+.file-img img { display: block; max-width: min(100%, 22rem); max-height: 22rem; height: auto; }
+.file-img .small { display: block; padding: 0.8rem 1rem; }
+.file-chip { border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font: inherit; font-size: 0.82rem; padding: 0.4rem 0.7rem; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-body select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; margin-top: 0.3rem; }
+.settings-body .inline-label { display: block; font-weight: 600; font-size: 0.88rem; margin-top: 1rem; }
+
 /* ---- settings and toast ---- */
 .settings { margin: auto; width: min(92vw, 30rem); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; }
 .settings::backdrop { background: rgba(0,0,0,.55); }
