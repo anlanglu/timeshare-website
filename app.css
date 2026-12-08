@@ -431,3 +431,6 @@ ol.pipe li span { display: block; font-size: 0.84rem; color: var(--text2); }
 .acc-x { background: rgba(139,151,176,.15); color: var(--muted); }
 .retired-h { margin-top: 1.2rem; color: var(--muted); }
 .cast.retired .cast-i { opacity: .6; }
+
+/* the header link to the browser chat (chat.html) */
+.site-head .chat-link { flex: none; }

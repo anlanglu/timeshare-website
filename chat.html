@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1020">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net; base-uri 'none'; form-action 'none'">
+<title>Chat · luckysourdough.com</title>
+<!--
+  Chat with the host's models in the browser. Logic: chat.js (read its header for how
+  sign-in, storage, streaming and resumable replies work). Look: app.css + chat.css.
+  The page talks to the router directly; mtplx-router.py allows this origin (CORS_ORIGINS).
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body class="chat-page">
+
+<main id="signin" class="signin" hidden>
+  <div class="card signin-card">
+    <div class="brand">
+      <div class="logo">🍞</div>
+      <div>
+        <div class="name">Chat with the MTPLX models</div>
+        <div class="sub">luckysourdough.com · the shared model server</div>
+      </div>
+    </div>
+    <form id="signin-form" autocomplete="on">
+      <input type="text" name="username" value="mtplx" autocomplete="username" hidden>
+      <label for="key">Your mtplx key</label>
+      <input id="key" name="password" type="password" placeholder="mtr_…" autocomplete="current-password"
+             spellcheck="false" autocapitalize="off" autocorrect="off" required>
+      <label class="check"><input type="checkbox" id="remember"> Remember me on this device</label>
+      <p id="signin-error" class="chat-error" role="alert" hidden></p>
+      <button class="btn primary" id="signin-btn" type="submit">Sign in</button>
+    </form>
+    <p class="muted small">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
+    only to the host. Your chats are saved in this browser only.</p>
+    <p class="muted small"><a href="index.html">← Server status</a></p>
+  </div>
+</main>
+
+<div id="app" class="chat-app" hidden>
+  <aside id="side" class="side" aria-label="Chats">
+    <div class="side-head">
+      <a class="home" href="index.html" title="Server status" aria-label="Server status">🍞</a>
+      <button id="new-chat" class="btn primary small" type="button">New chat</button>
+    </div>
+    <nav id="conv-list" class="conv-list" aria-label="Saved chats"></nav>
+    <div class="side-foot">
+      <button id="open-settings" class="linkish" type="button">Settings</button>
+      <button id="sign-out" class="linkish" type="button">Sign out</button>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <section class="main">
+    <header class="chat-head">
+      <button id="menu" class="icon-btn" type="button" aria-label="Show chats">☰</button>
+      <select id="model" aria-label="Model"></select>
+      <span id="model-state" class="model-state" aria-live="polite"></span>
+    </header>
+
+    <div id="log" class="log">
+      <div id="empty" class="empty">
+        <h1>Ask anything</h1>
+        <p class="muted">Replies come from the models on the shared Mac. The first reply after a
+        model has been idle waits while it loads. Your chats stay in this browser.</p>
+      </div>
+      <div id="msgs"></div>
+    </div>
+
+    <form id="composer" class="composer">
+      <div id="previews" class="previews" hidden></div>
+      <div class="row">
+        <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture">＋</button>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"></textarea>
+        <button type="submit" id="send" class="btn primary send">Send</button>
+      </div>
+      <div id="hint" class="hint"></div>
+    </form>
+  </section>
+</div>
+
+<dialog id="settings" class="settings">
+  <form method="dialog" class="settings-body">
+    <h2>Settings</h2>
+    <label for="system">Instructions for this chat <span class="muted">(optional system prompt)</span></label>
+    <textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."></textarea>
+    <label class="check"><input type="checkbox" id="resume"> Keep replies going if I leave the page or lose
+    the connection</label>
+    <p class="muted small">With this on, a reply in progress is finished on the host even if your phone sleeps,
+    and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it
+    reaches you.</p>
+    <div class="settings-actions">
+      <button type="button" id="delete-all" class="btn small danger">Delete all chats in this browser</button>
+      <button class="btn primary small" value="close">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="chat.js"></script>
+</body>
+</html>

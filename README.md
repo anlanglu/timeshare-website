@@ -28,6 +28,13 @@ lives in `~/repos/mtplx-host`.
   the upscaler and all 11 catalog styles are live; the style list (`STYLES`/`STYLE_ID`) and upscaler numbers mirror the host README and `/v1/capabilities`, so edit them when the catalog changes (a "coming soon" tag is `badge("soon")`).
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
+- `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with an mtplx key,
+  talk to the models your key allows, chats saved in that browser only. Replies
+  stream straight from the router (which allows this site's origin through CORS,
+  `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
+  survives a phone going to sleep. Model output is rendered by a small Markdown
+  renderer that escapes everything first; the page's CSP blocks inline script.
+  Read the header of `chat.js` before changing it.
 - `status.json` — live snapshot written every 60 s by
   `~/repos/mtplx-host/update_status.py` via the launchd job
   `com.anlanglu.mtplx-status-refresh`.
@@ -47,8 +54,8 @@ its router/model logs.
 - Tailscale serve/funnel maps `https://mtplx-host.taild96075.ts.net/status/`
   to `http://127.0.0.1:8198`, so the page and its `status.json` /
   `stats.json` fetches are reachable over the tailnet and via Funnel.
-- `luckysourdough.com` forwards here via GoDaddy Domain Forwarding
-  (301 redirect to the Funnel URL).
+- `luckysourdough.com` is GitHub Pages serving this repo (`CNAME`); `www`
+  redirects to it. The same files are also served by the host at `/status/`.
 - launchd job `com.anlanglu.mtplx-sync` runs `sync-website.sh` (in
   `~/repos/mtplx-host`) every 10 minutes: it hard-resets both checkouts
   to `origin/main` and regenerates the data files, so committed changes

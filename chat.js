@@ -1,0 +1,711 @@
+/* Chat with the host's models in the browser: luckysourdough.com/chat.html, and the
+   host's own copy at https://mtplx-host.taild96075.ts.net/status/chat.html.
+
+   Sign-in   An mtplx key, checked with GET /v1/models (which also says which models the
+             key may use). Kept in sessionStorage, or localStorage with "Remember me".
+   Storage   Conversations live in this browser only (localStorage, one list per key, so
+             two people sharing a browser do not see each other's chats), like OpenCode on
+             your own computer. The host keeps no transcript.
+   Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
+             going" on (the default) each reply is a resumable chat (x-mtplx-resume): if the
+             connection drops or a phone sleeps, the page retries with the same resume key
+             and the host replays the whole reply instead of generating it again. Leaving
+             the page marks the reply "background" so it finishes; Stop cancels it
+             (POST /v1/chat/jobs/background and /cancel, by conversation id).
+   Models    The ones the key may use; status.json says which are loaded right now.
+   Safety    Model output goes through a small Markdown renderer that escapes everything
+             first (no raw HTML); links must be http(s) or mailto. chat.html's CSP blocks
+             inline script. The router allows this origin (mtplx-router.py CORS_ORIGINS). */
+(function () {
+"use strict";
+
+var HOST = "https://mtplx-host.taild96075.ts.net";
+var API = location.origin === HOST ? "" : HOST;
+var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
+                 "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-inkling-2-mini-optimized-quality"];
+var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
+var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
+
+var $ = function (s) { return document.querySelector(s); };
+var S = {key: "", tag: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
+         loaded: {}, settings: {resume: true, model: ""}};
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+  });
+}
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  var a = new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.from(a, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function fmtDur(s) {
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+  return Math.floor(s / 3600) + "h " + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + "m";
+}
+function ago(t) {
+  var s = (Date.now() - t) / 1000;
+  if (s < 60) return "now";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h";
+  return new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
+}
+function toast(text) {
+  var t = $("#toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.hidden = true; }, 4000);
+}
+async function sha256hex(s) {
+  var d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+// ---------------------------------------------------------------- storage
+
+function convKey() { return "mtplx.chat.convs." + S.tag; }
+function loadJSON(store, k, def) {
+  try { var v = store.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+}
+function saveSettings() { try { localStorage.setItem(SETTINGS_NAME, JSON.stringify(S.settings)); } catch (e) {} }
+function stripImages(conv) {
+  var n = 0;
+  conv.messages.forEach(function (m) {
+    if (m.images && m.images.length) { n += m.images.length; m.dropped = (m.dropped || 0) + m.images.length; m.images = []; }
+  });
+  return n;
+}
+function saveConvs() {
+  var data = function () {
+    return JSON.stringify(S.convs.map(function (c) {
+      return Object.assign({}, c, {messages: c.messages.map(function (m) {
+        var o = Object.assign({}, m); delete o.note;
+        if (o.status === "waiting" || o.status === "streaming") o.status = "interrupted";
+        return o;
+      })});
+    }));
+  };
+  try { localStorage.setItem(convKey(), data()); return; } catch (e) { /* quota: drop pictures */ }
+  var dropped = 0;
+  S.convs.slice().sort(function (a, b) { return a.updated - b.updated; }).forEach(function (c) {
+    if (c !== S.cur) dropped += stripImages(c);
+  });
+  try { localStorage.setItem(convKey(), data()); } catch (e) {
+    if (S.cur) dropped += stripImages(S.cur);
+    try { localStorage.setItem(convKey(), data()); } catch (e2) { toast("This browser's storage is full: delete some chats."); return; }
+  }
+  if (dropped) toast("Storage was full: pictures in older chats were removed from this browser.");
+}
+var saveTimer = 0;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveConvs, 1500); }
+
+// ---------------------------------------------------------------- API
+
+function authHeaders(extra) {
+  return Object.assign({"Authorization": "Bearer " + S.key}, extra || {});
+}
+async function errText(resp) {
+  try {
+    var j = await resp.json();
+    var e = j && j.error;
+    return (e && (e.message || e)) || "";
+  } catch (e2) { return ""; }
+}
+function post(path, body, keepalive) {
+  return fetch(API + path, {method: "POST", keepalive: !!keepalive,
+    headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)})
+    .catch(function () {});
+}
+
+async function loadModels() {
+  var r = await fetch(API + "/v1/models", {headers: authHeaders()});
+  if (r.status === 401 || r.status === 403) throw new Error("That key was not accepted.");
+  if (!r.ok) throw new Error("The host answered " + r.status + ". Try again in a moment.");
+  var mine = (await r.json()).data || [];
+  var cat = {};
+  try {
+    var c = await (await fetch(API + "/router/models")).json();
+    (c.providers || []).forEach(function (p) { cat[p.id] = p; });
+  } catch (e) {}
+  S.models = mine.map(function (m) {
+    var p = cat[m.id] || {};
+    return {id: m.id, prefix: p.prefix || "", name: p.display || m.id,
+            context: m.context_length || p.context_length || 0,
+            maxOut: m.max_output_tokens || p.max_output_tokens || 16384};
+  }).sort(function (a, b) {
+    var ia = PREFERRED.indexOf(a.id), ib = PREFERRED.indexOf(b.id);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name);
+  });
+  S.byId = {};
+  S.models.forEach(function (m) { S.byId[m.id] = m; });
+}
+
+function isLoaded(id) { var st = S.loaded[id]; return !!st && st !== "stopped" && st !== "error"; }
+async function pollStatus() {
+  try {
+    var d = await (await fetch(HOST + "/status/status.json?_=" + Date.now())).json();
+    var loaded = {};
+    Object.keys(d.models || {}).forEach(function (k) {
+      var m = d.models[k]; if (m && m.model_id) loaded[m.model_id] = m.status;
+    });
+    S.loaded = loaded;
+    renderModels();
+  } catch (e) {}
+  clearTimeout(pollStatus.timer);
+  pollStatus.timer = setTimeout(pollStatus, 30000);
+}
+
+function defaultModel() {
+  if (S.settings.model && S.byId[S.settings.model]) return S.settings.model;
+  var loaded = S.models.filter(function (m) { return isLoaded(m.id); });
+  return (loaded[0] || S.models[0] || {}).id || "";
+}
+
+// ---------------------------------------------------------------- Markdown (escape first)
+
+function inline(s) {
+  var codes = [];
+  s = s.replace(/`([^`\n]+)`/g, function (m, c) { codes.push(c); return "\u0001" + (codes.length - 1) + "\u0001"; });
+  s = esc(s);
+  s = s.replace(/\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, function (m, t, u) {
+    return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + "</a>";
+  });
+  s = s.split(/(<a [^>]*>.*?<\/a>)/).map(function (part, i) {
+    if (i % 2) return part;
+    return part.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, function (m, pre, u) {
+      return pre + '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + "</a>";
+    });
+  }).join("");
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/__([^_\n]+)__/g, "<strong>$1</strong>")
+       .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+       .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\w)/g, "$1<em>$2</em>");
+  return s.replace(/\u0001(\d+)\u0001/g, function (m, i) { return "<code>" + esc(codes[+i]) + "</code>"; });
+}
+function codeBlock(b) {
+  return '<div class="code"><div class="code-head"><span>' + esc(b.lang || "code") +
+    '</span><button type="button" class="copy-code">Copy</button></div><pre><code>' +
+    esc(b.code) + "</code></pre></div>";
+}
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); });
+}
+function md(src) {
+  var blocks = [];
+  src = String(src || "").replace(/\r\n/g, "\n").replace(/[\u0000\u0001]/g, "");
+  // fenced code; an unclosed fence (still streaming) runs to the end
+  src = src.replace(/(^|\n)```([^\n`]*)\n([\s\S]*?)(?:\n```[ \t]*(?=\n|$)|$)/g, function (m, pre, lang, code) {
+    blocks.push({lang: lang.trim(), code: code});
+    return pre + "\u0000" + (blocks.length - 1) + "\u0000";
+  });
+  var lines = src.split("\n"), html = "", para = [], list = null, m, i;
+  function flushPara() { if (para.length) { html += "<p>" + para.map(inline).join("<br>") + "</p>"; para = []; } }
+  function flushList() {
+    if (!list) return;
+    html += (list.type === "ol" && list.start !== 1 ? '<ol start="' + list.start + '">' : "<" + list.type + ">") +
+      list.items.map(function (it) { return "<li>" + inline(it) + "</li>"; }).join("") + "</" + list.type + ">";
+    list = null;
+  }
+  for (i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    if ((m = line.match(/^\u0000(\d+)\u0000$/))) { flushPara(); flushList(); html += codeBlock(blocks[+m[1]]); continue; }
+    if (!line.trim()) { flushPara(); flushList(); continue; }
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+      flushPara(); flushList();
+      var lvl = Math.min(6, m[1].length + 2);
+      html += "<h" + lvl + ">" + inline(m[2]) + "</h" + lvl + ">"; continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushPara(); flushList(); html += "<hr>"; continue; }
+    if (/^\s*>/.test(line)) {
+      flushPara(); flushList();
+      var q = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      i--; html += "<blockquote>" + md(q.join("\n")) + "</blockquote>"; continue;
+    }
+    if (line.indexOf("|") >= 0 && i + 1 < lines.length &&
+        /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      flushPara(); flushList();
+      var head = cells(line), rows = [];
+      i += 2;
+      while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim()) { rows.push(cells(lines[i])); i++; }
+      i--;
+      html += '<div class="table-wrap"><table><thead><tr>' +
+        head.map(function (c) { return "<th>" + inline(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + inline(c) + "</td>"; }).join("") + "</tr>"; }).join("") +
+        "</tbody></table></div>";
+      continue;
+    }
+    if ((m = line.match(/^\s*[-*+]\s+(.*)$/))) {
+      flushPara();
+      if (!list || list.type !== "ul") { flushList(); list = {type: "ul", items: []}; }
+      list.items.push(m[1]); continue;
+    }
+    if ((m = line.match(/^\s*(\d+)[.)]\s+(.*)$/))) {
+      flushPara();
+      if (!list || list.type !== "ol") { flushList(); list = {type: "ol", items: [], start: +m[1]}; }
+      list.items.push(m[2]); continue;
+    }
+    if (list && /^\s{2,}\S/.test(line)) { list.items[list.items.length - 1] += " " + line.trim(); continue; }
+    flushList(); para.push(line);
+  }
+  flushPara(); flushList();
+  return html;
+}
+
+// ---------------------------------------------------------------- rendering
+
+function convTitle(c) {
+  var first = c.messages.find(function (m) { return m.role === "user" && m.content; });
+  if (!first) return "New chat";
+  var t = first.content.split("\n")[0].trim();
+  return t.length > 48 ? t.slice(0, 47) + "…" : t;
+}
+function renderList() {
+  var list = $("#conv-list");
+  var convs = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; });
+  list.innerHTML = convs.length ? convs.map(function (c) {
+    return '<div class="conv' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
+      '<button type="button" class="conv-open">' + esc(c.title || "New chat") +
+      '<span class="muted">' + esc(ago(c.updated)) + "</span></button>" +
+      '<button type="button" class="conv-del" aria-label="Delete this chat" title="Delete">×</button></div>';
+  }).join("") : '<p class="muted small side-empty">No chats yet.</p>';
+}
+function renderModels() {
+  var sel = $("#model");
+  var cur = (S.cur && S.cur.model) || defaultModel();
+  sel.innerHTML = S.models.map(function (m) {
+    return '<option value="' + esc(m.id) + '"' + (m.id === cur ? " selected" : "") + ">" +
+      esc(m.name) + (isLoaded(m.id) ? " ●" : "") + "</option>";
+  }).join("");
+  var st = $("#model-state"), hint = $("#hint");
+  var m = S.byId[cur];
+  if (!m) { st.textContent = ""; hint.textContent = ""; return; }
+  var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
+  st.className = "model-state " + (loaded ? "ok" : "off");
+  st.textContent = loaded ? "● ready" : "not loaded";
+  hint.textContent = loaded || !Object.keys(S.loaded).length ? "Chats are saved in this browser only." :
+    "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
+    (other ? ", or switch to " + other.name + ", which is." : ".");
+}
+function msgHTML(m) {
+  if (m.role === "user") {
+    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' +
+      (m.images && m.images.length ? '<div class="imgs">' + m.images.map(function (u) {
+        return '<img alt="attached picture" src="' + esc(u) + '">'; }).join("") + "</div>" : "") +
+      (m.dropped ? '<p class="muted small">(' + m.dropped + " picture" + (m.dropped > 1 ? "s" : "") +
+        " removed from this browser's storage)</p>" : "") +
+      '<div class="text">' + esc(m.content).replace(/\n/g, "<br>") + "</div></div></div>";
+  }
+  var live = m.status === "waiting" || m.status === "streaming";
+  var h = '<div class="msg asst' + (live ? " live" : "") + '" data-id="' + esc(m.id) + '">';
+  if (m.reasoning) {
+    var secs = ((m.contentAt || (live ? Date.now() : m.ended || Date.now())) - (m.started || Date.now())) / 1000;
+    h += '<details class="think"' + (m.thinkOpen ? " open" : "") + "><summary>" +
+      (live && !m.content ? "Thinking… " + fmtDur(secs) : "Thought for " + fmtDur(secs)) +
+      '</summary><div class="think-body">' + esc(m.reasoning).replace(/\n/g, "<br>") + "</div></details>";
+  }
+  if (m.content) h += '<div class="md">' + md(m.content) + "</div>";
+  if (live && !m.content && !m.reasoning) {
+    h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(m.note || "Waiting for the model…") +
+      " " + fmtDur((Date.now() - (m.started || Date.now())) / 1000) + "</div>";
+  } else if (live && m.note) {
+    h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(m.note) + "</div>";
+  }
+  if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
+  if (!live) {
+    var model = S.byId[m.model], bits = [];
+    if (model) bits.push(model.name);
+    var u = m.usage || {};
+    if (u.completion_tokens) bits.push(u.completion_tokens.toLocaleString() + " tokens");
+    if (u.generation_tokens_per_second) bits.push(Math.round(u.generation_tokens_per_second) + " tok/s");
+    if (m.started && m.ended) bits.push(fmtDur((m.ended - m.started) / 1000));
+    if (m.status === "stopped") bits.push("stopped");
+    if (m.status === "interrupted") bits.push("interrupted");
+    if (m.finish === "length") bits.push("cut off at the length limit");
+    h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
+      (m.content ? '<button type="button" class="linkish copy-msg">Copy</button>' : "") +
+      (isLast(m) ? '<button type="button" class="linkish retry-msg">Retry</button>' : "") + "</div>";
+  }
+  return h + "</div>";
+}
+function isLast(m) {
+  var msgs = S.cur ? S.cur.messages : [];
+  return msgs.length > 0 && msgs[msgs.length - 1] === m;
+}
+function renderLog() {
+  var msgs = S.cur ? S.cur.messages : [];
+  $("#empty").hidden = msgs.length > 0;
+  $("#msgs").innerHTML = msgs.map(msgHTML).join("");
+  var log = $("#log"); log.scrollTop = log.scrollHeight;
+}
+var painting = {};
+function paint(m) {
+  if (painting[m.id]) return;
+  painting[m.id] = true;
+  requestAnimationFrame(function () {
+    painting[m.id] = false;
+    var el = document.querySelector('.msg[data-id="' + CSS.escape(m.id) + '"]');
+    if (!el) return;
+    var log = $("#log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+    var open = el.querySelector("details.think");
+    if (open) m.thinkOpen = open.open;
+    el.outerHTML = msgHTML(m);
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  });
+}
+function setBusyUI() {
+  var b = $("#send");
+  if (S.busy && S.busy.conv === S.cur) { b.textContent = "Stop"; b.classList.add("stop"); }
+  else { b.textContent = "Send"; b.classList.remove("stop"); }
+}
+function renderAll() { renderList(); renderModels(); renderLog(); setBusyUI(); }
+
+// ---------------------------------------------------------------- conversations
+
+function newConv() {
+  var c = {id: uid(), title: "New chat", model: defaultModel(), system: "",
+           created: Date.now(), updated: Date.now(), messages: []};
+  S.convs.push(c); S.cur = c;
+  return c;
+}
+function openConv(id) {
+  S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
+  closeSide(); renderAll();
+}
+function deleteConv(id) {
+  var c = S.convs.find(function (x) { return x.id === id; });
+  if (!c || !confirm('Delete "' + (c.title || "New chat") + '" from this browser?')) return;
+  if (S.busy && S.busy.conv === c) stop();
+  S.convs = S.convs.filter(function (x) { return x !== c; });
+  if (S.cur === c) S.cur = null;
+  saveConvs(); renderAll();
+}
+
+function buildMessages(conv, upTo) {
+  var out = [];
+  if (conv.system && conv.system.trim()) out.push({role: "system", content: conv.system.trim()});
+  for (var i = 0; i < conv.messages.length; i++) {
+    var m = conv.messages[i];
+    if (m === upTo) break;
+    if (m.role === "user") {
+      if (m.images && m.images.length) {
+        out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
+          m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
+      } else out.push({role: "user", content: m.content});
+    } else if (m.content && m.status !== "error") {
+      out.push({role: "assistant", content: m.content});
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- sending and streaming
+
+function HostError(message) { this.message = message; }
+
+async function readStream(resp, msg) {
+  var reader = resp.body.getReader(), dec = new TextDecoder(), buf = "", finished = false;
+  for (;;) {
+    var chunk = await reader.read();
+    if (chunk.done) break;
+    buf += dec.decode(chunk.value, {stream: true}).replace(/\r\n/g, "\n");
+    var i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      var ev = buf.slice(0, i); buf = buf.slice(i + 2);
+      var lines = ev.split("\n");
+      for (var k = 0; k < lines.length; k++) {
+        var line = lines[k];
+        if (line.indexOf("data:") !== 0) continue;
+        var data = line.slice(5).trim();
+        if (data === "[DONE]") return true;
+        var j;
+        try { j = JSON.parse(data); } catch (e) { continue; }
+        if (j.error) throw new HostError(j.error.message || String(j.error));
+        var ch = (j.choices || [])[0];
+        if (ch && ch.delta) {
+          var r = ch.delta.reasoning_content || ch.delta.reasoning;
+          if (r) msg.reasoning += r;
+          if (ch.delta.content) { if (!msg.content) msg.contentAt = Date.now(); msg.content += ch.delta.content; }
+          if ((r || ch.delta.content) && msg.status === "waiting") msg.status = "streaming";
+        }
+        if (ch && ch.finish_reason) { msg.finish = ch.finish_reason; finished = true; }
+        if (j.usage) msg.usage = j.usage;
+      }
+      msg.note = "";
+      paint(msg);
+    }
+  }
+  return finished;
+}
+
+function endReply(conv, msg, status, error) {
+  msg.status = status; msg.ended = Date.now();
+  if (error) msg.error = error;
+  if (S.busy && S.busy.msg === msg) S.busy = null;
+  conv.updated = Date.now();
+  conv.title = convTitle(conv);
+  saveConvs();
+  if (conv === S.cur) { paint(msg); setBusyUI(); }
+  renderList();
+}
+
+async function runReply(conv, msg) {
+  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  if (!model) return endReply(conv, msg, "error", "Your key may not use any model on this host.");
+  conv.model = model.id; msg.model = model.id;
+  var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
+                             max_tokens: model.maxOut || 16384, messages: buildMessages(conv, msg)});
+  var headers = authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
+                             "x-mtplx-session-id": conv.id});
+  var resumable = !!S.settings.resume;
+  if (resumable) headers["x-mtplx-resume"] = "web-" + msg.id;
+  var url = API + (model.prefix ? "/" + model.prefix : "") + "/v1/chat/completions";
+  msg.status = "waiting"; msg.started = Date.now();
+  var drops = 0, busyWaits = 0;
+  var ticker = setInterval(function () { if (msg.status === "waiting" || !msg.content) paint(msg); }, 1000);
+  try {
+    for (;;) {
+      var ctrl = new AbortController();
+      S.busy = {conv: conv, msg: msg, ctrl: ctrl};
+      if (conv === S.cur) setBusyUI();
+      msg.content = ""; msg.reasoning = ""; msg.contentAt = 0;   // a reattached reply is replayed from the start
+      var resp;
+      try {
+        resp = await fetch(url, {method: "POST", headers: headers, body: body, signal: ctrl.signal});
+      } catch (e) {
+        if (ctrl.signal.aborted) return endReply(conv, msg, "stopped");
+        if (drops++ < RETRIES) { msg.note = "Connection lost, reconnecting…"; paint(msg); await sleep(Math.min(15000, 1000 * Math.pow(2, drops))); continue; }
+        return endReply(conv, msg, "error", "Could not reach the host. Check your connection and try again.");
+      }
+      if (resp.status === 401) {
+        endReply(conv, msg, "error", "Your key was not accepted.");
+        return signOut("Your key was not accepted any more. Sign in again.");
+      }
+      if ((resp.status === 503 || resp.status === 429) && busyWaits++ < 8) {
+        msg.note = (await errText(resp)) || "The host is busy or loading the model; waiting…";
+        paint(msg); await sleep(Math.min(30000, 4000 * busyWaits)); continue;
+      }
+      if (!resp.ok) return endReply(conv, msg, "error", (await errText(resp)) || "The host answered " + resp.status + ".");
+      try {
+        if (await readStream(resp, msg)) return endReply(conv, msg, "done");
+        throw new Error("the stream ended early");
+      } catch (e) {
+        if (ctrl.signal.aborted) return endReply(conv, msg, "stopped");
+        if (e instanceof HostError) return endReply(conv, msg, "error", e.message);
+        if (resumable && drops++ < RETRIES) { msg.note = "Connection lost, reconnecting…"; paint(msg); await sleep(Math.min(15000, 1000 * Math.pow(2, drops))); continue; }
+        return endReply(conv, msg, msg.content ? "interrupted" : "error",
+                        msg.content ? "" : "The connection dropped. Press Retry.");
+      }
+    }
+  } finally {
+    clearInterval(ticker);
+  }
+}
+
+function stop() {
+  if (!S.busy) return;
+  var b = S.busy;
+  b.ctrl.abort();
+  if (S.settings.resume) post("/v1/chat/jobs/cancel", {session: b.conv.id});
+}
+
+function send() {
+  if (S.busy && S.busy.conv === S.cur) return stop();
+  if (S.busy) { toast("Another chat is still answering. Wait for it, or open it and press Stop."); return; }
+  var input = $("#input"), text = input.value.trim();
+  if (!text && !S.images.length) return;
+  var conv = S.cur || newConv();
+  conv.model = $("#model").value || conv.model || defaultModel();
+  conv.messages.push({id: uid(), role: "user", content: text, images: S.images.slice()});
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting"};
+  conv.messages.push(msg);
+  conv.updated = Date.now(); conv.title = convTitle(conv);
+  input.value = ""; autosize(); S.images = []; renderPreviews();
+  saveConvs(); renderAll();
+  runReply(conv, msg);
+}
+
+function retry(id) {
+  var conv = S.cur;
+  if (!conv || S.busy) return;
+  var i = conv.messages.findIndex(function (m) { return m.id === id; });
+  if (i < 0 || i !== conv.messages.length - 1) { toast("Only the last reply can be retried."); return; }
+  conv.messages.splice(i, 1);
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting"};
+  conv.messages.push(msg);
+  conv.model = $("#model").value || conv.model;
+  saveConvs(); renderAll();
+  runReply(conv, msg);
+}
+
+// ---------------------------------------------------------------- pictures
+
+function shrink(file) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image(), u = URL.createObjectURL(file);
+    img.onload = function () {
+      var s = Math.min(1, IMAGE_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * s));
+      c.height = Math.max(1, Math.round(img.naturalHeight * s));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      resolve(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); reject(new Error("not a picture")); };
+    img.src = u;
+  });
+}
+async function addFiles(files) {
+  for (var i = 0; i < files.length; i++) {
+    if (S.images.length >= MAX_IMAGES) { toast("Up to " + MAX_IMAGES + " pictures per message."); break; }
+    if (!/^image\//.test(files[i].type)) continue;
+    try { S.images.push(await shrink(files[i])); } catch (e) { toast("That file could not be read as a picture."); }
+  }
+  renderPreviews();
+}
+function renderPreviews() {
+  var p = $("#previews");
+  p.hidden = !S.images.length;
+  p.innerHTML = S.images.map(function (u, i) {
+    return '<div class="pv"><img alt="picture to send" src="' + esc(u) + '"><button type="button" data-i="' + i +
+      '" aria-label="Remove picture">×</button></div>';
+  }).join("");
+}
+
+// ---------------------------------------------------------------- sign-in and layout
+
+function showSignin(error) {
+  $("#app").hidden = true; $("#signin").hidden = false;
+  var e = $("#signin-error"); e.hidden = !error; e.textContent = error || "";
+  setTimeout(function () { $("#key").focus(); }, 50);
+}
+async function start(key) {
+  S.key = key;
+  await loadModels();
+  S.tag = (await sha256hex(key)).slice(0, 16);
+  S.convs = loadJSON(localStorage, convKey(), []);
+  S.settings = Object.assign({resume: true, model: ""}, loadJSON(localStorage, SETTINGS_NAME, {}));
+  S.cur = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; })[0] || null;
+  $("#signin").hidden = true; $("#app").hidden = false;
+  renderAll();
+  pollStatus();
+}
+function signOut(message) {
+  if (S.busy) stop();
+  S.key = ""; S.convs = []; S.cur = null;
+  try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e) {}
+  showSignin(message || "");
+}
+function openSide() { $("#side").classList.add("open"); $("#scrim").hidden = false; }
+function closeSide() { $("#side").classList.remove("open"); $("#scrim").hidden = true; }
+function autosize() {
+  var t = $("#input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, Math.round(window.innerHeight * 0.4)) + "px";
+}
+
+$("#signin-form").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  var key = $("#key").value.trim(), btn = $("#signin-btn");
+  if (!/^mtr_[A-Za-z0-9_-]{8,}$/.test(key)) return showSignin("That does not look like an mtplx key (it starts with mtr_).");
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    await start(key);
+    var remember = $("#remember").checked;
+    (remember ? localStorage : sessionStorage).setItem(KEY_NAME, key);
+    (remember ? sessionStorage : localStorage).removeItem(KEY_NAME);
+    $("#key").value = "";
+  } catch (e) {
+    S.key = "";
+    showSignin(e instanceof TypeError ? "Could not reach the host. It may be restarting, or you are offline." : e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "Sign in";
+  }
+});
+
+$("#composer").addEventListener("submit", function (ev) { ev.preventDefault(); send(); });
+$("#input").addEventListener("input", autosize);
+$("#input").addEventListener("keydown", function (ev) {
+  var touch = window.matchMedia("(pointer: coarse)").matches;
+  if (ev.key === "Enter" && !ev.shiftKey && !touch && !ev.isComposing) { ev.preventDefault(); send(); }
+});
+$("#input").addEventListener("paste", function (ev) {
+  var files = Array.from((ev.clipboardData || {}).files || []).filter(function (f) { return /^image\//.test(f.type); });
+  if (files.length) { ev.preventDefault(); addFiles(files); }
+});
+$("#attach").addEventListener("click", function () { $("#file").click(); });
+$("#file").addEventListener("change", function () { addFiles(Array.from(this.files)); this.value = ""; });
+$("#previews").addEventListener("click", function (ev) {
+  var b = ev.target.closest("button[data-i]");
+  if (b) { S.images.splice(+b.dataset.i, 1); renderPreviews(); }
+});
+$("#model").addEventListener("change", function () {
+  S.settings.model = this.value; saveSettings();
+  if (S.cur) { S.cur.model = this.value; saveSoon(); }
+  renderModels();
+});
+$("#new-chat").addEventListener("click", function () {
+  if (S.cur && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
+  newConv(); closeSide(); renderAll(); $("#input").focus();
+});
+$("#conv-list").addEventListener("click", function (ev) {
+  var row = ev.target.closest(".conv");
+  if (!row) return;
+  if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id); else openConv(row.dataset.id);
+});
+$("#msgs").addEventListener("click", function (ev) {
+  var t = ev.target;
+  if (t.closest(".copy-code")) {
+    var pre = t.closest(".code").querySelector("pre");
+    navigator.clipboard.writeText(pre.textContent).then(function () { t.textContent = "Copied"; setTimeout(function () { t.textContent = "Copy"; }, 1500); });
+  } else if (t.closest(".copy-msg") || t.closest(".retry-msg")) {
+    var id = t.closest(".msg").dataset.id;
+    var m = S.cur && S.cur.messages.find(function (x) { return x.id === id; });
+    if (!m) return;
+    if (t.closest(".retry-msg")) retry(id);
+    else navigator.clipboard.writeText(m.content).then(function () { toast("Copied."); });
+  }
+});
+$("#menu").addEventListener("click", openSide);
+$("#scrim").addEventListener("click", closeSide);
+$("#sign-out").addEventListener("click", function () { signOut(); });
+$("#open-settings").addEventListener("click", function () {
+  closeSide();
+  $("#system").value = (S.cur && S.cur.system) || "";
+  $("#system").disabled = !S.cur;
+  $("#system").placeholder = S.cur ? "For example: answer briefly, in plain English." : "Start a chat first.";
+  $("#resume").checked = !!S.settings.resume;
+  $("#settings").showModal();
+});
+$("#settings").addEventListener("close", function () {
+  if (S.cur) { S.cur.system = $("#system").value; saveConvs(); }
+  S.settings.resume = $("#resume").checked; saveSettings();
+});
+$("#delete-all").addEventListener("click", function () {
+  if (!confirm("Delete every chat saved in this browser for this key?")) return;
+  if (S.busy) stop();
+  S.convs = []; S.cur = null; saveConvs(); $("#settings").close(); renderAll();
+});
+document.addEventListener("visibilitychange", function () {
+  // Leaving the page (phone locked, app switched): let the reply finish on the host. When
+  // the page comes back, a dropped stream reconnects with the same resume key.
+  if (document.visibilityState === "hidden" && S.busy && S.settings.resume) {
+    post("/v1/chat/jobs/background", {session: S.busy.conv.id}, true);
+  }
+});
+
+(async function boot() {
+  var key = "";
+  try { key = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; } catch (e) {}
+  if (!key) return showSignin();
+  try { await start(key); }
+  catch (e) {
+    if (e instanceof TypeError) return showSignin("Could not reach the host. It may be restarting, or you are offline.");
+    try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e2) {}
+    showSignin(e.message);
+  }
+})();
+})();
