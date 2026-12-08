@@ -128,7 +128,7 @@ var TOOLS = {
     ],
     variants: [
       { v: "loaded", label: ["A vision model is loaded", "已有视觉模型在内存中"], lease: 0, sec: 10, note: ["Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads.", "使用已经加载的视觉模型，通常就是你正在聊天的那个：只要几秒，不用加载新模型。"] },
-      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 54, sec: 40, note: ["Loads Qwen4 OpenUncensored (54 GB, the default chat model), about half a minute, then answers.", "加载 Qwen4 OpenUncensored（54 GB，默认聊天模型），约半分钟后给出回答。"] }
+      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 56, sec: 40, note: ["Loads Qwen4 OpenUncensored (56 GB, the default chat model), about half a minute, then answers.", "加载 Qwen4 OpenUncensored（56 GB，默认聊天模型），约半分钟后给出回答。"] }
     ]
   },
   "3d": {

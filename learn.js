@@ -33,8 +33,8 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 var MODELS = [
   { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 120 },
   { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 202.7 },
-  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 54, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 126.2 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 97.5 },
+  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 56, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 202.1 },
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 193.0 },
   { k: "qwen35u",   name: "Qwen3.5 9B Uncensored (fast lane)", base: 9, kib: 32, ctx: 65536, color: "var(--m-qwen35u)", pre: [3685, 1685], dec: 101.3, fast: true }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
