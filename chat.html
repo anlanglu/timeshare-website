@@ -15,7 +15,7 @@
 -->
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261207c">
+<link rel="stylesheet" href="chat.css?v=20261207d">
 </head>
 <body class="chat-page">
 
@@ -103,10 +103,47 @@
       <option value="60">1 hour</option><option value="120">2 hours</option>
     </select>
     <div id="connections" class="connections" hidden>
-      <h3>Connected accounts</h3>
+      <h3>Connected MCP servers</h3>
+      <p class="muted small">Extra tools for the agent when Tools is on. Each one is locked to your key:
+      nobody else can use it or see it.</p>
       <div id="conn-list"></div>
-      <p class="muted small">Read-only: with Tools on, the agent can look at the account (quotes, positions,
-      history) but cannot place orders or change anything. Only your key can use it; nobody else's can.</p>
+      <details id="conn-add" class="conn-add">
+        <summary>Add an MCP server</summary>
+        <label for="conn-url">Address</label>
+        <input id="conn-url" type="url" placeholder="https://example.com/mcp" spellcheck="false" autocapitalize="off">
+        <p class="muted small" id="conn-presets"></p>
+        <label for="conn-name">Name <span class="muted">(optional)</span></label>
+        <input id="conn-name" placeholder="for example: My calendar">
+        <label for="conn-auth">Sign-in</label>
+        <select id="conn-auth">
+          <option value="auto">Automatic (signs in if the server asks)</option>
+          <option value="header">API key or header</option>
+          <option value="none">None (open server)</option>
+        </select>
+        <div id="conn-header" hidden>
+          <label for="conn-hname">Header name</label>
+          <input id="conn-hname" value="Authorization" spellcheck="false" autocapitalize="off">
+          <label for="conn-hval">Header value</label>
+          <input id="conn-hval" type="password" placeholder="Bearer …" spellcheck="false" autocapitalize="off">
+        </div>
+        <label for="conn-access">Access</label>
+        <select id="conn-access">
+          <option value="read">Read-only: tools that only look things up</option>
+          <option value="full">Full access: every tool, including ones that change things</option>
+        </select>
+        <p class="small conn-warn" id="conn-full-note" hidden>With full access the agent can act for you: place
+        orders, send messages, delete things. It is told to do that only when your message clearly asks, but a
+        web page it reads could try to trick it.</p>
+        <details class="conn-adv"><summary>Advanced</summary>
+          <label class="check"><input type="checkbox" id="conn-loop"> The service only sends you back to localhost
+          (you paste the address)</label>
+          <label for="conn-cid">Client ID <span class="muted">(if the service cannot register apps itself)</span></label>
+          <input id="conn-cid" spellcheck="false" autocapitalize="off">
+          <label for="conn-csec">Client secret</label>
+          <input id="conn-csec" type="password" spellcheck="false" autocapitalize="off">
+        </details>
+        <button type="button" id="conn-add-btn" class="btn small primary">Add</button>
+      </details>
     </div>
     <div class="settings-actions">
       <button type="button" id="delete-all" class="btn small danger">Delete all chats in this browser</button>
@@ -116,6 +153,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261207c"></script>
+<script src="chat.js?v=20261207d"></script>
 </body>
 </html>

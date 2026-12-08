@@ -19,10 +19,12 @@
              the previous agent reply's files (inherit); the page polls its progress (tool
              calls), then shows the answer, pictures inline and other files as downloads.
              The task runs on the host, so a sleeping phone or a reload picks it up again.
-   Accounts  For the owner's keys only (mtplx_connect.py allowlist), Settings lists outside
-             accounts the agent may read (Robinhood): Connect opens the service's own sign-in
-             in a new tab; the token is sealed to the key on the host and added by the task
-             gateway, which allows read tools only. Other keys never see the section.
+   Servers   Settings lists the person's connected MCP servers (any https address on the
+             public internet) and adds new ones: sign-in automatic (OAuth on the service's own
+             page, or paste the localhost address it ends on), an API key/header, or none; and
+             access read-only or full, changeable later. Everything is sealed to the key on the
+             host (mtplx_connect.py); the task gateway adds the credentials, and for read-only
+             connections refuses tools that change things.
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -328,9 +330,9 @@ function renderModels() {
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = loaded ? "● ready" : "not loaded";
-  var conns = (S.agent.connections || []).map(function (c) { return c.charAt(0).toUpperCase() + c.slice(1); });
+  var conns = (S.agent.connections || []).map(function (c) { return typeof c === "string" ? c : c.name; });
   var base = toolsOn() ? "Tools on: the agent can run code and search the web" +
-    (S.agent.comfy ? ", and make pictures" : "") + (conns.length ? ", and read your " + conns.join(", ") + " (read-only)" : "") +
+    (S.agent.comfy ? ", and make pictures" : "") + (conns.length ? ", and use " + conns.join(", ") : "") +
     ". Slower than plain chat." : "Chats are saved in this browser only.";
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
     "This model is not loaded: the first reply waits while it loads (often 15–60 s)" +
@@ -1080,62 +1082,115 @@ $("#menu").addEventListener("click", openSide);
 $("#scrim").addEventListener("click", closeSide);
 $("#sign-out").addEventListener("click", function () { signOut(); });
 async function renderConnections() {
-  var box = $("#connections"), list = $("#conn-list");
-  var r;
+  var box = $("#connections"), list = $("#conn-list"), r;
   try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); } catch (e) { box.hidden = true; return; }
   var d = r.ok ? await r.json() : {allowed: false};
   box.hidden = !d.allowed;
   if (!d.allowed) return;
-  list.innerHTML = (d.providers || []).map(function (p) {
-    var paste = (p.paste || S.pasting === p.id) && !p.connected ? '<div class="conn-paste"><p class="small">Press Connect ' +
-      'and approve. ' + esc(p.name) + ' then sends you to a page that cannot load (its address starts with ' +
-      '<code>http://localhost</code>). That is expected: copy that whole address from the address bar and paste it here.</p>' +
-      '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
-      'autocapitalize="off"><button type="button" class="btn small primary" data-conn="' + esc(p.id) +
-      '" data-action="finish">Finish connecting</button></div>' : "";
-    return '<div class="conn"><span><b>' + esc(p.name) + "</b> " +
-      (p.connected ? '<span class="ok">connected</span>' : '<span class="muted">not connected</span>') + "</span>" +
-      '<button type="button" class="btn small' + (p.connected ? " danger" : " primary") + '" data-conn="' + esc(p.id) +
-      '" data-action="' + (p.connected ? "disconnect" : "connect") + '">' + (p.connected ? "Disconnect" : "Connect") +
-      "</button></div>" + paste;
-  }).join("");
+  S.presets = d.presets || [];
+  $("#conn-presets").innerHTML = S.presets.length ? "Quick fill: " + S.presets.map(function (p, i) {
+    return '<button type="button" class="linkish" data-preset="' + i + '">' + esc(p.name) + "</button>";
+  }).join(" ") : "";
+  var conns = d.connections || [];
+  list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">No servers yet.</p>';
+  if (S.pasting && !conns.some(function (c) { return c.id === S.pasting; })) {
+    list.innerHTML += pasteBox(S.pasting, S.pastingName || S.pasting);   // a new one, not stored yet
+  }
 }
-$("#conn-list").addEventListener("click", async function (ev) {
-  var b = ev.target.closest("button[data-conn]");
-  if (!b) return;
-  var id = b.dataset.conn;
-  if (b.dataset.action === "connect") {
-    var w = window.open("about:blank", "_blank");   // opened inside the click, so it is not blocked
+function pasteBox(id, name) {
+  return '<div class="conn-paste" data-id="' + esc(id) + '"><p class="small">After you approve, ' + esc(name) +
+    ' sends you to a page that cannot load (its address starts with <code>http://localhost</code>). That is ' +
+    'expected: copy that whole address from the address bar and paste it here.</p>' +
+    '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
+    'autocapitalize="off"><button type="button" class="btn small primary" data-act="finish">Finish connecting</button></div>';
+}
+function connRow(c) {
+  var state = c.connected ? '<span class="ok">connected</span>' + (c.tools != null ? " · " + c.tools + " tools" : "")
+                          : '<span class="warn-t">needs sign-in</span>';
+  var opt = function (v, label) { return '<option value="' + v + '"' + (c.access === v ? " selected" : "") + ">" + label + "</option>"; };
+  return '<div class="conn" data-id="' + esc(c.id) + '"><div class="conn-main"><b>' + esc(c.name) + '</b> <span class="muted small">' +
+    esc(c.host || "") + '</span><div class="small">' + state + "</div></div>" +
+    '<select class="conn-access-sel" aria-label="Access for ' + esc(c.name) + '">' + opt("read", "Read-only") + opt("full", "Full access") + "</select>" +
+    (c.auth === "oauth" ? '<button type="button" class="btn small" data-act="signin">Sign in again</button>' : "") +
+    '<button type="button" class="btn small danger" data-act="remove">Remove</button></div>' +
+    (c.paste && (c.needs_signin || S.pasting === c.id) ? pasteBox(c.id, c.name) : "");
+}
+async function connCall(method, path, body) {
+  var r = await fetch(TASKS + "/v1/agent/connections" + path, {method: method,
+    headers: authHeaders({"Content-Type": "application/json"}), body: body ? JSON.stringify(body) : undefined});
+  var d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok && !(d && d.message)) throw new Error((d.error && d.error.message) || "the host answered " + r.status);
+  return {ok: r.ok, data: d};
+}
+function openSignin(w, d, name) {
+  if (w) w.location.href = d.url; else window.open(d.url, "_blank");
+  if (d.paste) { S.pasting = d.id; S.pastingName = name || d.id; }
+  toast(d.paste ? "Sign in on the page that opened, then paste the address it ends on here."
+                : "Sign in on the page that opened, then come back here.");
+}
+async function connectionsChanged() { await renderConnections(); await loadAgentInfo(); renderModels(); }
+$("#connections").addEventListener("change", async function (ev) {
+  var t = ev.target;
+  if (t.id === "conn-auth") $("#conn-header").hidden = t.value !== "header";
+  if (t.id === "conn-access") $("#conn-full-note").hidden = t.value !== "full";
+  if (t.classList.contains("conn-access-sel")) {
+    var id = t.closest(".conn").dataset.id;
+    if (t.value === "full" && !confirm("Give the agent full access to this server? It will be able to use every " +
+        "tool, including ones that change things (orders, messages, deletions). It is told to do that only when you " +
+        "clearly ask, but a web page it reads could try to trick it.")) { t.value = "read"; return; }
+    try { await connCall("POST", "/" + encodeURIComponent(id) + "/settings", {access: t.value}); toast(t.value === "full" ? "Full access." : "Read-only."); }
+    catch (e) { toast("Could not change it: " + e.message); }
+    connectionsChanged();
+  }
+});
+$("#connections").addEventListener("click", async function (ev) {
+  var t = ev.target, row = t.closest("[data-id]"), id = row && row.dataset.id;
+  if (t.dataset.preset != null) {
+    var p = S.presets[+t.dataset.preset];
+    $("#conn-url").value = p.url; $("#conn-name").value = p.name; $("#conn-loop").checked = !!p.loopback;
+    $("#conn-auth").value = "auto"; $("#conn-header").hidden = true;
+  } else if (t.id === "conn-add-btn") {
+    var url = $("#conn-url").value.trim();
+    if (!url) { toast("Enter the server's address."); return; }
+    var auth = $("#conn-auth").value, name = $("#conn-name").value.trim();
+    var w = auth === "auto" ? window.open("about:blank", "_blank") : null;   // a sign-in may follow
+    t.disabled = true; t.textContent = "Checking…";
     try {
-      var r = await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id) + "/start",
-                          {method: "POST", headers: authHeaders()});
-      var d = await r.json();
-      if (!r.ok || !d.url) throw new Error((d.error && d.error.message) || "could not start");
-      if (w) w.location.href = d.url; else location.href = d.url;
-      if (d.paste) { S.pasting = id; renderConnections(); }
-      toast(d.paste ? "Sign in on the page that opened, then paste the address it ends on here."
-                    : "Sign in on the page that opened, then come back here.");
-    } catch (e) {
-      if (w) w.close();
-      toast("Could not connect: " + e.message);
-    }
-  } else if (b.dataset.action === "finish") {
-    var input = b.parentNode.querySelector(".paste-url");
-    var url = (input && input.value || "").trim();
-    if (!url) { toast("Paste the address the sign-in ended on."); return; }
-    b.disabled = true;
-    try {
-      var fr = await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id) + "/finish",
-        {method: "POST", headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify({url: url})});
-      var fd = await fr.json();
-      toast(fd.message || (fr.ok ? "Connected." : "That did not work."));
-      if (fr.ok) { S.pasting = ""; await loadAgentInfo(); renderModels(); }
-    } catch (e) { toast("Could not reach the host."); }
-    b.disabled = false;
+      var res = await connCall("POST", "", {url: url, name: name, auth: auth, access: $("#conn-access").value,
+        header_name: $("#conn-hname").value.trim(), header_value: $("#conn-hval").value,
+        loopback: $("#conn-loop").checked, client_id: $("#conn-cid").value.trim(), client_secret: $("#conn-csec").value});
+      var d = res.data;
+      if (d.url) openSignin(w, d, name);
+      else {
+        if (w) w.close();
+        toast("Connected" + (d.tools != null ? ": " + d.tools + " tools" : "") + "." + (d.warning ? " (" + d.warning + ")" : ""));
+      }
+      ["conn-url", "conn-name", "conn-hval", "conn-cid", "conn-csec"].forEach(function (x) { $("#" + x).value = ""; });
+      $("#conn-add").open = !!d.url && !!d.paste;
+    } catch (e) { if (w) w.close(); toast("Could not add it: " + e.message); }
+    t.disabled = false; t.textContent = "Add";
+    connectionsChanged();
+  } else if (t.dataset.act === "signin") {
+    var w2 = window.open("about:blank", "_blank");
+    try { var s2 = await connCall("POST", "/" + encodeURIComponent(id) + "/signin"); openSignin(w2, s2.data, row.querySelector("b").textContent); }
+    catch (e) { if (w2) w2.close(); toast("Could not start the sign-in: " + e.message); }
     renderConnections();
-  } else if (confirm("Disconnect this account? The host deletes its access token.")) {
-    await fetch(TASKS + "/v1/agent/connections/" + encodeURIComponent(id), {method: "DELETE", headers: authHeaders()}).catch(function () {});
-    await renderConnections(); await loadAgentInfo(); renderModels();
+  } else if (t.dataset.act === "remove") {
+    if (!confirm("Remove this server? The host deletes its sign-in or key.")) return;
+    try { await connCall("DELETE", "/" + encodeURIComponent(id)); } catch (e) { toast("Could not remove it: " + e.message); }
+    connectionsChanged();
+  } else if (t.dataset.act === "finish") {
+    var pasted = (row.querySelector(".paste-url").value || "").trim();
+    if (!pasted) { toast("Paste the address the sign-in ended on."); return; }
+    t.disabled = true;
+    try {
+      var f = await connCall("POST", "/" + encodeURIComponent(id) + "/finish", {url: pasted});
+      toast(f.data.message || (f.ok ? "Connected." : "That did not work."));
+      if (f.ok) S.pasting = "";
+    } catch (e) { toast("Could not finish: " + e.message); }
+    t.disabled = false;
+    connectionsChanged();
   }
 });
 window.addEventListener("focus", function () {
