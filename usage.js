@@ -209,33 +209,25 @@ function segmented(segs, tall) {
         esc(s.name + "|" + s.tipBody) + '"></div>';
     }).join("") + '</div>';
 }
-// Speedometer for one model's writing speed: a 240° arc (track in the grid
-// colour, the reading in the model's colour, brightening toward the tip), five
-// ticks and a needle. The figure itself is printed beside it in text ink, so
-// rows are compared by number; the arc is the at-a-glance reading. All gauges on
-// the page share one scale (`max`), so equal speeds point the same way.
-var gaugeN = 0;
+// Speedometer for one model's writing speed: a thick 240° arc, about one text
+// line tall so the table keeps its row height. Track in the grid colour, the
+// reading in the model's colour; no needle or ticks. The figure is printed beside
+// it in text ink, so rows are compared by number. All gauges share one scale
+// (`max`), so equal speeds fill the same amount.
 function gauge(value, max, color, label) {
-  var cx = 32, cy = 31, r = 24, a0 = -120, sweep = 240;
+  var w = 4.5, r = 9, cx = r + w / 2, cy = r + w / 2, a0 = -120, sweep = 240;
   var f = Math.max(0, Math.min(1, value / max)), a1 = a0 + sweep * f;
-  var pt = function (deg, rad) {
+  var pt = function (deg) {
     var t = deg * Math.PI / 180;
-    return (cx + rad * Math.sin(t)).toFixed(2) + " " + (cy - rad * Math.cos(t)).toFixed(2);
+    return (cx + r * Math.sin(t)).toFixed(2) + " " + (cy - r * Math.cos(t)).toFixed(2);
   };
   var arc = function (from, to) {
-    return "M " + pt(from, r) + " A " + r + " " + r + " 0 " + (to - from > 180 ? 1 : 0) + " 1 " + pt(to, r);
+    return "M " + pt(from) + " A " + r + " " + r + " 0 " + (to - from > 180 ? 1 : 0) + " 1 " + pt(to);
   };
-  var id = "gg" + (++gaugeN), ticks = "";
-  for (var i = 0; i <= 4; i++) {
-    var d = a0 + sweep * i / 4;
-    ticks += '<path d="M ' + pt(d, r + 5) + " L " + pt(d, r + 8) + '" class="tk"/>';
-  }
-  return '<svg class="gauge" viewBox="0 0 64 52" role="img" aria-label="' + esc(label) + '">' +
-    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="0">' +
-    '<stop offset="0" stop-color="' + color + '" stop-opacity=".55"/><stop offset="1" stop-color="' + color + '"/></linearGradient></defs>' +
-    ticks + '<path d="' + arc(a0, a0 + sweep) + '" class="tr"/>' +
-    (f > 0 ? '<path d="' + arc(a0, Math.max(a1, a0 + 0.5)) + '" class="vl" stroke="url(#' + id + ')"/>' : "") +
-    '<path d="M ' + pt(a1, -4) + " L " + pt(a1, r - 7) + '" class="nd"/><circle cx="' + cx + '" cy="' + cy + '" r="3" class="hb"/></svg>';
+  var vb = (2 * cx).toFixed(1) + " " + (cy + r / 2 + w / 2).toFixed(1);
+  return '<svg class="gauge" viewBox="0 0 ' + vb + '" role="img" aria-label="' + esc(label) + '">' +
+    '<path d="' + arc(a0, a0 + sweep) + '" class="tr"/>' +
+    (f > 0 ? '<path d="' + arc(a0, Math.max(a1, a0 + 1)) + '" class="vl" stroke="' + color + '"/>' : "") + '</svg>';
 }
 
 function legend(segs) {
