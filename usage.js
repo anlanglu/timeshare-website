@@ -93,7 +93,7 @@ var MODELS = {
   "mtplx-qwen4u":    { name: "Qwen4 35B-A3B Uncensored", color: "var(--m-qwen4u)",   port: 8010 },
   "mtplx-qwen4ou":   { name: "Qwen4 35B-A3B OpenUncensored", color: "var(--m-qwen4ou)", port: 8011 },
   "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
-  "mtplx-qwen35u":   { name: "Qwen3.5 9B Uncensored (fast lane)", color: "var(--m-qwen35u)", port: 8013 }
+  "mtplx-qwen35u":   { name: "Qwen3.5 9B Uncensored", color: "var(--m-qwen35u)", port: 8013 }
 };
 var modelInfo = function (key) {
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };
