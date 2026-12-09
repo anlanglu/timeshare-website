@@ -1087,6 +1087,23 @@ function autosize() {
   t.style.height = Math.min(t.scrollHeight, Math.round(window.innerHeight * 0.4)) + "px";
 }
 
+// What to say when signing in fails. Never nothing: `e` can be anything a browser or an
+// extension hands back (an error with no text, a string, even undefined), and an empty
+// message used to leave the page looking as if the button did nothing.
+function isNetworkFailure(e) {
+  // what fetch throws when the host cannot be reached (Safari, Chrome, Firefox wording)
+  return e instanceof TypeError && /load failed|failed to fetch|networkerror/i.test(e.message || "");
+}
+function signinFailure(e) {
+  if (e && e.en) return [e.en, e.zh || e.en];
+  if (isNetworkFailure(e)) return [
+    "Could not reach the host. It may be restarting, or you are offline.",
+    "无法连接主机。可能正在重启，或者你离线了。"];
+  var detail = (e && (e.message || e.name)) || String(e);
+  return ["Sign-in failed (" + detail + "). Try again, or tell Lucky or Sourdough what it says.",
+          "登录失败（" + detail + "）。请再试一次，或者把这条信息告诉 Lucky 或 Sourdough。"];
+}
+
 $("#signin-form").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   var key = $("#key").value.trim(), btn = $("#signin-btn");
@@ -1096,18 +1113,25 @@ $("#signin-form").addEventListener("submit", async function (ev) {
   btn.disabled = true; btn.textContent = L("Checking…", "正在检查…");
   try {
     await start(key);
-    var remember = $("#remember").checked;
-    (remember ? localStorage : sessionStorage).setItem(KEY_NAME, key);
-    (remember ? sessionStorage : localStorage).removeItem(KEY_NAME);
-    $("#key").value = "";
   } catch (e) {
+    console.error("sign-in failed:", e);
     S.key = "";
-    if (e instanceof TypeError) showSignin(
-      "Could not reach the host. It may be restarting, or you are offline.",
-      "无法连接主机。可能正在重启，或者你离线了。");
-    else showSignin(e.en || e.message, e.zh || e.message);
+    var m = signinFailure(e);
+    showSignin(m[0], m[1]);
+    return;
   } finally {
     btn.disabled = false; btn.textContent = L("Sign in", "登录");
+  }
+  // Signed in. Remembering the key is a nicety: if this browser's storage is full or
+  // blocked, stay signed in for now and say so, rather than undoing the sign-in.
+  $("#key").value = "";
+  var remember = $("#remember").checked;
+  try {
+    (remember ? localStorage : sessionStorage).setItem(KEY_NAME, key);
+    (remember ? sessionStorage : localStorage).removeItem(KEY_NAME);
+  } catch (e) {
+    toast(L("Signed in, but this browser could not save your key, so you will need to sign in again next time.",
+            "已登录，但这个浏览器无法保存你的密钥，下次需要重新登录。"));
   }
 });
 
@@ -1406,11 +1430,14 @@ MtplxI18n.onChange(function () {
   if (!key) return showSignin();
   try { await start(key); }
   catch (e) {
-    if (e instanceof TypeError) return showSignin(
-      "Could not reach the host. It may be restarting, or you are offline.",
-      "无法连接主机。可能正在重启，或者你离线了。");
-    try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e2) {}
-    showSignin(e.en || e.message, e.zh || e.message);
+    console.error("sign-in failed:", e);
+    S.key = "";
+    // keep a remembered key when the host was only unreachable; forget it otherwise
+    if (!(e instanceof TypeError)) {
+      try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e2) {}
+    }
+    var m = signinFailure(e);
+    showSignin(m[0], m[1]);
   }
 })();
 })();
