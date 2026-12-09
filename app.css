@@ -17,19 +17,26 @@
   --accent-soft: #86b6ef;
   --accent-pale: #cde2fb;
   --other: #5b6584;
-  --m-retired: #8b93a7;   /* every removed model, one entry in the Usage tab */
-  --m-image: #d95926;     /* media jobs in the Usage tab (colour slots freed by removed models) */
-  --m-video: #199e70;
-  --m-3d: #d55181;
+  /* Model colours: the dataviz reference palette's dark categorical slots, in
+     its tested order, assigned in the order the Usage tab stacks them:
+     qwen4ou, qwen4, qwen4ou8, inkling, images, video, 3D, ComfyUI. Neighbours
+     in that order pass the colour-blind and normal-vision checks on --panel
+     (validate_palette.js, 2026-12-08); keep the order if you swap a colour.
+     Retired is a neutral grey that recedes. */
+  --m-retired: #6b7280;
+  --m-image: #d55181;
+  --m-video: #0ca30c;
+  --m-3d: #9085e9;
+  --m-comfy: #e66767;
   --fast: #22b8cf;        /* a fast-lane model, if one is ever set again */
   --good: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
   /* categorical slots, assigned to models in fixed order */
   --m-inkling: #c98500;
-  --m-qwen4: #7c56d6;
-  --m-qwen4ou: #6b7a1f;
-  --m-qwen4ou8: #b3213c;
+  --m-qwen4: #d95926;
+  --m-qwen4ou: #3987e5;
+  --m-qwen4ou8: #199e70;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
@@ -162,7 +169,7 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 /* ---- people (ranked bars) ---- */
 .rank { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.75rem; }
 .rank .who { font-weight: 600; font-size: 0.88rem; color: var(--text); }
-.rank .track { height: 18px; position: relative; min-width: 0; display: flex; }
+.rank .track { height: 18px; position: relative; min-width: 0; display: flex; gap: 2px; }
 .rank .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
 .rank .num { font-size: 0.82rem; color: var(--text); text-align: right; white-space: nowrap; }
 .rank .num small { color: var(--muted); font-size: 0.74rem; margin-left: 0.5rem; }

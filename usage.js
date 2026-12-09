@@ -2,8 +2,9 @@
    Used by index.html (Usage tab) and by stats.html (standalone page).
    People arrive from stats.json already as initials; nothing here maps names.
    Colors: the categorical slots in app.css are the validated dark palette
-   (checked against the card surface #141a2e). A model keeps its slot everywhere;
-   people and counts use a single hue (blue). Never edit stats.json by hand.
+   (checked against the card surface #141a2e). A model keeps its slot everywhere,
+   and per-model charts stack in one fixed order (modelOrder) so neighbours are
+   always the tested pairs. Charts with no per-model split use the accent blue. Never edit stats.json by hand.
    i18n: every user-visible string goes through L("English", "中文"); i18n.js
    loads first on every page. Data values (numbers, model names, initials, raw
    stats.json strings) are NOT translated. A language switch re-renders the
@@ -96,21 +97,29 @@ var RETIRED = "retired";
 var MEDIA = {
   "media-image": { en: "Images", zh: "图像", color: "var(--m-image)" },
   "media-video": { en: "Video", zh: "视频", color: "var(--m-video)" },
-  "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" }
+  "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" },
+  "media-comfy": { en: "ComfyUI", zh: "ComfyUI", color: "var(--m-comfy)" }
 };
+// Chat models in a fixed order (not by requests): stacked bars then always put
+// the same, tested colour pairs side by side (see app.css).
+var CHAT_ORDER = ["mtplx-qwen4ou", "mtplx-qwen4", "mtplx-qwen4ou8", "mtplx-inkling"];
 var modelInfo = function (key) {
   if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };
 };
-// One order for every per-model colour on the page: chat models by requests,
-// then media (images, video, 3D), then the retired models, then anything else.
+// One order for every per-model colour on the page: chat models (CHAT_ORDER),
+// then media (images, video, 3D, ComfyUI), then the retired models, then anything
+// else (a chat model missing from CHAT_ORDER goes after the listed ones).
 function modelOrder(vol) {
   var by = (vol && vol.by) || {};
-  var rank = function (k) { return MEDIA[k] ? 1 : k === RETIRED ? 2 : k === "unknown" ? 3 : 0; };
-  var media = Object.keys(MEDIA);
+  var fixed = CHAT_ORDER.concat(Object.keys(MEDIA));
+  var rank = function (k) {
+    var i = fixed.indexOf(k);
+    return i >= 0 ? i : k === RETIRED ? 200 : k === "unknown" ? 300 : 100;
+  };
   return (vol && vol.order || Object.keys(by)).slice().sort(function (a, b) {
-    return rank(a) - rank(b) || (rank(a) === 1 ? media.indexOf(a) - media.indexOf(b) : by[b].count - by[a].count);
+    return rank(a) - rank(b) || (by[b] ? by[b].count : 0) - (by[a] ? by[a].count : 0);
   });
 }
 
@@ -409,8 +418,8 @@ function render(d, mount) {
   }).join("");
 
   html += '<div class="card"><header><h2>' + L("Models", "模型") + '</h2><div class="lede">' +
-    L("How chat requests and image, video and 3D jobs split across the models, and how fast each one answers",
-      "聊天请求和图像、视频、3D 任务在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
+    L("How chat requests and image, video, 3D and ComfyUI jobs split across the models, and how fast each one answers",
+      "聊天请求和图像、视频、3D、ComfyUI 任务在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
     segmented(segs, true) + legend(segs) +
     '<div class="spacer"></div><table class="rt"><thead><tr>' +
     '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 token") + '</th><th class="r">' + L("Typical answer", "回复耗时（中位）") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
