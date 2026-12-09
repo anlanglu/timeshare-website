@@ -498,12 +498,12 @@ function render(d, mount) {
     '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 token") + '</th><th class="r">' + L("Typical answer", "回复耗时（中位）") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="foot"><b style="color:var(--text2)">' + L("First word", "首字时间") + '</b>' +
-      L(" is how long until the answer starts appearing. ", "是回复开始出现之前要等多久。") +
+      L(": how long until the answer starts. ", "：回复开始前要等多久。") +
       '<b style="color:var(--text2)">' + L("Writing speed", "生成速度") + '</b>' +
-      L(" is the median tokens per second once it starts. ", "是开始生成后每秒生成 token 数的中位数。") +
+      L(": typical tokens per second once it starts. ", "：开始后每秒生成的 token 数（中位数）。") +
       '<b style="color:var(--text2)">' + L("Prompt reuse", "提示词复用") + '</b>' +
-      L(" is the share of each prompt the server already had cached, so it skipped reading it again. ", "是每条提示词中服务器已有缓存、因而无需重新读取的部分所占的比例。") +
-      L("Speed columns come from the model servers' own logs; request counts come from the router.", "速度数据来自各模型服务器自己的日志；请求数来自路由器。") + '</div></div>';
+      L(": the share of each prompt already cached, so not read again. ", "：每条提示词中已有缓存、无需重读的比例。") +
+      L("Speeds come from the model servers’ logs, request counts from the router.", "速度来自各模型服务器的日志，请求数来自路由器。") + '</div></div>';
 
   // ================= responsiveness =================
   var waitSegs = [
@@ -563,8 +563,8 @@ function render(d, mount) {
       L("Slowest 5% waited ", "最慢的 5% 等待了 ") + '<b>' + esc(d.queue.p95) +
       '</b></span><span>' + L("Longest ", "最长 ") + '<b>' + esc(d.queue.max) + '</b></span></div>' +
       '<div class="foot" style="margin-top:1rem">' +
-      L("Requests are served in order. A request waits when the model it needs is still loading, or when memory has to be freed first (a big model, or an image, video or 3D job). The last group is mostly requests waiting for a model to load.",
-        "请求按顺序处理。如果所需的模型还在加载，或者需要先腾出内存（为一个大模型，或者图像、视频、3D 任务），请求就要等待。最后一组大多是在等模型加载。") + '</div></div>' +
+      L("Requests are served in order. One waits when its model is still loading or memory has to be freed first. The longest waits are mostly for a model to load.",
+        "请求按顺序处理。如果所需模型还在加载，或者要先腾出内存，请求就要等。等得最久的大多是在等模型加载。") + '</div></div>' +
     '<div class="card"><header><h2>' + L("How long answers take", "回复需要多久") + '</h2><div class="lede">' +
       (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")
              : L("Time for the model to finish one request · ", "模型完成一个请求所需的时间 · ")) +
@@ -614,8 +614,8 @@ function render(d, mount) {
           '</td><td class="r" data-label="' + L("Reused from cache", "缓存复用") + '">' + (x.cachePct == null ? "—" : x.cachePct + "%") + '</td></tr>';
       }).join("") + '</tbody></table></details>' +
       '<div class="foot" style="margin-top:1rem">' +
-      L("“Near limit” counts requests that used 80% or more of the model’s context window. If it stays at zero for a model, its window is larger than anyone needs.",
-        "“接近上限”统计用掉了模型上下文窗口 80% 及以上的请求。如果某个模型一直为零，说明它的窗口比任何人用到的都大。") + '</div></div>';
+      L("“Near limit” counts requests that used 80% or more of the model’s window. Zero means the window is bigger than anyone needs.",
+        "“接近上限”统计用掉模型窗口 80% 及以上的请求。为零说明窗口比任何人用到的都大。") + '</div></div>';
   }
 
   // ================= host load =================
@@ -682,8 +682,8 @@ function render(d, mount) {
   }
 
   html += '<div class="foot">' + L("Server logs since ", "服务器日志统计自 ") + esc(d.data_start || "—") + ' · ' + fmtInt(d.total_log_entries || 0) +
-          L(' log entries · people appear as initials. Long agent sessions send many requests, so request counts overstate the number of conversations.',
-            ' 条日志记录 · 用户以姓名首字母显示。智能体会话很长时会发出大量请求，所以请求数会多于实际的对话数。') +
+          L(' log entries · people appear as initials. An agent sends many requests per conversation, so requests outnumber conversations.',
+            ' 条日志记录 · 用户以首字母显示。智能体每段对话会发出很多请求，所以请求数多于对话数。') +
           (d.enhancer && d.enhancer.calls ? L(' Automatic prompt rewrites (image enhancer): ', '自动提示词改写（图像增强器）：') + fmtInt(d.enhancer.calls) +
             L(' calls, excluded from request counts.', ' 次调用，未计入请求数。') : '') +
           '</div>';

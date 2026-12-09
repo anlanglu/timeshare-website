@@ -90,7 +90,7 @@ var TOOLS = {
   video: {
     label: ["Video", "视频"], tool: "generate_video", status: "live",
     give: ["A description of the clip: subject, motion, camera, sound. Optionally an aspect ratio and a picture to animate as the first or last frame.", "对视频的描述：主体、动作、镜头运动、声音。可选：画面比例，以及一张作为首帧或尾帧的图片。"],
-    get: ["A 5-second MP4 with sound, saved on your computer, plus a still of the first frame so a model that can see pictures can check the clip cheaply. The job keeps running if you close your session; you can pick it up again with the job id.", "一段 5 秒、带声音的 MP4，保存在你的电脑上，另附一张首帧截图，方便能看图的模型低成本地检查视频。即使你关掉会话，任务也会继续运行；凭任务 ID 可以随时取回。"],
+    get: ["A 5-second MP4 with sound, plus a still of the first frame, so a model that can see can check it cheaply. The job keeps running if you close your session; pick it up later with the job id.", "一段 5 秒、带声音的 MP4，外加一张首帧截图，方便能看图的模型低成本检查。关掉会话后任务仍会继续，之后凭任务 ID 取回。"],
     good: ["A short clip worth waiting for. Check it with a draft first: a full clip takes hours.", "值得等待的一段短片。先用草稿检查：完整视频要好几个小时。"],
     tips: [
       ["Your agent should ask before starting one; it ties up the Mac for hours.", "智能体在开始之前应该先征得你的同意，因为它会占用 Mac 好几个小时。"],
@@ -113,7 +113,7 @@ var TOOLS = {
       ["It needs the restricted class on your key.", "你的密钥需要有受限（restricted）级别。"]
     ],
     variants: [
-      { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs for up to 10 minutes, but gives it back within seconds if anything else is waiting. Measured on this host: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min (faster bf16 versions are being added).", "预留 32 GB，任务之间最多保留 10 分钟；但只要有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟（更快的 bf16 版本正在添加中）。"] },
+      { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds if anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
       { v: "video", label: ["Video workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
     ]
   },
@@ -334,7 +334,7 @@ function initRouter(root) {
     '<textarea id="mr-in" class="ta" rows="2" placeholder="' + esc(L("e.g. a quick draft of a cozy cabin at dusk", "比如：快速画一张黄昏时温馨小木屋的草稿")) + '" maxlength="300"></textarea>' +
     '<div class="plabel" style="margin:.6rem 0 .35rem">' + esc(L("Or try one", "或者试试这些例子")) + '</div><div class="pick" id="mr-ex"></div>' +
     '<div id="mr-out"></div>' +
-    '<div class="foot">' + esc(L("This is an illustration. Your AI agent makes the real choice by reading the tool descriptions (shown below); this demo applies the same hints with simple word matching, so a real agent may differ. You can always say it outright: “use Qwen”, “use the anime style”, “redo that with H3”.", "这只是示意。真正做选择的是你的 AI 智能体，它会阅读工具说明（见下方）；这个演示只是用简单的关键词匹配来套用同样的规则，所以实际选择可能不同。你随时都可以直接说明：“用 Qwen”“用动漫风格”“用 H3 重画那张”。")) + '</div>';
+    '<div class="foot">' + esc(L("This is an illustration: your agent makes the real choice from the tool descriptions (below), while this demo uses simple word matching. You can always say it outright: “use Qwen”, “use the anime style”, “redo that with H3”.", "这只是演示：真正的选择由智能体根据工具说明（见下方）做出，这里只用了简单的关键词匹配。你随时可以直接说：“用 Qwen”、“用动漫风格”、“用 H3 重画一遍”。")) + '</div>';
   $("#mr-ex", root).innerHTML = EXAMPLES.map(function (x, i) {
     return '<button type="button" class="chip ex" data-i="' + i + '">' + esc(x.length > 38 ? x.slice(0, 36) + "…" : x) + '</button>';
   }).join("");
@@ -487,7 +487,7 @@ function initTurns(root) {
     '<div class="turns"><div><div class="label">' + esc(L("Running now", "正在运行")) + '</div><div id="mt2-run"></div></div>' +
     '<div><div class="label">' + esc(L("Next up, in turn order", "接下来（按轮流顺序）")) + '</div><div id="mt2-q" class="qline"></div></div></div>' +
     '<p id="mt2-log" class="small" style="margin-top:.7rem"></p>' +
-    '<div class="foot">' + esc(L("Without turn-taking, “my job” would wait behind all of Mia’s. With it, it waits for the running job and at most one job per other person. Each person can have up to 8 jobs queued or running; the line itself has no limit. Chat messages are separate: a chat request waits at most for the one job already running.", "如果不轮流，“我的任务”就得排在 Mia 所有任务的后面。有了轮流机制，它只需要等正在运行的那一个，以及其他每人最多一个任务。每人最多可以有 8 个任务在排队或运行，队列本身没有总数限制。聊天消息不在这个队列里：一个聊天请求最多只等正在运行的那一个任务。")) + '</div>';
+    '<div class="foot">' + esc(L("Without turn-taking, “my job” would wait behind all of Mia’s. With it, it waits for the running job plus at most one job per other person. Each person can have up to 8 jobs waiting or running. Chats are separate and never stuck behind this line.", "如果不轮流，“我的任务”要等 Mia 的所有任务跑完。轮流之后，它只需等正在运行的任务，加上其他每人最多一个任务。每人最多可以有 8 个任务在排队或运行。聊天是分开的，不会卡在这条队列后面。")) + '</div>';
   function draw() {
     $("#mt2-run", root).innerHTML = running ? pill(running, "run") : '<span class="muted small">' + esc(L("nothing running", "没有正在运行的任务")) + '</span>';
     var o = order();
@@ -539,8 +539,8 @@ function initPipes(root) {
 }
 
 var JOBSTEPS = [
-  [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, for example “draw a lighthouse at dusk”. Your agent reads the tool descriptions and calls the one that fits, with a size, a model and a seed. Your key is checked here: restricted tools need a key that has been granted them.", "你用日常语言提要求，比如“画一座黄昏时分的灯塔”。智能体阅读各个工具的说明，选出合适的那个，带上尺寸、模型和种子去调用。这一步会检查你的密钥：受限工具只对开通了权限的密钥开放。"]],
-  [["Job joins the line", "任务进入队列"], ["The job is added to that tool’s own line. Each line is fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs, 2 video jobs and 1 ComfyUI job waiting at once.", "任务被加入该工具自己的队列。队列在不同用户之间保持公平：最久没轮到的人排在下一个，所以就算有人提交了很多任务，也挡不住其他人。每人最多可以同时有 8 个图像任务、8 个 3D 任务、2 个视频任务和 1 个 ComfyUI 任务在排队。"]],
+  [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
+  [["Job joins the line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs cannot block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
   [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Waiting chats still go first, for up to 3 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。排队中的聊天仍然优先，最多 3 分钟。"]],
   [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
   [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file into your project folder and tells you where it is.", "智能体把生成的文件下载到你的项目文件夹里，并告诉你保存在哪里。"]]
