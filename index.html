@@ -26,7 +26,7 @@
     <img class="logo" src="logo.png" alt="Lucky and Sourdough" width="256" height="190">
     <div>
       <div class="name" data-en="Lucky &amp; Sourdough’s Intelligence Server" data-zh="Lucky 与 Sourdough 的智能服务器">Lucky &amp; Sourdough’s Intelligence Server</div>
-      <div class="sub" data-en="luckysourdough.com · shared model server · refreshes automatically" data-zh="luckysourdough.com · 共享模型服务器 · 自动刷新">luckysourdough.com · shared model server · refreshes automatically</div>
+      <div class="sub" data-en="Private AI models on one Mac, shared with friends" data-zh="一台 Mac 上的私人 AI 模型，和朋友们共享">Private AI models on one Mac, shared with friends</div>
     </div>
   </div>
   <div class="status-badge warn" id="overall"><span class="dot pulse"></span><span id="overall-text" data-en="Loading…" data-zh="加载中…">Loading…</span></div>
@@ -77,8 +77,8 @@
       <header>
         <h2 data-en="Memory" data-zh="内存">Memory</h2>
         <div class="lede">
-          <span data-lang="en">The router lets models and jobs use up to 100 GB of the Mac’s 128 GB. An idle model still counts as room: it is stopped the moment something else needs the space. <b>Room for models</b> is what a new request could get right now: what is left of the budget or of the free memory, whichever is smaller.</span>
-          <span data-lang="zh">路由器最多让模型和任务使用这台 Mac 128 GB 内存中的 100 GB。闲置的模型也算可用空间：一旦别的请求需要，它会立刻被停掉。<b>模型可用空间</b>是新请求此刻能拿到的内存：预算剩余和空闲内存里较小的那个。</span>
+          <span data-lang="en">Models and jobs may use up to 100 GB of the Mac’s 128 GB; the rest is left for macOS. A model that is loaded but idle gives up its memory the moment something else needs it, so it counts as room. <b>Room for models</b> is how much a new request could get right now.</span>
+          <span data-lang="zh">模型和任务最多可以用这台 Mac 128 GB 内存中的 100 GB，其余留给 macOS。已加载但闲置的模型，一旦别的请求需要内存就会立刻让出，所以也算作可用空间。<b>模型可用空间</b>就是新请求此刻能拿到的内存。</span>
         </div>
       </header>
       <div class="tiles">
@@ -89,9 +89,9 @@
           <div class="sub" id="avail-sub" data-en="budget left or free RAM, whichever is smaller" data-zh="剩余预算与空闲内存，取较小者">budget left or free RAM, whichever is smaller</div>
         </div>
         <div class="kpi">
-          <div class="label" data-en="Idle-reclaimable" data-zh="闲置可回收">Idle-reclaimable</div>
+          <div class="label" data-en="Idle models" data-zh="闲置模型">Idle models</div>
           <div class="value" id="reclaim-gb">—</div>
-          <div class="sub" data-en="loaded but unused, free on demand" data-zh="已加载但没在用，需要时可释放">loaded but unused, free on demand</div>
+          <div class="sub" data-en="loaded but unused; freed when needed" data-zh="已加载但没在用，需要时释放">loaded but unused; freed when needed</div>
         </div>
         <div class="kpi">
           <div class="label" data-en="Swap used" data-zh="已用交换空间">Swap used</div>
@@ -99,9 +99,9 @@
           <div class="sub" data-en="disk standing in for RAM" data-zh="用磁盘临时充当内存">disk standing in for RAM</div>
         </div>
         <div class="kpi">
-          <div class="label" data-en="Margin kept" data-zh="安全余量">Margin kept</div>
+          <div class="label" data-en="Kept free" data-zh="保留空闲">Kept free</div>
           <div class="value" id="margin-gb">—</div>
-          <div class="sub" data-en="safety headroom under budget" data-zh="预算内预留的安全空间">safety headroom under budget</div>
+          <div class="sub" data-en="always left free for macOS and apps" data-zh="始终留给 macOS 和其他程序">always left free for macOS and apps</div>
         </div>
       </div>
     </div>
@@ -117,7 +117,7 @@
     <div class="card">
       <header>
         <h2 data-en="Queue right now" data-zh="当前队列">Queue right now</h2>
-        <div class="lede"><span data-lang="en">Chats are answered in the order they arrive. Image, video, 3D and ComfyUI jobs run one at a time and take turns between people, so one person’s backlog never holds everyone up. A waiting chat goes ahead of a waiting job, for up to 3 minutes.</span><span data-lang="zh">聊天按到达顺序回答。图像、视频、3D 和 ComfyUI 任务一次只跑一个，并在不同的人之间轮流，所以某个人积压再多，也不会拖住所有人。排队中的聊天会排在排队中的任务前面，最多优先 3 分钟。</span></div>
+        <div class="lede"><span data-lang="en">Chats are answered in the order they arrive. Image, video, 3D and ComfyUI jobs run one at a time and take turns between people, so one person’s backlog never holds everyone up. Waiting chats go before waiting jobs, but no job is held back more than 3 minutes.</span><span data-lang="zh">聊天按到达顺序回答。图像、视频、3D 和 ComfyUI 任务一次只跑一个，并在不同的人之间轮流，所以某个人积压再多，也不会拖住所有人。排队中的聊天先于排队中的任务，但任务最多只会被往后推 3 分钟。</span></div>
       </header>
       <div id="queue-table"><div class="empty"><span data-lang="en">No requests waiting — the queue is empty.</span><span data-lang="zh">没有请求在等待，队列是空的。</span></div></div>
     </div>
@@ -128,14 +128,14 @@
         <div class="lede"><span data-lang="en">Chat models and the image, video, 3D and ComfyUI services share one memory budget.</span><span data-lang="zh">聊天模型与图像、视频、3D、ComfyUI 服务共享同一个内存预算。</span></div>
       </header>
       <table class="rt">
-        <thead><tr><th data-en="Model" data-zh="模型">Model</th><th data-en="Port" data-zh="端口">Port</th><th data-en="Status" data-zh="状态">Status</th><th data-en="Active" data-zh="进行中">Active</th><th data-en="Memory needed" data-zh="所需内存">Memory needed</th><th data-en="Runs at once" data-zh="并发数">Runs at once</th><th data-en="Access" data-zh="访问级别">Access</th><th data-en="Last used" data-zh="上次使用">Last used</th></tr></thead>
-        <tbody id="model-rows"><tr><td class="span" colspan="8"><span class="empty"><span data-lang="en">Loading…</span><span data-lang="zh">加载中…</span></span></td></tr></tbody>
+        <thead><tr><th data-en="Model" data-zh="模型">Model</th><th data-en="Status" data-zh="状态">Status</th><th data-en="Active" data-zh="进行中">Active</th><th data-en="Memory needed" data-zh="所需内存">Memory needed</th><th data-en="Runs at once" data-zh="并发数">Runs at once</th><th data-en="Access" data-zh="访问级别">Access</th><th data-en="Last used" data-zh="上次使用">Last used</th></tr></thead>
+        <tbody id="model-rows"><tr><td class="span" colspan="7"><span class="empty"><span data-lang="en">Loading…</span><span data-lang="zh">加载中…</span></span></td></tr></tbody>
       </table>
-      <p class="small muted" style="margin:12px 0 0"><span data-lang="en"><b>Memory needed:</b> what a model or job sets aside. <b>Runs at once:</b> chat models answer several people together; media services run one job at a time. Typical times: a picture 20–35 s, 3D 3–7 min, a video draft 15–20 min, a full video 1.5–2.5 h. Per person: up to 8 image or 3D jobs, 2 video jobs and 1 ComfyUI job at a time.</span><span data-lang="zh"><b>所需内存：</b>模型或任务预留的内存。<b>并发数：</b>聊天模型可以同时回答好几个人；媒体服务一次只跑一个任务。典型耗时：一张图 20–35 秒，3D 3–7 分钟，草稿视频 15–20 分钟，完整视频 1.5–2.5 小时。每人同时最多 8 个图像或 3D 任务、2 个视频任务和 1 个 ComfyUI 任务。</span></p>
+      <p class="small muted" style="margin:12px 0 0"><span data-lang="en"><b>Memory needed:</b> what a model or job sets aside. <b>Runs at once:</b> a chat model answers several people together; a media tool runs one job at a time. Typical times: a picture 20–35 s, 3D 3–7 min, a video draft 15–20 min, a full video 1.5–2.5 h.</span><span data-lang="zh"><b>所需内存：</b>模型或任务预留的内存。<b>并发数：</b>聊天模型可以同时回答好几个人；媒体工具一次只跑一个任务。典型耗时：一张图 20–35 秒，3D 3–7 分钟，草稿视频 15–20 分钟，完整视频 1.5–2.5 小时。</span></p>
       <p class="small muted" style="margin:8px 0 0"><span data-lang="en"><b>Access:</b> <i>Everyone</i>: any key works. <i>Restricted</i>: your key needs to be given access; if you see “not allowed”, ask Lucky or Sourdough.</span><span data-lang="zh"><b>访问级别：</b><i>所有人</i>：任何密钥都能用。<i>受限</i>：需要为你的密钥单独开通；如果看到 “not allowed”，找 Lucky 或 Sourdough。</span></p>
     </div>
 
-    <div class="foot"><span data-lang="en">Data refreshed by a job on the server every minute.</span><span data-lang="zh">数据由服务器上的定时任务每分钟刷新一次。</span></div>
+    <div class="foot"><span data-lang="en">Updated every minute.</span><span data-lang="zh">每分钟更新一次。</span></div>
   </section>
 
   <!-- ============ USAGE ============ -->
@@ -154,7 +154,7 @@
 
     <div class="card">
       <header><h2 data-en="How it works" data-zh="工作方式">How it works</h2></header>
-      <p><span data-lang="en">The installer connects your own OpenCode to these models. The models stay on the host; only your messages and the replies travel, over HTTPS. Your files and tool output stay on your computer.</span><span data-lang="zh">安装脚本把你自己的 OpenCode 连到这些模型上。模型一直在主机上，通过 HTTPS 传输的只有你的消息和模型的回复；你的文件和工具输出都留在你自己的电脑上。</span></p>
+      <p><span data-lang="en">The installer points your own OpenCode at these models. The models run on the host, and the conversation travels to it over HTTPS. Your files stay on your computer; only what the agent reads from them becomes part of the conversation.</span><span data-lang="zh">安装脚本让你自己的 OpenCode 使用这些模型。模型在主机上运行，对话通过 HTTPS 传过去。你的文件留在你自己的电脑上，只有智能体读到的内容才会成为对话的一部分。</span></p>
     </div>
 
     <div class="card">
@@ -164,13 +164,13 @@
 
     <div class="card">
       <header><h2><span class="step">2</span><span data-en="Download the installer" data-zh="下载安装脚本">Download the installer</span></h2></header>
-      <p><span data-lang="en">These links always get the latest version. Running it again is safe; use <code>--update</code> (Windows: <code>-Update</code>) to refresh an existing setup.</span><span data-lang="zh">这两个链接总是下载最新版本。重复运行也没关系；已经装过的话，用 <code>--update</code>（Windows 用 <code>-Update</code>）更新即可。</span></p>
+      <p><span data-lang="en">These links always get the latest version.</span><span data-lang="zh">这两个链接总是下载最新版本。</span></p>
       <div class="btns">
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh" data-en="Download for macOS (.sh)" data-zh="下载 macOS 版（.sh）">Download for macOS (.sh)</a>
         <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1" data-en="Download for Windows (.ps1)" data-zh="下载 Windows 版（.ps1）">Download for Windows (.ps1)</a>
       </div>
     <div class="card">
-      <p><span data-lang="en"><b>What it sets up:</b> OpenCode (plus Tailscale, and Python on Windows if missing), the models your key can use, the image, video, 3D and ComfyUI tools, and optional <b>resumable chat</b> (<code>/resumable on</code> keeps a reply going if your connection drops; <code>/background</code> finishes it while you are away). Re-run it any time: it picks up new models by itself. <code>--fresh</code> (<code>-Fresh</code>) writes a clean config instead of merging into yours.</span><span data-lang="zh"><b>它会安装和配置：</b>OpenCode（以及 Tailscale；Windows 上缺 Python 时也会装）、你的密钥能用的模型、图像/视频/3D 和 ComfyUI 工具，以及可选的<b>可恢复聊天</b>（<code>/resumable on</code>：连接断开时回复继续生成；<code>/background</code>：你离开时让它写完）。随时可以重新运行，新模型会自动加进来。<code>--fresh</code>（<code>-Fresh</code>）会写一份全新的配置，而不是合并进你现有的配置。</span></p>
+      <p><span data-lang="en"><b>What it sets up:</b> OpenCode, an open-source AI agent that runs in your terminal; the models your key can use; the image, video, 3D and ComfyUI tools; and optional <b>resumable chat</b> (<code>/resumable on</code> keeps a reply going if your connection drops; <code>/background</code> lets the host finish it while you are away). It also installs Tailscale (optional) and, on Windows, Python if missing. Re-run it to pick up new models. <code>--fresh</code> (<code>-Fresh</code>) writes a clean config instead of merging into yours.</span><span data-lang="zh"><b>它会安装和配置：</b>OpenCode（一个在终端里运行的开源 AI 智能体）、你的密钥能用的模型、图像/视频/3D 和 ComfyUI 工具，以及可选的<b>可恢复聊天</b>（<code>/resumable on</code>：连接断开时回复继续生成；<code>/background</code>：你离开时由主机写完）。它还会装 Tailscale（可选），Windows 上缺 Python 时也会装。有新模型时重新运行一次即可。<code>--fresh</code>（<code>-Fresh</code>）会写一份全新的配置，而不是合并进你现有的配置。</span></p>
     </div>
     </div>
 
@@ -214,21 +214,18 @@ chmod +x mtplx-client-install.sh
         <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
 .\mtplx-client-install.ps1 -Update</code></pre>
         <button class="btn small copy" data-target="cmd-win-update" data-en="Copy" data-zh="复制">Copy</button>
-        <p class="sub"><span data-lang="en">If Windows says the script “is not digitally signed”, run
-        <code>Unblock-File .\mtplx-client-install.ps1</code> first (files downloaded
-        from the internet are blocked by default), or run it once with
-        <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>（从网上下载的文件默认会被拦截），或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 ...</code> 运行一次。</span></p>
+        <p class="sub"><span data-lang="en">If Windows says the script “is not digitally signed”, run <code>Unblock-File .\mtplx-client-install.ps1</code> first, or start it with <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 -Update</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>，或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 -Update</code> 启动。</span></p>
       </div>
     </div>
 
     <div class="card">
       <header><h2><span class="step">4</span><span data-en="Chat" data-zh="聊天">Chat</span></h2></header>
-      <p><span data-lang="en">Run <code>opencode</code> in a new terminal. It starts on Qwen4 35B-A3B OpenUncensored if your key has the restricted class, otherwise Qwen4 35B-A3B; switch with <code>/models</code>. If the model is not loaded, the first reply takes 10–15 s longer. Pictures take about half a minute; video takes 15–20 minutes for a draft and hours for a full clip, so confirm first.</span><span data-lang="zh">在新的终端里运行 <code>opencode</code>。密钥有受限级别时默认用 Qwen4 35B-A3B OpenUncensored，否则用 Qwen4 35B-A3B；用 <code>/models</code> 切换。如果模型还没加载，第一次回复会多等 10–15 秒。画图约半分钟；视频草稿要 15–20 分钟，完整视频要几个小时，所以先确认再开始。</span></p>
+      <p><span data-lang="en">Run <code>opencode</code> in a new terminal. It starts on Qwen4 35B-A3B OpenUncensored if your key has restricted access, otherwise on Qwen4 35B-A3B; switch with <code>/models</code>. If the model is not loaded yet, the first reply takes 10–15 s longer. A picture takes about half a minute; a video takes 15–20 minutes as a draft and hours in full, so your agent should check with you before starting one.</span><span data-lang="zh">在新的终端里运行 <code>opencode</code>。密钥有受限权限时默认用 Qwen4 35B-A3B OpenUncensored，否则用 Qwen4 35B-A3B；用 <code>/models</code> 切换。如果模型还没加载，第一次回复会多等 10–15 秒。一张图约半分钟；视频草稿要 15–20 分钟，完整视频要几个小时，所以智能体应该先问过你再开始。</span></p>
     </div>
 
     <div class="card">
       <header><h2><span class="step">5</span><span data-en="Optional: let Claude and other agents use the host" data-zh="可选：让 Claude 和其他智能体使用这台主机">Optional: let Claude and other agents use the host</span></h2></header>
-      <p><span data-lang="en">The <b>task server</b> lets another AI agent (Claude, Codex, anything that speaks MCP) hand a task to an <b>OpenCode agent</b> on these models. It can run commands, write files and read the web, and with the restricted class it can run ComfyUI workflows. It works in a sandbox and cannot see your files, so send what it needs with the task. Results are locked to your key and deleted after 48 hours. No installer needed: just this address and your key.</span><span data-lang="zh"><b>任务服务器</b>让其他 AI 智能体（Claude、Codex，任何支持 MCP 的工具）把任务交给运行在这些模型上的 <b>OpenCode 智能体</b>。它能运行命令、写文件、读网页；密钥有受限级别时还能运行 ComfyUI 工作流。它在沙盒里工作，看不到你的文件，所以要把所需内容随任务一起发过去。结果用你的密钥加密，48 小时后删除。不需要安装脚本，只要这个地址和你的密钥。</span></p>
+      <p><span data-lang="en">The <b>task server</b> lets another AI agent (Claude, Codex, anything that speaks MCP) hand work to an <b>OpenCode agent</b> running on these models. That agent can run commands, write files and search the web, and with restricted access it can run ComfyUI workflows. It works in a sandbox on the host and cannot see your files, so include what it needs in the task. Results are locked to your key and deleted after 48 hours. No installer needed: just this address and your key.</span><span data-lang="zh"><b>任务服务器</b>让其他 AI 智能体（Claude、Codex，任何支持 MCP 的工具）把工作交给运行在这些模型上的 <b>OpenCode 智能体</b>。它能运行命令、写文件、搜索网页；密钥有受限权限时还能运行 ComfyUI 工作流。它在主机上的沙盒里工作，看不到你的文件，所以要把所需内容写进任务里。结果用你的密钥加密，48 小时后删除。不需要安装脚本，只要这个地址和你的密钥。</span></p>
       <pre><code>https://mtplx-host.taild96075.ts.net/tasks/mcp</code></pre>
     </div>
     <div class="twocol even">
@@ -304,10 +301,10 @@ chmod +x mtplx-client-install.sh
     <div class="card">
       <header><h2 data-en="The models today" data-zh="目前的模型">The models today</h2><div class="lede" data-en="Sizes are what the router reserves for the weights. The lineup changes over time." data-zh="大小是路由器为模型权重预留的内存。模型阵容会不时调整。">Sizes are what the router reserves for the weights. The lineup changes over time.</div></header>
       <div class="cast">
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored</span></b><span class="muted small"><span data-lang="en">56 GB · 448k window · <span class="acc acc-r">restricted</span> · the default</span><span data-lang="zh">56 GB · 448k 上下文 · <span class="acc acc-r">受限</span> · 默认</span></span><p data-en="The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images." data-zh="OpenUncensored 团队去除了拒答限制的 Qwen4，6-bit 量化版。如果你的密钥有受限级别，OpenCode 默认就用它。支持看图。">The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has the restricted class. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i><span data-lang="en">Qwen4 35B-A3B</span><span data-lang="zh">Qwen4 35B-A3B</span></b><span class="muted small"><span data-lang="en">58 GB · 448k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">58 GB · 448k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="The first open Qwen4 model. It uses only about 3 billion of its parameters for each word, so it is fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images." data-zh="第一个开源的 Qwen4 模型。每生成一个词只用到约 30 亿参数，所以很快。所有密钥都能用；如果你的密钥用不了默认模型，OpenCode 就从它开始。支持看图。">The first open Qwen4 model. It uses only about 3 billion of its parameters for each word, so it is fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored 8-bit</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored 8-bit</span></b><span class="muted small"><span data-lang="en">68 GB · 448k window · <span class="acc acc-r">restricted</span></span><span data-lang="zh">68 GB · 448k 上下文 · <span class="acc acc-r">受限</span></span></span><p data-en="The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images." data-zh="同一个 OpenUncensored Qwen4，改用 8-bit 精度重新量化：更占内存，更接近原始权重，速度也稍慢一些。支持看图。">The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
-        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i><span data-lang="en">Inkling 2 Mini</span><span data-lang="zh">Inkling 2 Mini</span></b><span class="muted small"><span data-lang="en">34.5 GB · 192k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">34.5 GB · 192k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs." data-zh="推理模型：它会先把问题想清楚再作答，所以哪怕回答很短，也要等一会儿才开始输出。和大多数任务都能同时运行。">A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored</span></b><span class="muted small"><span data-lang="en">56 GB · 459k window · <span class="acc acc-r">restricted</span> · the default</span><span data-lang="zh">56 GB · 459k 上下文 · <span class="acc acc-r">受限</span> · 默认</span></span><p data-en="The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has restricted access. It can look at images." data-zh="OpenUncensored 团队去除了拒答限制的 Qwen4，6-bit 量化版。如果你的密钥有受限权限，OpenCode 默认就用它。支持看图。">The OpenUncensored team’s refusal-removed Qwen4, in a 6-bit build. OpenCode starts on it when your key has restricted access. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4)"></i><span data-lang="en">Qwen4 35B-A3B</span><span data-lang="zh">Qwen4 35B-A3B</span></b><span class="muted small"><span data-lang="en">58 GB · 459k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">58 GB · 459k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="The first open Qwen4 model. It uses only about 3 billion of its parameters for each word, so it is fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images." data-zh="第一个开源的 Qwen4 模型。每生成一个词只用到约 30 亿参数，所以很快。所有密钥都能用；如果你的密钥用不了默认模型，OpenCode 就从它开始。支持看图。">The first open Qwen4 model. It uses only about 3 billion of its parameters for each word, so it is fast. Every key can use it, and OpenCode starts on it if your key cannot use the default. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-qwen4ou8)"></i><span data-lang="en">Qwen4 35B-A3B OpenUncensored 8-bit</span><span data-lang="zh">Qwen4 35B-A3B OpenUncensored 8-bit</span></b><span class="muted small"><span data-lang="en">68 GB · 459k window · <span class="acc acc-r">restricted</span></span><span data-lang="zh">68 GB · 459k 上下文 · <span class="acc acc-r">受限</span></span></span><p data-en="The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images." data-zh="同一个 OpenUncensored Qwen4，改用 8-bit 精度重新量化：更占内存，更接近原始权重，速度也稍慢一些。支持看图。">The same OpenUncensored Qwen4, rebuilt at 8-bit precision: heavier, closer to the original weights, and a little slower. It can look at images.</p></div>
+        <div class="cast-i"><b><i class="sw" style="background:var(--m-inkling)"></i><span data-lang="en">Inkling 2 Mini</span><span data-lang="zh">Inkling 2 Mini</span></b><span class="muted small"><span data-lang="en">34.5 GB · 197k window · <span class="acc acc-e">everyone</span></span><span data-lang="zh">34.5 GB · 197k 上下文 · <span class="acc acc-e">所有人</span></span></span><p data-en="A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs." data-zh="推理模型：它会先把问题想清楚再作答，所以哪怕回答很短，也要等一会儿才开始输出。和大多数任务都能同时运行。">A reasoning model: it works through the problem first, so short answers can take a moment to start. It fits next to most jobs.</p></div>
       </div>
       <p class="muted small" style="margin-top:.8rem"><span data-lang="en">Older models have been removed from the host. Re-run the installer with <code>--update</code> if your OpenCode still lists one.</span><span data-lang="zh">旧模型已从主机上移除。如果你的 OpenCode 里还能看到它们，用 <code>--update</code> 重新运行安装脚本。</span></p>
     </div>
@@ -342,7 +339,7 @@ chmod +x mtplx-client-install.sh
       <header><h2 data-en="Several tools, one way of working" data-zh="几个工具，同一种用法">Several tools, one way of working</h2></header>
       <p><span data-lang="en">Besides chatting, your agent can <b>draw and edit pictures</b>, <b>upscale</b> them, <b>make short videos</b>, <b>turn a picture into 3D</b>, run <b>ComfyUI workflows</b> and <b>review a picture</b>. Just ask in plain words. The work runs on the host, and the file is saved on <b>your</b> computer.</span><span data-lang="zh">除了聊天，你的智能体还能<b>画图和修图</b>、<b>放大图片</b>、<b>做短视频</b>、<b>把图片变成 3D</b>、运行 <b>ComfyUI 工作流</b>，以及<b>分析图片</b>。直接用日常语言提要求就行。任务在主机上运行，文件保存到<b>你自己的</b>电脑上。</span></p>
       <div id="media-steps"></div>
-      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">These tools are <b>restricted</b>: your key must be given access. If a tool says you are not allowed, ask Lucky or Sourdough. <span class="bd live">live</span> marks what runs on the host today; <span class="bd soon">coming soon</span> marks what is still being built.</span><span data-lang="zh">这些工具是<b>受限</b>的：需要为你的密钥单独开通。如果工具提示你没有权限，请找 Lucky 或 Sourdough。<span class="bd live">live</span> 表示主机上已经可用；<span class="bd soon">coming soon</span> 表示还在开发中。</span></p>
+      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">These tools are <b>restricted</b>: your key must be given access. If a tool says you are not allowed, ask Lucky or Sourdough.</span><span data-lang="zh">这些工具是<b>受限</b>的：需要为你的密钥单独开通。如果工具提示你没有权限，请找 Lucky 或 Sourdough。</span></p>
     </div>
 
     <div class="card">
@@ -364,11 +361,11 @@ chmod +x mtplx-client-install.sh
       <div id="media-styles"></div>
       <details>
         <summary data-en="What about hands and feet?" data-zh="手和脚画得怎么样？">What about hands and feet?</summary>
-        <p data-en="Every image model struggles with them, and we found no hands-and-feet style for this model. The “Fix” styles target the generic AI look, not anatomy, and are not on the host. A fair comparison is still to be done; for now the default model (H3) is the safest bet." data-zh="所有图像模型都画不好手脚，我们也没找到适用于这个模型的手脚修正风格。“Fix”类风格针对的是常见的 AI 感，而不是人体结构，而且不在主机上。公平的对比测试还没做；目前默认模型（H3）最稳妥。">Every image model struggles with them, and we found no hands-and-feet style for this model. The “Fix” styles target the generic AI look, not anatomy, and are not on the host. A fair comparison is still to be done; for now the default model (H3) is the safest bet.</p>
+        <p data-en="Every image model struggles with them, and the fast model has no style that fixes them yet. For now the default model (H3) is the safest bet." data-zh="所有图像模型都画不好手脚，快速模型目前也没有能修正手脚的风格。现在最稳妥的是默认模型（H3）。">Every image model struggles with them, and the fast model has no style that fixes them yet. For now the default model (H3) is the safest bet.</p>
       </details>
       <details>
         <summary data-en="Which styles are left out, and why" data-zh="哪些风格没有收录，为什么">Which styles are left out, and why</summary>
-        <p data-en="Four styles we wanted (phone snapshot, 35 mm film, natural skin, coloured pencil) need an account to download, so they can only be added by hand later; “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model is already fast), and so are adult ones. Qwen Image and many styles are for research or non-commercial use, so treat results as personal-use unless you check a style’s licence." data-zh="我们想要的四种风格（手机随拍、35 毫米胶片、自然肤质、彩色铅笔）需要注册账号才能下载，以后只能手动添加；胶片效果先用“Dot Film”代替。加速类风格不收录（快速模型本身已经很快），成人向的也不收录。Qwen Image 和很多风格只允许研究或非商业用途，除非你自己查过授权，否则请只作个人使用。">Four styles we wanted (phone snapshot, 35 mm film, natural skin, coloured pencil) need an account to download, so they can only be added by hand later; “Dot Film” stands in for the film look. Speed-up styles are skipped (the fast model is already fast), and so are adult ones. Qwen Image and many styles are for research or non-commercial use, so treat results as personal-use unless you check a style’s licence.</p>
+        <p data-en="Four styles we wanted (phone snapshot, 35 mm film, natural skin, coloured pencil) cannot be downloaded automatically yet; “Dot Film” stands in for the film look. Speed-up and adult styles are left out. Qwen Image and many styles allow only research or non-commercial use, so treat results as personal-use unless you check the licence." data-zh="我们想要的四种风格（手机随拍、35 毫米胶片、自然肤质、彩色铅笔）暂时无法自动下载；胶片效果先用“Dot Film”代替。加速类和成人向风格不收录。Qwen Image 和很多风格只允许研究或非商业用途，除非你查过授权，否则请只作个人使用。">Four styles we wanted (phone snapshot, 35 mm film, natural skin, coloured pencil) cannot be downloaded automatically yet; “Dot Film” stands in for the film look. Speed-up and adult styles are left out. Qwen Image and many styles allow only research or non-commercial use, so treat results as personal-use unless you check the licence.</p>
       </details>
     </div>
 
@@ -407,12 +404,12 @@ chmod +x mtplx-client-install.sh
 
     <div class="card">
       <header><h2 data-en="The short version" data-zh="简要说明">The short version</h2></header>
-      <p><span data-lang="en">Your normal <b>chat</b> lives on your own computer. For <b>pictures, video, 3D, ComfyUI</b> and <b>background chats</b>, your prompt, attachments and result are <b>locked with a key made from your API key</b> when the job finishes, and <b>deleted</b> within 48 hours. Lucky and Sourdough run the host, and it cannot unlock a finished job without your key.</span><span data-lang="zh">普通<b>聊天</b>保存在你自己的电脑上。对于<b>图片、视频、3D、ComfyUI</b> 和<b>后台聊天</b>，你的提示词、附件和结果会在任务完成时<b>用由你的 API 密钥生成的密钥加密</b>，并在 48 小时内<b>删除</b>。主机由 Lucky 和 Sourdough 运行；没有你的密钥，主机无法解开已完成的任务。</span></p>
+      <p><span data-lang="en">Normal <b>chats</b> are not stored on the host: they live on your computer or in your browser. For <b>pictures, video, 3D, ComfyUI</b> and <b>background chats</b> (replies the host finishes while you are away), the host <b>locks</b> your prompt, attachments and result <b>with your key</b> the moment the job finishes, and <b>deletes</b> them within 48 hours. Not even Lucky and Sourdough, who run the host, can open a finished job without your key.</span><span data-lang="zh">普通<b>聊天</b>不会存在主机上：它们保存在你的电脑或浏览器里。对于<b>图片、视频、3D、ComfyUI</b> 和<b>后台聊天</b>（你离开时由主机写完的回复），任务一完成，主机就<b>用你的密钥加密</b>你的提示词、附件和结果，并在 48 小时内<b>删除</b>。即使是运行主机的 Lucky 和 Sourdough，没有你的密钥也打不开已完成的任务。</span></p>
       <div class="kpis four" style="margin-top:1rem">
         <div class="kpi"><div class="label" data-en="Locked" data-zh="加密">Locked</div><div class="value" data-en="on finish" data-zh="完成即加密">on finish</div><div class="sub" data-en="prompt, attached pictures and result, for jobs and background chats" data-zh="任务和后台聊天的提示词、附图和结果">prompt, attached pictures and result, for jobs and background chats</div></div>
         <div class="kpi"><div class="label" data-en="Deleted" data-zh="删除">Deleted</div><div class="value" data-en="1 hour" data-zh="1 小时">1 hour</div><div class="sub" data-en="after you download a picture, video or 3D result" data-zh="你下载图片、视频或 3D 结果之后">after you download a picture, video or 3D result</div></div>
         <div class="kpi"><div class="label" data-en="At most" data-zh="最长">At most</div><div class="value" data-en="48 hours" data-zh="48 小时">48 hours</div><div class="sub" data-en="after it finished, even if never downloaded. Background chats are kept the full 48 hours" data-zh="任务完成后，即使从未下载。后台聊天会保留满 48 小时">after it finished, even if never downloaded. Background chats are kept the full 48 hours</div></div>
-        <div class="kpi"><div class="label" data-en="Chat cache" data-zh="聊天缓存">Chat cache</div><div class="value" data-en="48 hours" data-zh="48 小时">48 hours</div><div class="sub" data-en="after it was saved, checked hourly; not locked" data-zh="保存 48 小时后删除，每小时检查；未加密">after it was saved, checked hourly; not locked</div></div>
+        <div class="kpi"><div class="label" data-en="Chat cache" data-zh="聊天缓存">Chat cache</div><div class="value" data-en="48 hours" data-zh="48 小时">48 hours</div><div class="sub" data-en="the model’s memory of recent chats; not locked" data-zh="模型对最近对话的记忆；未加密">the model’s memory of recent chats; not locked</div></div>
       </div>
     </div>
 
@@ -438,15 +435,15 @@ chmod +x mtplx-client-install.sh
         <thead><tr><th data-en="What" data-zh="内容">What</th><th data-en="Kept for" data-zh="保留时长">Kept for</th><th data-en="Protection" data-zh="保护方式">Protection</th></tr></thead>
         <tbody>
           <tr><td data-en="Normal chat messages" data-zh="普通聊天消息">Normal chat messages</td><td data-en="Not kept. They live on your computer and are sent with each request." data-zh="不保留。消息保存在你的电脑上，每次请求时一并发送。">Not kept. They live on your computer and are sent with each request.</td><td data-en="Travels over encrypted HTTPS. No transcript on the host." data-zh="通过加密的 HTTPS 传输。主机不留存聊天记录。">Travels over encrypted HTTPS. No transcript on the host.</td></tr>
-          <tr><td data-en="Background chat: your messages, attached pictures and the reply" data-zh="后台聊天：你的消息、附图和回复">Background chat: your messages, attached pictures and the reply</td><td data-en="Deleted 48 hours after the reply finished, or sooner if your app deletes it" data-zh="回复完成 48 小时后删除；如果你的应用先删除，则提前删除">Deleted 48 hours after the reply finished, or sooner if your app deletes it</td><td><span data-lang="en">Plain while queued or running; <b>locked to your key</b> once finished. The host keeps your key only in memory while it works.</span><span data-lang="zh">排队和运行期间是普通文件；完成后<b>用你的密钥加密</b>。处理期间，主机只在内存中保留你的密钥。</span></td></tr>
-          <tr><td data-en="The website's chat page: your messages, pictures you attach, and the replies" data-zh="网站聊天页面：你的消息、附图和回复">The website's chat page: your messages, pictures you attach, and the replies</td><td data-en="Saved in your browser, on your own device, until you delete them. The host keeps no transcript." data-zh="保存在你自己设备的浏览器里，直到你删除为止。主机不留存聊天记录。">Saved in your browser, on your own device, until you delete them. The host keeps no transcript.</td><td><span data-lang="en">Sent over HTTPS with each message, like any chat. While a reply is written it runs as a resumable chat (next row), so it survives your phone sleeping. With Tools on, a message runs as an agent task (task server row) and its files are locked to your key. Your key stays in that browser tab unless you tick “Remember me”. Long conversations are summarised by the host as a background chat, and the summary is kept in your browser.</span><span data-lang="zh">每条消息都通过 HTTPS 发送，和普通聊天一样。回复生成期间按可恢复聊天处理（见下一行），所以手机休眠也不会中断。打开“工具”后，消息会作为智能体任务运行（见任务服务器一行），生成的文件用你的密钥加密。密钥只保存在当前标签页里，除非你勾选“记住我”。对话很长时，主机会以后台聊天的方式总结前面的内容，总结保存在你的浏览器里。</span></td></tr>
+          <tr><td><span data-lang="en">Background chat (<code>/background</code>: the host finishes the reply while you are away): your messages, attached pictures and the reply</span><span data-lang="zh">后台聊天（<code>/background</code>：你离开时由主机写完回复）：你的消息、附图和回复</span></td><td data-en="Deleted 48 hours after the reply finished, or sooner if your app deletes it" data-zh="回复完成 48 小时后删除；如果你的应用先删除，则提前删除">Deleted 48 hours after the reply finished, or sooner if your app deletes it</td><td><span data-lang="en">Plain while queued or running; <b>locked to your key</b> once finished. The host keeps your key only in memory while it works.</span><span data-lang="zh">排队和运行期间是普通文件；完成后<b>用你的密钥加密</b>。处理期间，主机只在内存中保留你的密钥。</span></td></tr>
+          <tr><td data-en="The website's chat page: your messages, pictures you attach, and the replies" data-zh="网站聊天页面：你的消息、附图和回复">The website's chat page: your messages, pictures you attach, and the replies</td><td data-en="Saved in your browser, on your own device, until you delete them. The host keeps no transcript." data-zh="保存在你自己设备的浏览器里，直到你删除为止。主机不留存聊天记录。">Saved in your browser, on your own device, until you delete them. The host keeps no transcript.</td><td><span data-lang="en">Sent over HTTPS with each message. While a reply is written it runs as a resumable chat (below), so it survives your phone sleeping; with Tools on it runs as an agent task (below). Your key stays in that tab unless you tick “Remember me”. Long chats are summarised on the host as a background chat.</span><span data-lang="zh">每条消息都通过 HTTPS 发送。回复生成期间按可恢复聊天处理（见下文），所以手机休眠也不会中断；打开“工具”后按智能体任务处理（见下文）。密钥只保存在当前标签页里，除非你勾选“记住我”。长对话会在主机上以后台聊天的方式做总结。</span></td></tr>
           <tr><td><span data-lang="en">Resumable chat (opt-in, for OpenCode: <code>/resumable on</code>)</span><span data-lang="zh">可恢复聊天（可选，用于 OpenCode：<code>/resumable on</code>）</span></td><td><span data-lang="en">Deleted 15 minutes after your tool gets the reply, or 2 hours after it finished if it never does. If your tool disconnects for more than 2 minutes (and you did not run <code>/background</code>), the unfinished reply is cancelled. Esc cancels at once.</span><span data-lang="zh">你的工具收到回复 15 分钟后删除；如果一直没取，完成 2 小时后删除。如果工具断开超过 2 分钟（且你没有运行 <code>/background</code>），未完成的回复会被取消。按 Esc 立即取消。</span></td><td data-en="Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before." data-zh="与后台聊天使用同样的加密方式。不开启这个模式就不会保存任何内容；关闭后，聊天和以前完全一样。">Same lock as a background chat. Nothing is kept unless you turn the mode on; with it off, chat works exactly as before.</td></tr>
           <tr><td data-en="Image review: the picture and the answer" data-zh="看图分析：图片和回答">Image review: the picture and the answer</td><td data-en="Not stored. The picture and answer exist only in the host program’s memory; the answer is kept there for 10 minutes so an identical repeat is answered at once, only for you." data-zh="不保存。图片和回答只存在于主机程序的内存里；回答会保留 10 分钟，同样的请求可以立即回复，且只回复给你。">Not stored. The picture and answer exist only in the host program’s memory; the answer is kept there for 10 minutes so an identical repeat is answered at once, only for you.</td><td data-en="Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours." data-zh="不写入硬盘。它用主机的密钥调用视觉模型，但用量记在你名下。">Nothing is written to disk. It uses the host’s key to reach the vision model, but it is counted and shown as yours.</td></tr>
+          <tr><td data-en="Image, video and 3D: prompt, attached pictures, result" data-zh="图像、视频和 3D：提示词、附图和结果">Image, video and 3D: prompt, attached pictures, result</td><td data-en="Deleted 1 hour after you download, or 48 hours after it finished" data-zh="你下载 1 小时后、或任务完成 48 小时后删除">Deleted 1 hour after you download, or 48 hours after it finished</td><td><span data-lang="en">Plain while queued or running; <b>locked to your key</b> once finished</span><span data-lang="zh">排队和运行期间是普通文件；完成后<b>用你的密钥加密</b></span></td></tr>
           <tr><td data-en="ComfyUI jobs: prompt, uploaded pictures, results" data-zh="ComfyUI 任务：提示词、上传的图片、结果">ComfyUI jobs: prompt, uploaded pictures, results</td><td data-en="Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours." data-zh="结果在你下载 1 小时后、或任务完成 48 小时后删除。上传后没有用到的图片 24 小时后删除。">Deleted 1 hour after you download a result, or 48 hours after the job finished. A picture you upload but never use is deleted after 24 hours.</td><td><span data-lang="en">Needs your key. <b>Locked to your key</b> as soon as the job finishes, and every plain copy is deleted. Only you can download your results; not even the admin key opens them. While a job runs, its pictures are ordinary files.</span><span data-lang="zh">需要你的密钥。任务完成时立即<b>用你的密钥加密</b>，所有未加密副本都会删除。只有你能下载结果，管理员密钥也打不开。任务运行期间，图片是普通文件。</span></td></tr>
           <tr><td data-en="Agent tasks (task server): instructions, files, the agent’s work and answer" data-zh="智能体任务（任务服务器）：指令、文件、智能体的操作和回答">Agent tasks (task server): instructions, files, the agent’s work and answer</td><td data-en="The working folder is deleted the moment the task ends. The answer and files are deleted 48 hours later, or sooner if your agent deletes them." data-zh="任务一结束，工作文件夹立即删除。回答和文件在 48 小时后删除；如果你的智能体先删除，则提前删除。">The working folder is deleted the moment the task ends. The answer and files are deleted 48 hours later, or sooner if your agent deletes them.</td><td><span data-lang="en">While it runs, it works with ordinary files in a private folder, in a sandbox that cannot read the rest of the machine. When it ends, the answer and files are <b>locked to your key</b> and the rest is deleted. Your key never enters the sandbox, and apps like claude.ai get a sign-in token, not your key.</span><span data-lang="zh">运行期间，它在沙盒里的私有文件夹中使用普通文件，沙盒读不到机器的其他部分。结束后，答案和文件会<b>用你的密钥加密</b>，其余内容删除。你的密钥从不进入沙盒；claude.ai 这类应用拿到的是登录令牌，而不是你的密钥。</span></td></tr>
           <tr><td data-en="The reply text while it is being written (background and resumable chats)" data-zh="正在生成的回复文本（后台聊天和可恢复聊天）">The reply text while it is being written (background and resumable chats)</td><td data-en="Only until the reply finishes" data-zh="只保留到回复完成">Only until the reply finishes</td><td data-en="Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key." data-zh="保存在主机程序的内存中，从不写入硬盘，方便你的应用断线后重新连接、继续接收；回复完成后再用你的密钥加密。">Held in the host program’s memory, never written to disk, so your app can reconnect and carry on; then it is locked to your key.</td></tr>
           <tr><td data-en="Chat cache: the model’s memory of recent conversations, and recent reply text" data-zh="聊天缓存：模型对最近对话的“记忆”，以及最近的回复文本">Chat cache: the model’s memory of recent conversations, and recent reply text</td><td data-en="Deleted 48 hours after it was saved (checked every hour), or sooner when the cache is full" data-zh="保存 48 小时后删除（每小时检查一次）；缓存满了会更早删除">Deleted 48 hours after it was saved (checked every hour), or sooner when the cache is full</td><td><span data-lang="en">Private folder; <b>not</b> locked with your key (the model needs it to resume quickly)</span><span data-lang="zh">私有文件夹；<b>没有</b>用你的密钥加密（模型需要随时读取，才能快速接着对话）</span></td></tr>
-          <tr><td data-en="Image, video and 3D: prompt, attached pictures, result" data-zh="图像、视频和 3D：提示词、附图和结果">Image, video and 3D: prompt, attached pictures, result</td><td data-en="Deleted 1 hour after you download, or 48 hours after it finished" data-zh="你下载 1 小时后、或任务完成 48 小时后删除">Deleted 1 hour after you download, or 48 hours after it finished</td><td><span data-lang="en">Plain while queued or running; <b>locked to your key</b> once finished</span><span data-lang="zh">排队和运行期间是普通文件；完成后<b>用你的密钥加密</b></span></td></tr>
           <tr><td data-en="Job details everyone sees on this site: who (initials), model, size, times" data-zh="本站所有人都能看到的任务信息：用户（姓名首字母）、模型、大小、时间">Job details everyone sees on this site: who (initials), model, size, times</td><td data-en="With the job, then deleted; usage totals are kept" data-zh="随任务一起删除；用量汇总会保留">With the job, then deleted; usage totals are kept</td><td data-en="No prompts and no pictures, ever" data-zh="从不包含提示词和图片">No prompts and no pictures, ever</td></tr>
           <tr><td data-en="Usage log" data-zh="用量日志">Usage log</td><td data-en="Kept, for the Usage tab" data-zh="保留，用于“用量统计”页">Kept, for the Usage tab</td><td data-en="Key name, model, token counts, timings. No message text." data-zh="密钥名称、模型、token 数量、耗时。不含消息内容。">Key name, model, token counts, timings. No message text.</td></tr>
         </tbody>
@@ -558,6 +555,10 @@ async function refresh() {
     // Every job, ComfyUI included, shows its owner's initials; the model column
     // says which service (e.g. "ComfyUI workflow").
     function who(x) { return x.client || '?'; }
+    // Full model names, as on the other tabs (the router's short key is shown small under it).
+    function modelName(k) { var n = window.MtplxUsage && window.MtplxUsage.modelName && window.MtplxUsage.modelName(k); return n || k || ''; }
+    // What kind of request: a media job, a chat, or (anything else) the raw path.
+    function kindOf(x) { return x.label ? L('job', '任务') : /chat\/completions|\/responses|\/messages/.test(x.path || '') ? L('chat', '聊天') : (x.path || ''); }
     var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流') };
     // short names for the queue table's Position column (EN "Image #3", ZH "图像 #3")
     var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI') };
@@ -661,9 +662,9 @@ async function refresh() {
     document.getElementById('swap-gb').textContent = fmtGb(data.swap_used_gb);
     document.getElementById('margin-gb').textContent = fmtGb(data.margin_gb);
     document.getElementById('avail-sub').textContent =
-      (budgetLeft <= ramLeft ? L('limited by the ' + fmtGb(budget) + ' budget', '受 ' + fmtGb(budget) + ' 预算限制') : L('limited by free RAM', '受空闲内存限制')) +
-      L(' · ' + fmtGb(effective) + ' free + cache', ' · 空闲及缓存 ' + fmtGb(effective)) +
-      (reclaim > 0 ? L(', ' + fmtGb(reclaim) + ' of it idle models', '，其中 ' + fmtGb(reclaim) + ' 来自闲置模型') : '');
+      (budgetLeft <= ramLeft ? L('limited by the ' + fmtGb(budget) + ' budget', '受 ' + fmtGb(budget) + ' 预算限制') : L('limited by free memory', '受空闲内存限制')) +
+      L(' · macOS has ' + fmtGb(data.available_gb || 0) + ' free', ' · macOS 空闲 ' + fmtGb(data.available_gb || 0)) +
+      (reclaim > 0 ? L(' + ' + fmtGb(reclaim) + ' in idle models', ' + 闲置模型 ' + fmtGb(reclaim)) : '');
 
     var qt = document.getElementById('queue-table');
     if (q.length === 0) {
@@ -673,7 +674,7 @@ async function refresh() {
         q.map(function(x, i) {
           var media = x.label != null;
           return '<tr><td class="title" data-label="' + L('Position', '排位') + '">' + (media ? esc(MEDIA_SHORT[x.mkey] || x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1)) + '</td>' +
-            '<td data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td><td data-label="' + L('Model', '模型') + '">' + esc(media ? x.label : x.model) + '</td>' +
+            '<td data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td><td data-label="' + L('Model', '模型') + '">' + esc(media ? x.label : modelName(x.model)) + '</td>' +
             '<td class="r" data-label="' + L('Tokens', 'Tokens') + '">' + (media ? '—' : esc(x.tokens)) + '</td><td class="r" data-label="' + L('Waiting', '已等待') + '">' + fmtTime(media ? x.age_s : x.waiting_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
@@ -686,10 +687,10 @@ async function refresh() {
     if (active.length === 0) {
       at.innerHTML = '<div class="empty">' + L('Nothing running right now.', '现在没有正在处理的请求。') + '</div>';
     } else {
-      at.innerHTML = '<table class="rt"><thead><tr><th>' + L('User', '用户') + '</th><th>' + L('Model', '模型') + '</th><th>' + L('Endpoint', '端点') + '</th><th class="r">' + L('Waited', '已等待') + '</th><th class="r">' + L('Running for', '已运行') + '</th></tr></thead><tbody>' +
+      at.innerHTML = '<table class="rt"><thead><tr><th>' + L('User', '用户') + '</th><th>' + L('Model', '模型') + '</th><th>' + L('Type', '类型') + '</th><th class="r">' + L('Waited', '已等待') + '</th><th class="r">' + L('Running for', '已运行') + '</th></tr></thead><tbody>' +
         active.map(function(x) {
           return '<tr><td class="title" data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td>' +
-            '<td data-label="' + L('Model', '模型') + '">' + esc(x.label || x.model) + '</td><td data-label="' + L('Endpoint', '端点') + '">' + esc(x.label ? L('job', '任务') : (x.path || '')) + '</td>' +
+            '<td data-label="' + L('Model', '模型') + '">' + esc(x.label || modelName(x.model)) + '</td><td data-label="' + L('Type', '类型') + '">' + esc(kindOf(x)) + '</td>' +
             '<td class="r" data-label="' + L('Waited', '已等待') + '">' + (waitedOf(x) == null ? '—' : fmtTime(waitedOf(x))) + '</td>' +
             '<td class="r" data-label="' + L('Running for', '已运行') + '">' + fmtTime(x.label ? x.run_s : x.running_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
@@ -721,8 +722,8 @@ async function refresh() {
       // base_gb is 0 while a model is unloaded.
       var need = m.need_gb || m.base_gb;
       var weights = need > 0 ? fmtGb(need) + (st === 'ready' || st === 'loaded' ? ' <small>· ' + L('loaded', '已加载') + '</small>' : '') : '—';
-      return '<tr><td class="name title">' + esc(name) + '<span class="id">' + esc(m.model_id || '') + '</span></td>' +
-        '<td data-label="' + L('Port', '端口') + '">' + esc(m.port) + '</td>' +
+      var disp = modelName(name);
+      return '<tr><td class="name title" title="' + esc(name + ' · ' + (m.model_id || '') + ' · port ' + m.port) + '">' + esc(disp) + '<span class="id">' + esc(disp === name ? (m.model_id || '') : name) + '</span></td>' +
         '<td data-label="' + L('Status', '状态') + '"><span class="pill ' + cls + '">' + esc(stLabel(st)) + '</span></td>' +
         '<td data-label="' + L('Active', '进行中') + '">' + esc(m.active) + '</td>' +
         '<td data-label="' + L('Memory needed', '所需内存') + '">' + weights + '</td>' +
@@ -745,7 +746,7 @@ async function refresh() {
       'image': ['52 GB <small>· ' + L('Qwen 11 GB, upscale 4–6 GB', 'Qwen 11 GB，放大 4–6 GB') + '</small>', '8'],
       'video': ['92 GB', '2'],
       '3d':    ['24–37 GB', '8'],
-      'comfy': ['32 GB <small>· ' + L('video 64 GB, models unloaded when idle', '视频 64 GB，闲置时卸载模型') + '</small>', '1']
+      'comfy': ['32 GB <small>· ' + L('64 GB for video', '视频 64 GB') + '</small>', '1']
     };
     mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
       var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];
@@ -755,8 +756,7 @@ async function refresh() {
               : (st === 'offline' || st === 'not set up') ? 'error' : 'stopped';
       var need = MEDIA_NEED[key] || ['—', '—'];
       var weights = m.reserved_gb > 0 ? fmtGb(m.reserved_gb) + ' <small>· ' + L('reserved now', '当前已预留') + '</small>' : need[0];
-      return '<tr><td class="name title">' + esc(info[0]) + '<span class="id">' + esc(info[1]) + '</span></td>' +
-        '<td data-label="' + L('Port', '端口') + '">' + esc(m.port) + '</td>' +
+      return '<tr><td class="name title" title="' + esc(key + ' · port ' + m.port) + '">' + esc(info[0]) + '<span class="id">' + esc(info[1]) + '</span></td>' +
         '<td data-label="' + L('Status', '状态') + '"><span class="pill ' + cls + '">' + esc(stLabel(st)) + '</span></td>' +
         '<td data-label="' + L('Active', '进行中') + '">' + (st === 'generating' ? 1 : 0) + (m.queue > 1 || (m.queue && st !== 'generating') ? ' <small>+' + m.queue + ' ' + L('queued', '排队中') + '</small>' : '') + '</td>' +
         '<td data-label="' + L('Memory needed', '所需内存') + '">' + weights + '</td>' +

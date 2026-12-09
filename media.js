@@ -31,9 +31,9 @@ var fmtSec = function (s) {
   var h2 = Math.floor(s / 3600), mm = Math.round((s % 3600) / 60);
   return h2 + h + (mm ? " " + mm + min : "");
 };
+// Only what is NOT on the host yet gets a tag; a "live" tag on everything was noise.
 var badge = function (kind) {
-  return kind === "soon" ? '<span class="bd soon">' + esc(L("coming soon", "即将推出")) + '</span>'
-                         : '<span class="bd live">' + esc(L("live", "已上线")) + '</span>';
+  return kind === "soon" ? '<span class="bd soon">' + esc(L("coming soon", "即将推出")) + '</span>' : "";
 };
 function chips(items, cur) {
   return '<div class="pick">' + items.map(function (b) {
@@ -110,7 +110,7 @@ var TOOLS = {
     tips: [
       ["Download a result as soon as it is done: the host deletes it 1 hour after your first download, 48 hours at the latest.", "结果一出来就及时下载：主机会在你首次下载 1 小时后删除，最长保留 48 小时。"],
       ["Long workflows: start without waiting and check back with get_job_status instead of one long call.", "耗时长的工作流：发起后不用一直等，可以用 get_job_status 回头查看进度，不必在一次调用里等到结束。"],
-      ["It needs the restricted class on your key.", "你的密钥需要有受限（restricted）级别。"]
+      ["Your key needs restricted access.", "你的密钥需要有受限权限。"]
     ],
     variants: [
       { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds if anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
@@ -386,8 +386,8 @@ function initStyles(root) {
     $("#ms-list", root).innerHTML = STYLES.filter(function (s) { return s.g === g; }).map(function (s) {
       var live = INSTALLED[s.name];
       return '<div class="cast-i"><b>' + esc(s.name) + '</b> ' + badge(live ? "live" : "soon") +
-        '<p>' + (isZh() ? '适用于：' + esc(T(s.when)) + '。' : 'Used when you want ' + esc(T(s.when)) + '. ') + '<span class="muted small">' + (isZh() ? '调用时传入 ' : 'Passed as ') + '<code>style: ' + esc(STYLE_ID[s.name]) + '</code>' + (isZh() ? '。' : '.') + '</span></p>' +
-        '<p class="muted small">' + (isZh() ? '当你说出“' + esc(sample(s)) + '”这类话时，智能体就会选用它。' : 'Your agent chooses it from wording like “' + esc(sample(s)) + '”.') + '</p></div>';
+        '<p>' + (isZh() ? '适用于：' + esc(T(s.when)) + '。' : 'For ' + esc(T(s.when)) + '.') + '</p>' +
+        '<p class="muted small">' + (isZh() ? '比如说“' : 'Say “') + esc(sample(s)) + '” · <code>style: ' + esc(STYLE_ID[s.name]) + '</code></p></div>';
     }).join("");
   }
   // Sample wording stays English: it quotes the trigger words decide() matches.
@@ -543,7 +543,7 @@ var JOBSTEPS = [
   [["Job joins the line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs cannot block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
   [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Waiting chats still go first, for up to 3 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。排队中的聊天仍然优先，最多 3 分钟。"]],
   [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
-  [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file into your project folder and tells you where it is.", "智能体把生成的文件下载到你的项目文件夹里，并告诉你保存在哪里。"]]
+  [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];
 function initSteps(root) {
   var cur = 0;

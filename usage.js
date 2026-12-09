@@ -471,7 +471,7 @@ function render(d, mount) {
         '<td class="r" data-label="' + L("Jobs", "任务数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
         '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">—</td>' +
         '<td class="r" data-label="' + L("Typical job", "任务耗时（中位）") + '">' + esc(v.jobP50 || "—") + ' <small>' + L("per job", "每个任务") + '</small></td>' +
-        '<td class="muted span" colspan="3">' + L("media job (counted in jobs, not requests)", "媒体任务（按任务计，不按请求）") + '</td>';
+        '<td class="muted span" colspan="3">' + L("media job: counted per job", "媒体任务：按任务计") + '</td>';
     } else if (p) {
       cells += '<td class="r" data-label="' + L("Typical answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
         '<td class="r" data-label="' + L("First word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
@@ -508,7 +508,7 @@ function render(d, mount) {
   // ================= responsiveness =================
   var waitSegs = [
     { name: L("Started straight away", "立即开始"), color: "#3987e5", value: instant, pct: instant / qTotal * 100 },
-    { name: L("Waited a few seconds", "等待了几秒"), color: "#86b6ef", value: shortWait, pct: shortWait / qTotal * 100 },
+    { name: L("Waited under 9 s", "等待不到 9 秒"), color: "#86b6ef", value: shortWait, pct: shortWait / qTotal * 100 },
     { name: L("Waited 9 s or more", "等待 9 秒以上"), color: "#cde2fb", value: longWait, pct: longWait / qTotal * 100 }
   ].map(function (s) {
     s.tipBody = L(fmtInt(s.value) + " requests · " + s.pct.toFixed(1) + "%",
@@ -708,6 +708,8 @@ function load(url) {
 }
 var api = window.MtplxUsage = {
   onRender: null,
+  // full display name for a router key ("qwen4ou") or a model id ("mtplx-qwen4ou"); null if unknown
+  modelName: function (k) { var i = k && (MODELS[k] || MODELS["mtplx-" + k]); return i ? i.name : null; },
   start: function (el) {
     var bucket = null;
     function bucketOf() { return window.innerWidth < 560 ? "s" : window.innerWidth < 900 ? "m" : "l"; }

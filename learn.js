@@ -16,8 +16,11 @@ var L = window.MtplxI18n.L, isZh = window.MtplxI18n.isZh;
 // Read an [English, 中文] pair NOW (at draw time), so a language switch re-renders it.
 var T = function (v) { return L(v[0], v[1]); };
 var fmtTok = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n); };
-// context windows are binary "k" (96k = 98,304 tokens), as in the configs and docs
-var fmtWin = function (n) { return Math.round(n / 1024) + "k"; };
+// "k" means thousand everywhere on the site (the Usage tab measures sizes the same way),
+// so a 458,752-token window shows as 459k, not the configs' binary 448k
+var fmtWin = function (n) { return Math.round(n / 1000) + "k"; };
+// a rough word count, rounded so it does not look more precise than it is
+var fmtWords = function (n) { var w = n * 2.8 / 5; return (w >= 1000 ? Math.round(w / 100) * 100 : Math.round(w / 10) * 10).toLocaleString("en-US"); };
 var fmtSec = function (s) {
   var ms = L(" ms", " 毫秒"), sec = L(" s", " 秒"), min = L(" min", " 分钟");
   if (s < 1) return Math.round(s * 1000) + ms;
@@ -364,8 +367,8 @@ function initContext(root) {
     var m = BY[cur], n = tokens(m), kv = kvGb(n, m), tot = m.base + kv, left = BUDGET - tot;
     $("#ctx-n", root).textContent = n.toLocaleString("en-US");
     $("#ctx-w", root).textContent = isZh()
-      ? "（约 " + Math.round(n * 2.8 / 5).toLocaleString("en-US") + " 个英文单词；这个模型的上限是 " + fmtWin(m.ctx) + "）"
-      : "(about " + Math.round(n * 2.8 / 5).toLocaleString("en-US") + " words; this model’s limit is " + fmtWin(m.ctx) + ")";
+      ? "（约 " + fmtWords(n) + " 个英文单词；这个模型的上限是 " + fmtWin(m.ctx) + "）"
+      : "(about " + fmtWords(n) + " words; this model’s limit is " + fmtWin(m.ctx) + ")";
     $("#ctx-bar", root).innerHTML =
       '<div class="seg-m" style="width:' + m.base / BUDGET * 100 + '%;background:' + m.color + '"><span>' + esc(L("weights", "权重")) + '</span></div>' +
       '<div class="seg-m kv" style="width:' + kv / BUDGET * 100 + '%;background:' + m.color + '"></div>';
