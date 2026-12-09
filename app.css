@@ -28,6 +28,7 @@
   --m-video: #0ca30c;
   --m-3d: #9085e9;
   --m-comfy: #e66767;
+  --host-other: rgba(139,151,176,.30);   /* host charts: macOS and everything not a model or job */
   --fast: #22b8cf;        /* a fast-lane model, if one is ever set again */
   --good: #34d399;
   --warn: #fbbf24;
@@ -160,6 +161,7 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 /* stacked column: segments bottom to top, a 2px card-colored gap between them, rounded top */
 .col .stack { width: 100%; max-width: 24px; margin: 0 1px; display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
 .col .stack i { display: block; min-height: 0; }
+.plot.dense .col .bar, .plot.dense .col .stack { margin: 0; }   /* many narrow columns: no side margin */
 .col:hover .stack { filter: brightness(1.15); }
 .col .peaklabel { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: var(--text); white-space: nowrap; padding-bottom: 3px; }
 .xaxis { display: flex; margin-top: 0.4rem; }

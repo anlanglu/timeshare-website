@@ -172,7 +172,7 @@ document.addEventListener("scroll", hideTip, true);
 function columns(items, opts) {
   var max = niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
   var ticks = [0, max / 2, max];
-  var html = '<div class="plot" role="img" aria-label="' + esc(opts.aria) + '">';
+  var html = '<div class="plot' + (items.length > 60 ? " dense" : "") + '" role="img" aria-label="' + esc(opts.aria) + '">';
   ticks.forEach(function (t) {
     var top = (1 - t / max) * 170;
     html += '<div class="gridline" style="top:' + top + 'px"></div>' +
@@ -567,29 +567,59 @@ function render(d, mount) {
   var hs = d.host;
   if (hs && hs.hours && hs.hours.length) {
     var hLabel = function (h) { return h.slice(5, 10) + " " + h.slice(11, 13) + L("h", " 时"); };
+    // What was using it (generate_dashboard.host_parts): per hour, {model key: GB or %}.
+    // Same colours and order as the Models chart; "other" is macOS and everything else.
+    var HOST_OTHER = "other";
+    var hostOrder = modelOrder((d.modelSections || {}).volume).filter(function (k) { return k !== "unknown"; });
+    [RETIRED].concat(Object.keys(MEDIA)).forEach(function (k) { if (hostOrder.indexOf(k) < 0) hostOrder.push(k); });
+    hostOrder.push(HOST_OTHER);
+    var hostInfo = function (k) {
+      return k === HOST_OTHER ? { name: L("macOS and other", "macOS 及其他"), color: "var(--host-other)" } : modelInfo(k);
+    };
+    var hostKeys = function (parts) {
+      return hostOrder.filter(function (k) { return parts && parts[k] > 0; })
+        .concat(Object.keys(parts || {}).filter(function (k) { return hostOrder.indexOf(k) < 0 && parts[k] > 0; }));
+    };
+    var hostStack = function (parts) {
+      return parts ? hostKeys(parts).map(function (k) { return { value: parts[k], color: hostInfo(k).color }; }) : null;
+    };
+    var hostBreak = function (parts, unit) {
+      return parts ? hostKeys(parts).map(function (k) { return hostInfo(k).name + " " + parts[k] + unit; }).join(" · ") : "";
+    };
+    var hostLegend = function (all) {
+      var seen = {};
+      (all || []).forEach(function (p) { Object.keys(p || {}).forEach(function (k) { if (p[k] > 0) seen[k] = true; }); });
+      var ks = hostOrder.filter(function (k) { return seen[k]; });
+      return ks.length ? legend(ks.map(function (k) { var i = hostInfo(k); return { name: i.name, color: i.color, legendNote: "" }; })) : "";
+    };
+    var memParts = hs.memParts || [], gpuParts = hs.gpuParts || [];
     var memItems = hs.hours.map(function (h, i) {
-      return { label: hLabel(h), value: hs.memUsedPeak[i], tip: [hLabel(h) + " (UTC)",
-        L("Memory in use: peak " + hs.memUsedPeak[i] + " GB · average " + hs.memUsedAvg[i] + " GB · reserved by router, peak " + hs.reservedPeak[i] + " GB",
-          "内存占用：峰值 " + hs.memUsedPeak[i] + " GB · 平均 " + hs.memUsedAvg[i] + " GB · 路由器预留峰值 " + hs.reservedPeak[i] + " GB")] };
+      return { label: hLabel(h), value: hs.memUsedPeak[i], parts: hostStack(memParts[i]), tip: [hLabel(h) + " (UTC)",
+        L("Memory in use: peak " + hs.memUsedPeak[i] + " GB · average " + hs.memUsedAvg[i] + " GB",
+          "内存占用：峰值 " + hs.memUsedPeak[i] + " GB · 平均 " + hs.memUsedAvg[i] + " GB") +
+        (memParts[i] ? L(" · at the peak: ", " · 峰值时：") + hostBreak(memParts[i], " GB") : "")] };
     });
     var gpuItems = hs.hours.map(function (h, i) {
-      return { label: hLabel(h), value: hs.gpuAvg[i], tip: [hLabel(h) + " (UTC)",
+      return { label: hLabel(h), value: hs.gpuAvg[i], parts: hostStack(gpuParts[i]), tip: [hLabel(h) + " (UTC)",
         L("GPU busy: average " + hs.gpuAvg[i] + "% · peak " + hs.gpuPeak[i] + "% · CPU average " + hs.cpuAvg[i] + "%",
-          "GPU 占用：平均 " + hs.gpuAvg[i] + "% · 峰值 " + hs.gpuPeak[i] + "% · CPU 平均 " + hs.cpuAvg[i] + "%")] };
+          "GPU 占用：平均 " + hs.gpuAvg[i] + "% · 峰值 " + hs.gpuPeak[i] + "% · CPU 平均 " + hs.cpuAvg[i] + "%") +
+        (gpuParts[i] ? L(" · by what was running: ", " · 按当时运行的任务：") + hostBreak(gpuParts[i], "%") : "")] };
     });
-    var every2 = Math.max(1, Math.round(hs.hours.length / (narrow ? 3 : 4)));   // half-width cards: about 4 labels
+    var every2 = Math.max(1, Math.round(hs.hours.length / (narrow ? 4 : 8)));   // full-width cards: about 8 labels
     var sm = hs.summary;
-    html += '<div class="twocol">' +
+    // one chart per row: ~160 hourly columns need the full width to stay visible
+    html += '<div>' +
       '<div class="card"><header><h2>' + L("Memory in use", "内存占用") + '</h2><div class="lede">' +
-        L("Peak GB each hour, out of ", "每小时的内存占用峰值（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) + '</div></header>' +
-        columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2 }) +
+        L("Peak GB each hour, out of ", "每小时的内存占用峰值（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) +
+        (hs.memParts ? L(" · coloured by the models and jobs loaded at the peak", " · 按峰值时加载的模型和任务着色") : "") + '</div></header>' +
+        columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2 }) + hostLegend(hs.memParts) +
         '<div class="facts"><span>' + L("Highest ", "最高 ") + '<b>' + sm.memUsedMax + ' GB</b></span><span>' +
         L("95% of the time under ", "95% 的时间低于 ") + '<b>' + sm.memUsedP95 +
         ' GB</b></span><span>' + L("Swap peak ", "交换空间峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +
         L("Memory-pressure warnings ", "内存压力告警 ") + '<b>' + fmtInt(sm.pressureSamples) + '</b></span></div></div>' +
       '<div class="card"><header><h2>' + L("GPU busy", "GPU 占用") + '</h2><div class="lede">' +
-        L("Average % each hour · busy with a request ", "每小时平均占用率 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
-        columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) +
+        L("Average % each hour, shared among what was running · busy with a request ", "每小时平均占用率，按当时运行的任务分摊 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
+        columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) + hostLegend(hs.gpuParts) +
         '<div class="facts"><span>' + L("Router reservation peak ", "路由器预留峰值 ") + '<b>' + sm.reservedMax +
         (sm.budget ? L(" of ", " / ") + sm.budget : '') + ' GB</b></span><span>' + L("Throttled by heat ", "因高温降频 ") + '<b>' +
         fmtInt(sm.throttledSamples) + '</b>' + L(" samples", " 次采样") + '</span></div></div>' +
