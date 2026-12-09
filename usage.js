@@ -64,7 +64,7 @@ var parts = function (str, fn) { return String(str || "").split("/").map(functio
 var niceMax = function (v) {
   if (v <= 0) return 1;
   var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
-  var n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 8 ? 8 : 10;
+  var n = f <= 1 ? 1 : f <= 1.5 ? 1.5 : f <= 2 ? 2 : f <= 3 ? 3 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 6 ? 6 : f <= 8 ? 8 : 10;
   return n * p;
 };
 var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -577,7 +577,7 @@ function render(d, mount) {
         L("GPU busy: average " + hs.gpuAvg[i] + "% · peak " + hs.gpuPeak[i] + "% · CPU average " + hs.cpuAvg[i] + "%",
           "GPU 占用：平均 " + hs.gpuAvg[i] + "% · 峰值 " + hs.gpuPeak[i] + "% · CPU 平均 " + hs.cpuAvg[i] + "%")] };
     });
-    var every2 = Math.max(1, Math.round(hs.hours.length / (narrow ? 4 : 8)));
+    var every2 = Math.max(1, Math.round(hs.hours.length / (narrow ? 3 : 4)));   // half-width cards: about 4 labels
     var sm = hs.summary;
     html += '<div class="twocol">' +
       '<div class="card"><header><h2>' + L("Memory in use", "内存占用") + '</h2><div class="lede">' +
@@ -591,7 +591,7 @@ function render(d, mount) {
         L("Average % each hour · busy with a request ", "每小时平均占用率 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
         columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) +
         '<div class="facts"><span>' + L("Router reservation peak ", "路由器预留峰值 ") + '<b>' + sm.reservedMax +
-        (sm.budget ? L(" of ", " / ") : '') + ' GB</b></span><span>' + L("Throttled by heat ", "因高温降频 ") + '<b>' +
+        (sm.budget ? L(" of ", " / ") + sm.budget : '') + ' GB</b></span><span>' + L("Throttled by heat ", "因高温降频 ") + '<b>' +
         fmtInt(sm.throttledSamples) + '</b>' + L(" samples", " 次采样") + '</span></div></div>' +
       '</div>';
   }

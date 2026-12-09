@@ -47,7 +47,7 @@ function chips(items, cur) {
 var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
   { name: "Inkling 2 Mini",    gb: 34.5 },
-  { name: "Qwen4 OpenUncensored", def: true, gb: 54 },
+  { name: "Qwen4 OpenUncensored", def: true, gb: 56 },
   { name: "Qwen4 35B-A3B",     gb: 58 },
   { name: "Qwen4 OpenUncensored 8-bit", gb: 68 }
 ];
@@ -91,21 +91,22 @@ var TOOLS = {
     label: ["Video", "视频"], tool: "generate_video", status: "live",
     give: ["A description of the clip: subject, motion, camera, sound. Optionally an aspect ratio and a picture to animate as the first or last frame.", "对视频的描述：主体、动作、镜头运动、声音。可选：画面比例，以及一张作为首帧或尾帧的图片。"],
     get: ["A 5-second MP4 with sound, saved on your computer, plus a still of the first frame so a model that can see pictures can check the clip cheaply. The job keeps running if you close your session; you can pick it up again with the job id.", "一段 5 秒、带声音的 MP4，保存在你的电脑上，另附一张首帧截图，方便能看图的模型低成本地检查视频。即使你关掉会话，任务也会继续运行；凭任务 ID 可以随时取回。"],
-    good: ["A short clip worth waiting for. Not for iterating: each clip takes hours.", "适合制作一段精心设计的短片。不适合反复修改：一段视频要好几个小时。"],
+    good: ["A short clip worth waiting for. Check it with a draft first: a full clip takes hours.", "值得等待的一段短片。先用草稿检查：完整视频要好几个小时。"],
     tips: [
       ["Your agent should ask before starting one; it ties up the Mac for hours.", "智能体在开始之前应该先征得你的同意，因为它会占用 Mac 好几个小时。"],
       ["Animate a picture you already like (a keyframe) instead of hoping for a fresh result.", "与其碰运气重新生成，不如让一张你已经满意的图片（关键帧）动起来。"],
       ["16×9 renders 1344×768; 9×16 is vertical.", "16×9 输出 1344×768；9×16 是竖屏。"]
     ],
     variants: [
-      { v: "clip", label: ["5-second clip", "5 秒视频"], lease: 92, sec: 8300, note: ["MiniMax H3-Video. About 2.2–2.5 hours once running, plus any wait. It reserves 92 GB for the whole time, so chat models are stopped while it runs.", "MiniMax H3-Video。开始运行后约 2.2–2.5 小时，另加排队时间。运行期间一直预留 92 GB，所以聊天模型会被停掉。"] }
+      { v: "draft", label: ["Draft preview", "草稿预览"], lease: 92, sec: 1000, note: ["MiniMax H3-Video at about half the size: about 15–20 minutes once running. Draft quality on purpose: for checking motion and framing before a full clip.", "MiniMax H3-Video，画面约为一半大小：开始运行后约 15–20 分钟。画质刻意是草稿级的，用来在做完整视频之前检查动作和构图。"] },
+      { v: "clip", label: ["Full 5-second clip", "完整 5 秒视频"], lease: 92, sec: 7200, note: ["MiniMax H3-Video. About 1.5–2.5 hours once running, plus any wait. It keeps 92 GB the whole time, so chat models are stopped while it runs.", "MiniMax H3-Video。开始运行后约 1.5–2.5 小时，另加排队时间。全程占用 92 GB，所以运行期间聊天模型会被停掉。"] }
     ]
   },
   comfy: {
     label: ["ComfyUI", "ComfyUI"], tool: "comfyui · run_workflow", status: "live",
     give: ["A workflow name (or a preset) and its settings: prompt, size, steps, seed. Upload any pictures it should use with comfy_upload first; pass an earlier result by its handle.", "工作流名称（或预设）及其设置：提示词、尺寸、步数、种子。要用到的图片先用 comfy_upload 上传；之前的结果直接传它的句柄。"],
     get: ["A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.mtplx/comfy-out/). Results are locked to your key on the host.", "先返回任务 ID，再返回 job:<id>/<文件> 形式的结果句柄。comfy_download 会把结果保存到你的电脑上（默认在 ~/.mtplx/comfy-out/）。结果在主机上用你的密钥加密。"],
-    good: ["Workflows the built-in tools do not have: Sean’s kit of image, edit, inspiration, masking, upscale, audio and video workflows.", "内置工具没有的工作流：Sean 整理的一整套图像、编辑、灵感、蒙版、放大、音频和视频工作流。"],
+    good: ["Workflows the built-in tools do not have: a kit of image, edit, inspiration, masking, upscale, audio and video workflows.", "内置工具没有的工作流：一整套图像、编辑、灵感、蒙版、放大、音频和视频工作流。"],
     tips: [
       ["Download a result as soon as it is done: the host deletes it 1 hour after your first download, 48 hours at the latest.", "结果一出来就及时下载：主机会在你首次下载 1 小时后删除，最长保留 48 小时。"],
       ["Long workflows: start without waiting and check back with get_job_status instead of one long call.", "耗时长的工作流：发起后不用一直等，可以用 get_job_status 回头查看进度，不必在一次调用里等到结束。"],
@@ -142,9 +143,9 @@ var TOOLS = {
       ["512 is fastest; 1024 gives denser geometry.", "512 最快；1024 生成的几何细节更多。"]
     ],
     variants: [
-      { v: "512", label: "512", lease: 24, sec: 63, note: ["About a minute once running. Fastest, lightest geometry.", "开始运行后约一分钟。速度最快，几何细节最少。"] },
-      { v: "1024", label: "1024", lease: 34, sec: 144, note: ["About 2½ minutes. Denser geometry.", "约 2.5 分钟。几何细节更多。"] },
-      { v: "1024_cascade", label: "1024 cascade", lease: 37, sec: 147, note: ["About 2½ minutes. Densest geometry.", "约 2.5 分钟。几何细节最多。"] }
+      { v: "512", label: "512", lease: 24, sec: 170, note: ["About 3 minutes once running (1–6 measured here). Fastest, lightest geometry.", "开始运行后约 3 分钟（本机实测 1–6 分钟）。速度最快，几何细节最少。"] },
+      { v: "1024", label: "1024", lease: 34, sec: 400, note: ["About 7 minutes, sometimes much longer for a detailed object. Denser geometry.", "约 7 分钟，细节多的物体有时要久得多。几何细节更多。"] },
+      { v: "1024_cascade", label: "1024 cascade", lease: 37, sec: 340, note: ["About 6 minutes. Densest geometry.", "约 6 分钟。几何细节最多。"] }
     ]
   }
 };
@@ -445,11 +446,11 @@ function initLoop(root) {
 // ───────────────────────── 5. taking turns ─────────────────────────
 // Same rule as the services: of the queued jobs, the one whose owner was served
 // longest ago goes next; queue order breaks ties. Each person may have 8 queued or running.
-var PEOPLE = { P: { name: "Phil", color: "#d55181" }, Y: { name: "You", zh: "你", color: "#3987e5" }, S: { name: "Sam", color: "#0ca30c" } };
+var PEOPLE = { P: { name: "Mia", color: "#d55181" }, Y: { name: "You", zh: "你", color: "#3987e5" }, S: { name: "Theo", color: "#0ca30c" } };
 function pname(w) { return isZh() && PEOPLE[w].zh ? PEOPLE[w].zh : PEOPLE[w].name; }
 function initTurns(root) {
   var queue, running, served, n, nextId;
-  function reset() { queue = []; running = null; served = {}; n = 0; nextId = 1; log = L("Phil’s pipeline has just started.", "Phil 的一批任务刚开始运行。"); add("P", 6); runNext(true); }
+  function reset() { queue = []; running = null; served = {}; n = 0; nextId = 1; log = L("Mia’s batch has just started.", "Mia 的一批任务刚开始运行。"); add("P", 6); runNext(true); }
   var log = "";
   function count(who) { return queue.filter(function (j) { return j.who === who; }).length + (running && running.who === who ? 1 : 0); }
   function add(who, k) {
@@ -480,13 +481,13 @@ function initTurns(root) {
     return '<span class="qc ' + (extra || "") + '" style="--c:' + p.color + '"><i></i>' + esc(pname(j.who)) + '</span>';
   }
   root.innerHTML =
-    '<div class="pick"><button type="button" class="chip" data-a="P">' + esc(L("Phil adds 6 jobs", "Phil 添加 6 个任务")) + '</button><button type="button" class="chip on" data-a="Y">' + esc(L("Add my job", "添加我的任务")) + '</button>' +
-    '<button type="button" class="chip" data-a="S">' + esc(L("Add Sam’s job", "添加 Sam 的任务")) + '</button><button type="button" class="chip" data-a="run">' + esc(L("Finish the running job", "完成正在运行的任务")) + '</button>' +
+    '<div class="pick"><button type="button" class="chip" data-a="P">' + esc(L("Mia adds 6 jobs", "Mia 添加 6 个任务")) + '</button><button type="button" class="chip on" data-a="Y">' + esc(L("Add my job", "添加我的任务")) + '</button>' +
+    '<button type="button" class="chip" data-a="S">' + esc(L("Add Theo’s job", "添加 Theo 的任务")) + '</button><button type="button" class="chip" data-a="run">' + esc(L("Finish the running job", "完成正在运行的任务")) + '</button>' +
     '<button type="button" class="chip" data-a="reset">' + esc(L("Reset", "重置")) + '</button></div>' +
     '<div class="turns"><div><div class="label">' + esc(L("Running now", "正在运行")) + '</div><div id="mt2-run"></div></div>' +
     '<div><div class="label">' + esc(L("Next up, in turn order", "接下来（按轮流顺序）")) + '</div><div id="mt2-q" class="qline"></div></div></div>' +
     '<p id="mt2-log" class="small" style="margin-top:.7rem"></p>' +
-    '<div class="foot">' + esc(L("Without turn-taking, “my job” would wait behind all of Phil’s. With it, it waits for the running job and at most one job per other person. Each person can have up to 8 jobs queued or running; the line itself has no limit. Chat messages are separate: a chat request waits at most for the one job already running.", "如果不轮流，“我的任务”就得排在 Phil 所有任务的后面。有了轮流机制，它只需要等正在运行的那一个，以及其他每人最多一个任务。每人最多可以有 8 个任务在排队或运行，队列本身没有总数限制。聊天消息不在这个队列里：一个聊天请求最多只等正在运行的那一个任务。")) + '</div>';
+    '<div class="foot">' + esc(L("Without turn-taking, “my job” would wait behind all of Mia’s. With it, it waits for the running job and at most one job per other person. Each person can have up to 8 jobs queued or running; the line itself has no limit. Chat messages are separate: a chat request waits at most for the one job already running.", "如果不轮流，“我的任务”就得排在 Mia 所有任务的后面。有了轮流机制，它只需要等正在运行的那一个，以及其他每人最多一个任务。每人最多可以有 8 个任务在排队或运行，队列本身没有总数限制。聊天消息不在这个队列里：一个聊天请求最多只等正在运行的那一个任务。")) + '</div>';
   function draw() {
     $("#mt2-run", root).innerHTML = running ? pill(running, "run") : '<span class="muted small">' + esc(L("nothing running", "没有正在运行的任务")) + '</span>';
     var o = order();
@@ -509,11 +510,11 @@ function initTurns(root) {
 var PIPES = {
   prop: { label: ["Prop → 3D", "道具 → 3D"], steps: [
     ["generate_image", "“Single game prop, a crowbar, worn blue paint, three-quarter view, plain white background”", ["A clean picture of one object on white.", "白色背景上单个物体的干净图片。"]],
-    ["generate_3d", ["image: the file from step 1 · pipeline_type 512", "image：第 1 步的文件 · pipeline_type 512"], ["A textured .glb in about a minute. No need for the agent to look at the picture; it only passes the path.", "大约一分钟生成一个带纹理的 .glb。智能体不需要看图，只要传递文件路径。"]]
+    ["generate_3d", ["image: the file from step 1 · pipeline_type 512", "image：第 1 步的文件 · pipeline_type 512"], ["A textured .glb in a few minutes. The agent does not need to look at the picture; it only passes the path.", "几分钟后得到一个带纹理的 .glb。智能体不需要看图，只要传递文件路径。"]]
   ] },
   clip: { label: ["Picture → clip", "图片 → 视频"], steps: [
     ["generate_image", ["your scene, 16:9", "你的场景，16:9"], ["Find a frame you like first: cheap and fast to iterate.", "先找到一帧满意的画面：成本低，修改起来也快。"]],
-    ["generate_video", ["keyframe: the file from step 1 · “camera slowly pushes in, waves roll across the shore”", "keyframe：第 1 步的文件 · “camera slowly pushes in, waves roll across the shore”"], ["A 5-second clip that starts from your picture. About 2.5 hours, so the agent asks first.", "一段从你的图片开始的 5 秒视频。大约要 2.5 小时，所以智能体会先问你。"]]
+    ["generate_video", ["keyframe: the file from step 1 · “camera slowly pushes in, waves roll across the shore”", "keyframe：第 1 步的文件 · “camera slowly pushes in, waves roll across the shore”"], ["A 5-second clip that starts from your picture. Try a draft first (15–20 minutes); the full clip takes hours, so the agent asks before starting one.", "一段从你的图片开始的 5 秒视频。先做草稿（15–20 分钟）；完整视频要好几个小时，所以智能体会先问你再开始。"]]
   ] },
   polish: { label: ["Draft → polish", "草稿 → 精修"], steps: [
     ["generate_image", ["model: qwen · three drafts with different seeds", "model: qwen · 用三个不同的种子画三张草稿"], ["About 15 s each: pick your favourite composition.", "每张约 15 秒：挑出你最喜欢的构图。"]],
@@ -539,9 +540,9 @@ function initPipes(root) {
 
 var JOBSTEPS = [
   [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, for example “draw a lighthouse at dusk”. Your agent reads the tool descriptions and calls the one that fits, with a size, a model and a seed. Your key is checked here: restricted tools need a key that has been granted them.", "你用日常语言提要求，比如“画一座黄昏时分的灯塔”。智能体阅读各个工具的说明，选出合适的那个，带上尺寸、模型和种子去调用。这一步会检查你的密钥：受限工具只对开通了权限的密钥开放。"]],
-  [["Job joins the line", "任务进入队列"], ["The job is added to that tool’s own line. Each line is fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs or 2 video jobs waiting at once.", "任务被加入该工具自己的队列。队列在不同用户之间保持公平：最久没轮到的人排在下一个，所以就算有人提交了很多任务，也挡不住其他人。每人最多可以同时有 8 个图像任务、8 个 3D 任务或 2 个视频任务在排队。"]],
-  [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen about 11 GB, video about 92 GB). Idle chat models are stopped if they are in the way. A chat message that arrived earlier still goes first.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 约 11 GB，视频约 92 GB）。如果有闲置的聊天模型占着空间，会被停掉。更早到达的聊天消息仍然优先处理。"]],
-  [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D one to three minutes, video a couple of hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 一到三分钟，视频两个多小时。"]],
+  [["Job joins the line", "任务进入队列"], ["The job is added to that tool’s own line. Each line is fair between people: whoever was served least recently goes next, so one person with many jobs cannot block everyone else. You can have 8 image jobs, 8 3D jobs, 2 video jobs and 1 ComfyUI job waiting at once.", "任务被加入该工具自己的队列。队列在不同用户之间保持公平：最久没轮到的人排在下一个，所以就算有人提交了很多任务，也挡不住其他人。每人最多可以同时有 8 个图像任务、8 个 3D 任务、2 个视频任务和 1 个 ComfyUI 任务在排队。"]],
+  [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Waiting chats still go first, for up to 3 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。排队中的聊天仍然优先，最多 3 分钟。"]],
+  [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
   [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file into your project folder and tells you where it is.", "智能体把生成的文件下载到你的项目文件夹里，并告诉你保存在哪里。"]]
 ];
 function initSteps(root) {

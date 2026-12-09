@@ -1,6 +1,6 @@
 /* "How it works" tab: small interactive explainers. Everything here runs in the
-   browser from numbers copied out of the host's configs and the 2026-12-02
-   benchmark (see mtplx-host/README.md). They are teaching approximations, not
+   browser from numbers copied out of the host's configs and benchmarks
+   (mtplx-host/model-config/*.conf, benchmark/results/M5Max-128GB). They are teaching approximations, not
    live data: if the host's configs change, update the tables below.
    Started lazily by index.html the first time the tab is opened.
    i18n: translatable table fields are [English, 中文] pairs read at draw time
@@ -29,18 +29,21 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 
 // base = GB a loaded model takes under load, kib = extra KiB per token of conversation
 // (BASE_GB / KV_KIB / CONTEXT_WINDOW in the host's model-config), pre = prompt tokens
-// read per second at 8k and 128k tokens, dec = tokens written per second.
+// read per second at 8k and 128k tokens, dec = tokens written per second on ordinary
+// prose, one request at a time, MTP as configured (decode_prose / decode_after_30k in
+// the benchmark results; Inkling's from its probe). Long agent sessions write slower.
 var MODELS = [
-  { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 120 },
-  { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 202.7 },
-  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 56, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 202.1 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [2184, 3237], dec: 193.0 }
+  { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 65 },
+  { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 150 },
+  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 56, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 134 },
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
 var JOBS = {
   image: { name: ["Image job", "图像任务"], short: ["Image", "图像"], gb: 52, ms: 4000 },
   "3d":  { name: ["3D job", "3D 任务"],    short: ["3D", "3D"],    gb: 34, ms: 6000 },
+  comfy: { name: ["ComfyUI job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 32, ms: 5000 },
   video: { name: ["Video job", "视频任务"], short: ["Video", "视频"], gb: 92, ms: 9000 }
 };
 // KV cache reservation the router makes for a conversation of n tokens.
@@ -56,40 +59,45 @@ function btnRow(items, cls) {
 // zone: where it runs. Facts about the host (chip, cores, memory) are from the
 // host's own hardware report; update them if the machine changes.
 var NODES = [
-  { id: "you", zone: "you", label: ["OpenCode + tools", "OpenCode + 工具"], sub: ["your editor and agent", "你的编辑器和智能体"],
-    where: ["Your computer: a Mac or Windows machine, wherever you are.", "你的电脑：Mac 或 Windows 都可以，在哪里都行。"],
-    text: ["Your editor or agent runs here, with your files. The installer also adds three tools to it (image, video and 3D generation). When it needs a model it sends the conversation so far (every earlier message plus tool results) to the host. Your files never leave your computer; only the text of the conversation and the tokens that come back travel.",
-           "你的编辑器或智能体在这里运行，你的文件也在这里。安装脚本还会给它加上三个工具（图像、视频和 3D 生成）。需要用模型时，它会把目前为止的对话（之前的每条消息，加上工具返回的结果）发给主机。你的文件从不离开你的电脑，在网络上传输的只有对话文本和模型返回的 token。"],
-    see: ["Not visible on this site, by design.", "出于设计考虑，本站不显示这部分。"] },
-  { id: "net", zone: "net", label: ["Tailscale + Funnel", "Tailscale + Funnel"], sub: ["the road between", "中间的连接"],
-    where: ["Between your computer and the host. The host has a fixed HTTPS address on Tailscale’s network.", "位于你的电脑和主机之间。主机在 Tailscale 网络上有一个固定的 HTTPS 地址。"],
-    text: ["Tailscale gives the host a stable HTTPS address and encrypted connections from invited machines. The host is also published through Tailscale Funnel, so that address works from anywhere on the internet; that is how this page and clients outside the private network reach it. The real protection is your API key: a model request without a valid key is turned away (HTTP 401) before it reaches any model. If the client says “NeedsLogin” or “Could not connect”, the connection is the first place to look.",
-           "Tailscale 为主机提供一个稳定的 HTTPS 地址，并为受邀设备提供加密连接。主机还通过 Tailscale Funnel 对外发布，所以在互联网上任何地方都能访问这个地址；这个页面和私有网络之外的客户端就是这样连上主机的。真正起保护作用的是密钥：没有有效密钥的模型请求，在到达任何模型之前就会被拒绝（HTTP 401）。如果客户端提示 “NeedsLogin” 或 “Could not connect”，首先要检查的就是这段连接。"],
-    see: ["Client Setup tab: step 3 and Troubleshooting.", "“客户端设置”页：第 3 步和“故障排查”。"] },
-  { id: "router", zone: "host", label: ["Router", "路由器"], sub: ["the front desk", "总服务台"],
-    where: ["The host, as one always-running program.", "主机上一个一直在运行的程序。"],
-    text: ["Every model request goes through it. It checks your key, estimates how much memory the request will need, lines requests up first-in first-out, starts the right model if it is not running, stops idle ones to make room, passes the answer back as it is written, and writes one log line with timings and sizes.",
-           "所有模型请求都要经过它。它会检查你的密钥，估算请求需要多少内存，按先来后到排队；需要的模型没在运行就启动它，空间不够就停掉闲置的模型；模型一边生成，它一边把回答传回给你；最后记下一行日志，包含耗时和请求大小。"],
-    see: ["Live tab: queue, active requests and memory. Usage tab: time spent waiting in line.", "“实时状态”页：队列、进行中的请求和内存。“用量统计”页：排队等待时间。"] },
-  { id: "models", zone: "host", label: ["Chat models", "聊天模型"], sub: ["six language models", "六个语言模型"],
-    where: ["The host: each model is its own server process holding its weights in the Mac’s memory.", "在主机上：每个模型都是一个独立的服务进程，模型权重放在 Mac 的内存里。"],
-    text: ["The Mac’s 128 GB is shared between its CPU and GPU, and the router lets models use up to a 100 GB budget, so only some models fit at once. They are started when a request needs them. An idle model is stopped after 2 hours, or sooner if another model needs its memory.",
-           "Mac 的 128 GB 内存由 CPU 和 GPU 共用，路由器最多允许模型使用 100 GB，所以同一时间只能装下其中几个模型。有请求需要时才启动模型，闲置 2 小时后自动停止；如果其他模型需要它的内存，会更早停掉。"],
+  { id: "you", label: ["OpenCode", "OpenCode"], sub: ["editor and agent, with your files", "编辑器和智能体，带着你的文件"],
+    where: ["Your computer: Mac or Windows.", "你的电脑：Mac 或 Windows。"],
+    text: ["Your editor and agent run on your computer, next to your files. The installer adds the host’s models and tools: image, video, 3D, ComfyUI and image review. When the agent needs a model it sends the conversation so far; only that text and the reply travel, never your files.", "你的编辑器和智能体在你的电脑上运行，文件也在旁边。安装脚本会加上主机的模型和工具：图像、视频、3D、ComfyUI 和看图。智能体需要模型时，会把目前为止的对话发过去；传输的只有这些文字和回复，你的文件不会离开你的电脑。"],
+    see: ["Client Setup tab.", "“客户端设置”页。"] },
+  { id: "chat", label: ["Chat page", "聊天页面"], sub: ["any browser, no install", "任何浏览器，无需安装"],
+    where: ["Any browser, phones included.", "任何浏览器，包括手机。"],
+    text: ["A chat in your browser. You sign in with your key; the page talks to the router directly and keeps your conversations in that browser only. With Tools switched on, a message runs as an agent task on the host.", "浏览器里的聊天页面。用你的密钥登录；页面直接和路由器通信，对话只保存在当前浏览器里。打开“工具”后，每条消息会在主机上作为智能体任务运行。"],
+    see: ["The Chat button at the top of this page.", "本页顶部的“聊天”按钮。"] },
+  { id: "agents", label: ["Other agents", "其他智能体"], sub: ["Claude, Codex and others, over MCP", "Claude、Codex 等，通过 MCP"],
+    where: ["Wherever that agent runs: claude.ai, Claude Code and so on.", "那个智能体运行的地方：claude.ai、Claude Code 等。"],
+    text: ["Another AI agent can hand a whole task to the host’s task server, which works on it with these models and sends back the answer and any files.", "其他 AI 智能体可以把整个任务交给主机上的任务服务器，由它用这些模型完成，再把答案和文件发回来。"],
+    see: ["Client Setup tab, step 5.", "“客户端设置”页第 5 步。"] },
+  { id: "net", label: ["Tailscale Funnel", "Tailscale Funnel"], sub: ["one public HTTPS address", "一个公开的 HTTPS 地址"],
+    where: ["Tailscale’s network, in front of the host.", "Tailscale 的网络，位于主机前面。"],
+    text: ["Funnel publishes the host at one HTTPS address that works from anywhere. The real gate is your key: a request without a valid key is turned away (HTTP 401) before it reaches anything.", "Funnel 把主机发布在一个 HTTPS 地址上，在哪里都能访问。真正把关的是你的密钥：没有有效密钥的请求，在到达任何服务之前就会被拒绝（HTTP 401）。"],
+    see: ["Client Setup tab: Troubleshooting.", "“客户端设置”页：故障排查。"] },
+  { id: "router", label: ["Router", "路由器"], sub: ["the front desk: every request and every memory claim", "总服务台：所有请求和内存申请都经过它"],
+    where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
+    text: ["Every chat request goes through it, and every media job asks it for memory first. It checks your key, estimates how much memory a request needs, keeps the line in order, starts the model if needed and stops idle ones to make room. It passes the answer back as it is written and logs one line per request, without the message text.", "所有聊天请求都要经过它，每个媒体任务也要先向它申请内存。它检查密钥、估算请求需要多少内存、维持排队秩序；需要时启动模型，空间不够就停掉闲置的模型。模型一边写，它一边把回答传回给你，每个请求记一行日志，不含消息内容。"],
+    see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
+  { id: "models", label: ["Chat models", "聊天模型"], sub: ["four language models", "四个语言模型"],
+    where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
+    text: ["Each model takes 34.5–68 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.", "每个模型占 34.5–68 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
-  { id: "media", zone: "host", label: ["Image, video, 3D", "图像、视频、3D"], sub: ["slow, memory-hungry jobs", "耗时长、占内存多的任务"],
-    where: ["The host: separate job services that run on the Mac’s GPU, one job at a time.", "在主机上：几个独立的任务服务，在 Mac 的 GPU 上运行，一次只处理一个任务。"],
-    text: ["These are jobs, not chats: you submit one, wait, and download a file. They need a lot of memory for a while (tens of GB), so each asks the router for a memory lease first. The router stops idle chat models to make room, and chat requests wait while a lease holds the memory. While a job is still waiting for its lease, chats go first: for up to 3 minutes it waits behind queued chats and does not stop a chat model that answered in the last 30 seconds.",
-           "它们是任务，不是聊天：提交之后等它完成，再下载生成的文件。它们需要在一段时间内占用大量内存（几十 GB），所以每个任务都要先向路由器申请内存预留。路由器会停掉闲置的聊天模型来腾出空间；在预留占用内存期间，聊天请求需要排队等待。任务还在等待预留时，聊天先走：最多 3 分钟内，它排在已在排队的聊天后面，也不会停掉 30 秒内刚回答过的聊天模型。"],
-    see: ["Live tab: the last three rows of the Models table.", "“实时状态”页：模型表格的最后三行。"] },
-  { id: "site", zone: "host", label: ["Website server + data jobs", "网站服务器 + 数据任务"], sub: ["feeds this page", "为这个页面提供数据"],
-    where: ["The host: a small file server and two scheduled jobs.", "在主机上：一个小型文件服务器和两个定时任务。"],
-    text: ["One job copies the router’s state to a file every minute, another rolls the logs up into usage numbers every hour, and the file server hands them (and this page) out. A third job pulls updated page code from GitHub every ten minutes. People appear as initials, and nothing here can change how the models behave.",
-           "一个任务每分钟把路由器的状态写入文件，另一个每小时把日志汇总成用量统计，文件服务器负责把它们（以及这个页面）提供给浏览器。还有第三个任务每十分钟从 GitHub 拉取最新的页面代码。页面上的用户只显示姓名首字母，这部分也无法改变模型的任何行为。"],
+  { id: "media", label: ["Media tools", "媒体工具"], sub: ["image, video, 3D, ComfyUI", "图像、视频、3D、ComfyUI"],
+    where: ["The host: separate services on the Mac’s GPU, one job at a time.", "在主机上：几个独立的服务，在 Mac 的 GPU 上一次运行一个任务。"],
+    text: ["Before each job they ask the router for a memory lease (11–92 GB), and the router stops idle chat models to make room. A waiting job lets chats go first, for up to 3 minutes. The finished file is locked to your key until you download it.", "每个任务开始前都要向路由器申请内存预留（11–92 GB），路由器会停掉闲置的聊天模型腾出空间。排队中的任务会让聊天先走，最多 3 分钟。完成的文件用你的密钥加密，等你下载。"],
+    see: ["Live tab: the last four rows of the Models table. Media tools tab.", "“实时状态”页：模型表格的最后四行。“媒体工具”页。"] },
+  { id: "tasks", label: ["Task server", "任务服务器"], sub: ["agents that run on the host", "在主机上运行的智能体"],
+    where: ["The host, in a sandbox that cannot read the rest of the machine.", "在主机上，运行在读不到机器其他部分的沙盒里。"],
+    text: ["Takes a task from another agent or from the chat page, runs an OpenCode agent on these models, and sends back the answer and files, locked to your key.", "接收其他智能体或聊天页面发来的任务，用这些模型运行一个 OpenCode 智能体，再把答案和文件发回去，用你的密钥加密。"],
+    see: ["Client Setup tab, step 5. Privacy tab.", "“客户端设置”页第 5 步。“隐私与安全”页。"] },
+  { id: "site", label: ["Status data", "状态数据"], sub: ["feeds this page", "为这个页面提供数据"],
+    where: ["The host: two scheduled jobs and a small file server.", "在主机上：两个定时任务和一个小型文件服务器。"],
+    text: ["One job writes the live status every minute, another rolls the logs up into usage numbers every hour, and a small server hands both files out. People appear as initials, and nothing here can change how the models behave.", "一个任务每分钟写一次实时状态，另一个每小时把日志汇总成用量统计，再由一个小服务器把这两个文件提供出去。用户只显示姓名首字母，这部分也无法改变模型的任何行为。"],
     see: ["Live and Usage tabs.", "“实时状态”和“用量统计”页。"] },
-  { id: "page", zone: "browser", label: ["This page", "这个页面"], sub: ["runs in your browser", "在你的浏览器里运行"],
-    where: ["Your browser, right now. It can be any device, including your phone.", "就是你现在用的浏览器，任何设备都可以，包括手机。"],
-    text: ["The page is plain HTML and JavaScript. Your browser downloads it from the host, then fetches the status and stats files and draws everything you see, including the little simulations on this tab. It only reads; it cannot change anything on the server.",
-           "这个页面只是普通的 HTML 和 JavaScript。浏览器从主机下载它，再获取状态和统计文件，绘制出你看到的所有内容，包括这一页里的小模拟。它只读取数据，无法改动服务器上的任何东西。"],
+  { id: "page", label: ["This website", "这个网站"], sub: ["luckysourdough.com", "luckysourdough.com"],
+    where: ["Your browser, on any device. The page itself is hosted on GitHub Pages.", "你的浏览器，任何设备都行。页面本身托管在 GitHub Pages 上。"],
+    text: ["Plain HTML and JavaScript. Your browser loads it from GitHub Pages, then reads the status and usage files from the host and draws everything here, including these simulations. It only reads; it cannot change anything on the host.", "普通的 HTML 和 JavaScript。浏览器从 GitHub Pages 加载页面，再从主机读取状态和用量文件，画出这里的一切，包括这些模拟。它只读取，不能改动主机上的任何东西。"],
     see: ["You are looking at it.", "你正在看的就是它。"] }
 ];
 function nodeBtn(id) {
@@ -99,16 +107,18 @@ function nodeBtn(id) {
 function initMap(root) {
   var html =
     '<div class="zones">' +
-      '<div class="zone z-you"><div class="zone-h"><b>' + esc(L("Your computer", "你的电脑")) + '</b><small>' + esc(L("a friend’s Mac or Windows machine", "朋友的 Mac 或 Windows 电脑")) + '</small></div>' +
-        '<div class="zone-b one">' + nodeBtn("you") + '</div></div>' +
+      '<div class="zone z-you"><div class="zone-h"><b>' + esc(L("Your devices", "你的设备")) + '</b><small>' + esc(L("a computer or phone, anywhere", "任何地方的电脑或手机")) + '</small></div>' +
+        '<div class="zone-b three">' + nodeBtn("you") + nodeBtn("chat") + nodeBtn("agents") + '</div></div>' +
       '<div class="link"><span class="vline" aria-hidden="true"></span>' + nodeBtn("net") + '<span class="vline" aria-hidden="true"></span></div>' +
-      '<div class="zone z-host"><div class="zone-h"><b>' + esc(L("The host", "主机")) + '</b><small>a MacBook Pro · Apple M5 Max</small>' +
+      '<div class="zone z-host"><div class="zone-h"><b>' + esc(L("The host", "主机")) + '</b><small>' + esc(L("a MacBook Pro · Apple M5 Max", "一台 MacBook Pro · Apple M5 Max")) + '</small>' +
         '<div class="specs"><span>' + esc(L("18 CPU cores", "18 个 CPU 核心")) + '</span><span>' + esc(L("40-core GPU", "40 核 GPU")) + '</span><span>' + esc(L("128 GB memory, shared", "128 GB 共享内存")) + '</span></div></div>' +
-        '<div class="zone-b">' + nodeBtn("router") + nodeBtn("models") + nodeBtn("media") + nodeBtn("site") + '</div>' +
+        '<div class="zone-b wide">' + nodeBtn("router") + '</div>' +
+        '<div class="hostlink" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+        '<div class="zone-b">' + nodeBtn("models") + nodeBtn("media") + nodeBtn("tasks") + nodeBtn("site") + '</div>' +
         '<div class="mempool" aria-label="' + esc(L("128 GB of memory: up to 100 GB for models and jobs, the rest for macOS", "128 GB 内存：最多 100 GB 用于模型和任务，其余留给 macOS")) + '"><div class="mp-m" style="flex:100"><span>' + esc(L("up to 100 GB: models and jobs", "最多 100 GB：模型和任务")) + '</span></div><div class="mp-o" style="flex:28"><span>macOS</span></div></div>' +
       '</div>' +
-      '<div class="link"><span class="vline" aria-hidden="true"></span><span class="linknote">' + esc(L("the same address, over the internet", "同一个地址，通过互联网访问")) + '</span><span class="vline" aria-hidden="true"></span></div>' +
-      '<div class="zone z-browser"><div class="zone-h"><b>' + esc(L("Any browser", "任何浏览器")) + '</b><small>' + esc(L("yours, right now", "就是你现在用的这个")) + '</small></div>' +
+      '<div class="link"><span class="vline" aria-hidden="true"></span><span class="linknote">' + esc(L("live data, read only", "实时数据，只读")) + '</span><span class="vline" aria-hidden="true"></span></div>' +
+      '<div class="zone z-browser"><div class="zone-h"><b>' + esc(L("Your browser", "你的浏览器")) + '</b><small>' + esc(L("on any device", "任何设备")) + '</small></div>' +
         '<div class="zone-b one">' + nodeBtn("page") + '</div></div>' +
     '</div><div class="explain" id="map-out"></div>';
   root.insertAdjacentHTML("beforeend", html);
@@ -126,8 +136,8 @@ function initMap(root) {
 
 // ───────────────────────── 2. follow a request ─────────────────────────
 var STEPS = [
-  { stage: 0, t: ["You press enter", "你按下回车"], p: ["OpenCode sends the whole conversation to the host through the Tailscale tunnel. A long agent session sends a lot of text every time, which is why request sizes matter later.", "OpenCode 通过 Tailscale 把整段对话发送给主机。智能体会话很长时，每次都要发送大量文本，所以请求的大小在后面的步骤里很关键。"] },
-  { stage: 1, t: ["The key is checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video and 3D tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D 工具只对特定的密钥开放。"] },
+  { stage: 0, t: ["You press enter", "你按下回车"], p: ["OpenCode sends the whole conversation to the host over HTTPS. A long agent session sends a lot of text every time, which is why request sizes matter later.", "OpenCode 通过 HTTPS 把整段对话发送给主机。智能体会话很长时，每次都要发送大量文本，所以请求的大小在后面的步骤里很关键。"] },
+  { stage: 1, t: ["The key is checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video, 3D and ComfyUI tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D 和 ComfyUI 工具只对特定的密钥开放。"] },
   { stage: 2, t: ["The router sizes the request", "路由器估算请求大小"], p: ["It guesses the number of tokens (roughly one per 2.8 characters, deliberately a little high) and adds room for the answer. Memory needed ≈ the model’s weights if it is not loaded yet, plus a “conversation memory” (KV cache) that grows with every token.", "它会估算 token 数（大约每 2.8 个字符算一个 token，故意估得偏多一些），再为回答留出空间。所需内存 ≈ 模型权重（如果还没加载），再加上一块随 token 增加而增长的“对话记忆”（KV 缓存）。"] },
   { stage: 3, t: ["You wait your turn", "排队等待"], p: ["Requests are served strictly first-in first-out; nobody can skip ahead. While you wait the router keeps the connection alive, so the client shows “queued” instead of failing. It gives up after an hour.", "请求严格按先来后到处理，谁也不能插队。等待期间，路由器会保持连接，所以客户端显示的是“排队中”，而不是报错。最多等一小时。"] },
   { stage: 4, t: ["The model is made ready", "准备好模型"], p: ["If the model is not loaded, it is started (seconds to a minute). If the budget is too full, the router stops the least-recently-used idle model first. The biggest model today, Qwen4 OpenUncensored 8-bit, takes about 68 GB, so loading it usually means the other idle models are stopped first.", "如果模型还没加载，就先启动它（几秒到一分钟）。如果预算不够，路由器会先停掉最久没用的闲置模型。目前最大的模型 Qwen4 OpenUncensored 8-bit 约占 68 GB，所以加载它时通常要先停掉其他闲置模型。"] },
@@ -179,7 +189,7 @@ function initMemory(root) {
     '<div class="pick"><span class="plabel">' + esc(L("Conversation size", "对话长度")) + '</span>' +
       '<button type="button" class="chip on" data-size="2000">' + esc(L("Short (2k tokens)", "短（2k token）")) + '</button>' +
       '<button type="button" class="chip" data-size="64000">' + esc(L("Long (64k tokens)", "长（64k token）")) + '</button></div>' +
-    '<div class="foot">' + esc(L("Time is sped up: a chat takes about 3 s here, an image job 4 s, 3D 6 s and video 9 s. In real life they take seconds, about half a minute, a couple of minutes and hours. Sizes are the real memory estimates from the host’s config.", "时间经过了加速：这里一次聊天约 3 秒，图像任务 4 秒，3D 6 秒，视频 9 秒；实际分别需要几秒、半分钟左右、几分钟和几个小时。内存大小用的是主机配置里的真实估算值。")) + '</div>');
+    '<div class="foot">' + esc(L("Time is sped up: here a chat takes about 3 s and a job 4–9 s. Real chats take seconds; real jobs take half a minute (images) to hours (a full video). The memory sizes are the host’s real numbers.", "时间经过了加速：这里一次聊天约 3 秒，一个任务 4–9 秒。实际的聊天只要几秒；实际的任务从半分钟（图像）到几个小时（完整视频）不等。内存大小用的是主机的真实数值。")) + '</div>');
   $("#mem-models", root).innerHTML = '<span class="plabel">' + esc(L("Send a request to", "发请求给")) + '</span>' + MODELS.map(function (m) {
     return '<button type="button" class="chip m" data-model="' + m.k + '"><i class="sw" style="background:' + m.color + '"></i>' + esc(m.name) + '</button>';
   }).join("");
@@ -364,11 +374,11 @@ function initContext(root) {
       ? '<p>这个请求需要预留 <b>' + gb(tot) + '</b>：模型本身 ' + gb(m.base) + '，加上记住对话所需的 <b>' + gb(kv) + '</b>。</p>' +
         '<p>这样一来，' + BUDGET + ' GB 预算里还剩 <b>' + gb(left) + '</b>。' +
         (others.length ? '还能同时加载的模型：' + esc(others.join("、")) + '。' : '没有其他聊天模型还能放得下。') + '</p>' +
-        '<p class="muted small">为什么会增长：模型会为读过的每个 token 保存一组数字，这样每写一个词，就不用把整段对话重读一遍。对话越长，占用的内存越多；而上下文窗口很大的模型，不能让它预留超过整个预算的内存，所以已退役的 Flash-Next 被限制在 96k。</p>'
+        '<p class="muted small">为什么会增长：模型会为读过的每个 token 保存一组数字，这样每写一个词，就不用把整段对话重读一遍。对话越长，占用的内存越多。所以每个模型的窗口都有上限：一个请求不能预留超过整个预算的内存。</p>'
       : '<p>Reserved for this request: <b>' + gb(tot) + '</b> = ' + gb(m.base) + ' for the model plus <b>' + gb(kv) + '</b> to remember the conversation.</p>' +
         '<p>That leaves <b>' + gb(left) + '</b> of the ' + BUDGET + ' GB budget. ' +
         (others.length ? 'Models that could still be loaded next to it: ' + esc(others.join(", ")) + '.' : 'No other chat model fits next to it.') + '</p>' +
-        '<p class="muted small">Why it grows: the model keeps a few numbers for every token it has read, so it does not re-read the conversation to write each word. Longer conversations cost more, and a model with a big window cannot be allowed to reserve more than the whole budget, which is why the retired Flash-Next was limited to 96k.</p>';
+        '<p class="muted small">Why it grows: the model keeps a few numbers for every token it has read, so it does not re-read the conversation to write each word. Longer conversations cost more, which is why every model has a window limit: one request may never reserve more than the whole budget.</p>';
   }
   root.addEventListener("click", function (e) {
     var b = e.target.closest(".chip"); if (!b) return;
@@ -388,7 +398,7 @@ function initSpeed(root) {
     '<label class="slider"><span>' + esc(L("Conversation so far: ", "到目前为止的对话：")) + '<b id="sp-n"></b> ' + esc(L("tokens", "token")) + '</span><input id="sp-r" type="range" min="0" max="100" value="55" aria-label="' + esc(L("Conversation length", "对话长度")) + '"></label>' +
     '<label class="check"><input type="checkbox" id="sp-c"> ' + esc(L("This is a follow-up: the same conversation was read a moment ago", "这是一次追问：同一段对话刚刚读过")) + '</label>' +
     '<div class="two" id="sp-out"></div>' +
-    '<div class="foot">' + esc(L("Estimates from our 2026-12-02 benchmark (prompt reading speed measured at 8k and 128k tokens, writing speed after a short prompt). Real speed also depends on what else the Mac is doing.", "估算值来自我们 2026-12-02 的基准测试（读取提示词的速度在 8k 和 128k token 下测得，生成速度在短提示词之后测得）。实际速度还取决于 Mac 当时在做的其他事情。")) + '</div>');
+    '<div class="foot">' + esc(L("Estimates from the host’s benchmarks: reading speed measured at 8k and 128k tokens, writing speed on ordinary prose with one request at a time. Long agent sessions write slower; the Usage tab shows the live speeds.", "估算值来自主机的基准测试：读取速度在 8k 和 128k token 下测得，生成速度是一次一个请求、写普通文字时测得。长时间的智能体会话写得更慢；“用量统计”页有实时速度。")) + '</div>');
   function speed(m, n) {
     var lo = Math.log(8000), hi = Math.log(128000), t = Math.min(1, Math.max(0, (Math.log(Math.max(n, 1)) - lo) / (hi - lo)));
     return Math.exp(Math.log(m.pre[0]) + t * (Math.log(m.pre[1]) - Math.log(m.pre[0])));

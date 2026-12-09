@@ -164,6 +164,7 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .col .peaklabel { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: var(--text); white-space: nowrap; padding-bottom: 3px; }
 .xaxis { display: flex; margin-top: 0.4rem; }
 .xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: visible; }
+.xaxis span:last-child { text-align: right; }   /* keep the last label inside the clipped plot */
 @media (max-width: 560px) { .plot { padding-left: 2.2rem; } .plot .gridline { left: 2.2rem; } .plot .ytick { width: 1.9rem; } .cols { height: 150px; } }
 
 /* ---- people (ranked bars) ---- */
@@ -220,6 +221,7 @@ details { margin-top: 0.9rem; }
 summary { cursor: pointer; font-size: 0.78rem; color: var(--muted); min-height: 28px; }
 summary:hover { color: var(--text2); }
 details table { margin-top: 0.5rem; max-width: 520px; }
+details table.rt { max-width: none; }   /* a full table inside <details> (context sizes) */
 details td, details th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
 .pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
 .pill.ready   { background: rgba(52,211,153,.15); color: var(--good); }
@@ -308,6 +310,12 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 .specs span { font-size: 0.72rem; color: var(--text2); background: var(--panel2); border-radius: 999px; padding: 0.15rem 0.6rem; }
 .zone-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 .zone-b.one { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
+.zone-b.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.zone-b.wide { grid-template-columns: minmax(0, 1fr); }
+.zone-b.wide .node { text-align: center; }
+/* short lines from the router down to each of the four services under it */
+.hostlink { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; height: 12px; }
+.hostlink span { justify-self: center; width: 2px; background: var(--muted); opacity: .6; }
 .link { display: flex; flex-direction: column; align-items: center; padding: 0; }
 .link .vline { width: 2px; height: 14px; background: var(--muted); opacity: .6; }
 .link .node { max-width: 360px; width: 100%; text-align: center; border-style: dashed; }
@@ -325,8 +333,8 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 .node small { display: block; color: var(--muted); font-size: 0.72rem; margin-top: 0.15rem; line-height: 1.3; }
 .node:hover { border-color: var(--accent); }
 .node.on { border-color: var(--accent); background: rgba(57,135,229,.2); }
-@media (max-width: 900px) { .zone-b { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 380px) { .zone-b { grid-template-columns: minmax(0, 1fr); } .zone-b.one { max-width: none; } }
+@media (max-width: 900px) { .zone-b, .zone-b.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .zone-b.three > :nth-child(3) { grid-column: 1 / -1; } .hostlink { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hostlink span:nth-child(n+3) { display: none; } }
+@media (max-width: 380px) { .zone-b, .zone-b.three { grid-template-columns: minmax(0, 1fr); } .zone-b.one { max-width: none; } .hostlink { grid-template-columns: 1fr; } .hostlink span:nth-child(n+2) { display: none; } }
 
 .stages { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .stage { padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; background: var(--panel2); color: var(--muted); border: 1px solid transparent; }
@@ -440,6 +448,7 @@ ol.pipe { list-style: none; counter-reset: p; margin-top: 0.4rem; display: grid;
 ol.pipe li { counter-increment: p; background: var(--panel2); border-radius: 10px; padding: 0.7rem 1rem 0.7rem 2.6rem; position: relative; min-width: 0; }
 ol.pipe li::before { content: counter(p); position: absolute; left: 0.9rem; top: 0.7rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.74rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 ol.pipe li b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; color: var(--accent-soft); }
+ol.pipe.plain li b { font-family: inherit; font-size: 0.92rem; color: var(--text); }   /* steps that are words, not tool names */
 ol.pipe li code { margin: 0.2rem 0; }
 ol.pipe li span { display: block; font-size: 0.84rem; color: var(--text2); }
 #panel-media details code, #panel-media p code { background: var(--panel2); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.82rem; }
@@ -494,3 +503,7 @@ html[lang^="zh"] body {
 /* letter-spacing spreads Chinese characters apart; the uppercase labels need none */
 html[lang^="zh"] .card .label, html[lang^="zh"] .kpi .label, html[lang^="zh"] th,
 html[lang^="zh"] .rt td::before, html[lang^="zh"] .plabel { letter-spacing: 0; }
+
+/* a short list of answers (Client Setup troubleshooting) */
+.tidy { margin: 0.2rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.45rem; }
+.tidy li { line-height: 1.5; }
