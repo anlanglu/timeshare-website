@@ -230,6 +230,31 @@ function gauge(value, max, color, label) {
     (f > 0 ? '<path d="' + arc(a0, Math.max(a1, a0 + 1)) + '" class="vl" stroke="' + color + '"/>' : "") + '</svg>';
 }
 
+// Per-model stacks for the column charts: by = {model key: number}. Parts go bottom
+// to top in the Models chart's order, so every chart stacks the same way.
+function stackOf(by, order) {
+  return order.filter(function (k) { return by[k] > 0; })
+    .concat(Object.keys(by).filter(function (k) { return order.indexOf(k) < 0 && by[k] > 0; }))
+    .map(function (k) { return { key: k, value: by[k], color: modelInfo(k).color }; });
+}
+function stackText(parts, unit) {
+  return parts.map(function (p) { return modelInfo(p.key).name + " " + fmtInt(p.value) + (unit || ""); }).join(" · ");
+}
+function stackLegend(keys, order) {
+  return legend(order.filter(function (k) { return keys[k]; }).map(function (k) {
+    var mi = modelInfo(k); return { name: mi.name, color: mi.color, legendNote: "" };
+  }));
+}
+// A thin bar of model shares under a KPI number.
+function kpiBar(by, order) {
+  var parts = stackOf(by, order), tot = parts.reduce(function (a, p) { return a + p.value; }, 0);
+  if (!tot) return "";
+  return '<div class="seg kpiseg" role="img" aria-label="' + esc(stackText(parts)) + '">' + parts.map(function (p) {
+    return '<div style="flex:' + p.value + ';background:' + p.color + '" data-tip="' + esc(modelInfo(p.key).name + "|" +
+      (p.value / tot * 100).toFixed(1) + "%") + '"></div>';
+  }).join("") + '</div>';
+}
+
 function legend(segs) {
   return '<div class="legend">' + segs.map(function (s) {
     return '<span class="it"><i class="sw" style="background:' + s.color + '"></i>' + esc(s.name) +
@@ -251,26 +276,35 @@ function render(d, mount) {
   var app = mount;
   var html = "";
 
-  // --- activity series (browser's local time) from the hourly UTC buckets
+  // --- activity series (browser's local time) from the hourly UTC buckets. With
+  // hourlyBy (newer stats.json) each hour is split by model, media jobs included.
+  var order = modelOrder((d.modelSections || {}).volume);
+  var hb = d.hourlyBy, hourSrc = hb || { labels: d.hourly.labels, by: { all: d.hourly.values } };
   var hours = [];
-  (d.hourly.labels || []).forEach(function (lab, i) {
+  (hourSrc.labels || []).forEach(function (lab, i) {
     var m = lab.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):/);
     if (!m) return;
-    hours.push({ t: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])), n: d.hourly.values[i] });
+    var by = {}, n = 0;
+    Object.keys(hourSrc.by).forEach(function (k) { var v = hourSrc.by[k][i] || 0; if (v) { by[k] = v; n += v; } });
+    hours.push({ t: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4])), n: n, by: by });
   });
   hours.sort(function (a, b) { return a.t - b.t; });
-  var perDay = {}, perHour = new Array(24).fill(0);
+  var perDay = {}, perDayBy = {}, perHour = new Array(24).fill(0), perHourBy = [], actKeys = {};
+  for (var hh = 0; hh < 24; hh++) perHourBy.push({});
+  var addBy = function (into, by) { Object.keys(by).forEach(function (k) { into[k] = (into[k] || 0) + by[k]; actKeys[k] = true; }); };
   hours.forEach(function (h) {
     var k = dayKey(h.t);
     perDay[k] = (perDay[k] || 0) + h.n;
+    perDayBy[k] = perDayBy[k] || {}; addBy(perDayBy[k], h.by);
     perHour[h.t.getHours()] += h.n;
+    addBy(perHourBy[h.t.getHours()], h.by);
   });
   var days = [];
   if (hours.length) {
     var cur = new Date(hours[0].t.getFullYear(), hours[0].t.getMonth(), hours[0].t.getDate());
     var end = new Date(hours[hours.length - 1].t.getFullYear(), hours[hours.length - 1].t.getMonth(), hours[hours.length - 1].t.getDate());
     while (cur <= end) {
-      days.push({ date: new Date(cur), n: perDay[dayKey(cur)] || 0 });
+      days.push({ date: new Date(cur), n: perDay[dayKey(cur)] || 0, by: perDayBy[dayKey(cur)] || {} });
       cur.setDate(cur.getDate() + 1);
     }
   }
@@ -297,11 +331,17 @@ function render(d, mount) {
 
   // ================= KPIs =================
   var avgOut = esc((d.throughput || {}).avgOut || "—");
+  // chat requests / tokens per model (media jobs are not requests and write no tokens)
+  var chatBy = function (field) {
+    var out = {}, vb = ((d.modelSections || {}).volume || {}).by || {};
+    Object.keys(vb).forEach(function (k) { if (!MEDIA[k] && typeof vb[k][field] === "number") out[k] = vb[k][field]; });
+    return out;
+  };
   html += '<div class="kpis">' +
     '<div class="kpi hero"><div class="label">' + L("Requests served", "已处理请求") + '</div><div class="value">' + fmtInt(totalReqs) +
-      '</div><div class="sub">' + L("about " + fmtInt(perDayAvg) + " a day on average", "平均每天约 " + fmtInt(perDayAvg) + " 个请求") + '</div></div>' +
+      '</div><div class="sub">' + L("about " + fmtInt(perDayAvg) + " a day on average", "平均每天约 " + fmtInt(perDayAvg) + " 个请求") + '</div>' + kpiBar(chatBy("count"), order) + '</div>' +
     '<div class="kpi"><div class="label">' + L("Tokens written", "生成的 token") + '</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
-      '</div><div class="sub">' + L("~" + avgOut + " per answer", "每条回复约 " + avgOut + " token") + '</div></div>' +
+      '</div><div class="sub">' + L("~" + avgOut + " per answer", "每条回复约 " + avgOut + " token") + '</div>' + kpiBar(chatBy("outN"), order) + '</div>' +
     '<div class="kpi"><div class="label">' + L("Typical answer", "回复耗时（中位）") + '</div><div class="value">' + esc(ov.durP50 || "—") +
       '</div><div class="sub">' + L("slowest 5% take ", "最慢的 5% 需要 ") + esc(ov.durP95 || "—") + '</div></div>' +
     '<div class="kpi"><div class="label">' + L("No waiting", "无需等待") + '</div><div class="value">' + pctInstant.toFixed(0) +
@@ -312,11 +352,13 @@ function render(d, mount) {
 
   // ================= activity =================
   var peakDay = days.reduce(function (a, b) { return b.n > a.n ? b : a; }, { n: -1 });
+  var unitWord = hb ? L(" requests and jobs", " 个请求和任务") : L(" requests", " 个请求");
   var dayItems = days.map(function (x) {
+    var parts = hb ? stackOf(x.by, order) : null;
     return {
-      label: dayLabel(x.date), value: x.n, peak: x === peakDay && x.n > 0,
+      label: dayLabel(x.date), value: x.n, peak: x === peakDay && x.n > 0, parts: parts,
       tip: [x.date.toLocaleDateString(isZh() ? "zh-CN" : undefined, { weekday: "short", month: "short", day: "numeric" }),
-            L(fmtInt(x.n) + " requests", fmtInt(x.n) + " 个请求")]
+            fmtInt(x.n) + unitWord + (parts && parts.length ? " · " + stackText(parts) : "")]
     };
   });
   var narrow = window.innerWidth < 560;
@@ -324,23 +366,26 @@ function render(d, mount) {
             : days.length > 24 ? Math.ceil(days.length / 12) : days.length > 12 ? 2 : 0;
   var maxHour = Math.max.apply(null, perHour);
   var hourItems = perHour.map(function (n, h) {
-    return { label: hourLabel(h), value: n, peak: n === maxHour && n > 0,
-             tip: [hourRange(h), L(fmtInt(n) + " requests in total at this hour", "这个小时共有 " + fmtInt(n) + " 个请求")] };
+    var parts = hb ? stackOf(perHourBy[h], order) : null;
+    return { label: hourLabel(h), value: n, peak: n === maxHour && n > 0, parts: parts,
+             tip: [hourRange(h), L(fmtInt(n) + (hb ? " requests and jobs" : " requests") + " in total at this hour", "这个小时共有 " + fmtInt(n) + (hb ? " 个请求和任务" : " 个请求")) +
+                   (parts && parts.length ? " · " + stackText(parts) : "")] };
   });
+  var actLegend = hb ? stackLegend(actKeys, order) : "";
   var busiest = perHour.indexOf(maxHour);
 
   html += '<div class="twocol" style="margin-bottom:1rem">' +
     '<div class="card"><header><h2>' + L("Requests per day", "每日请求数") + '</h2><div class="lede">' +
-      L("Days in your local time", "日期按你的本地时间计") +
+      (hb ? L("Chat requests and media jobs, by model · days in your local time", "聊天请求和媒体任务，按模型着色 · 日期按你的本地时间计") : L("Days in your local time", "日期按你的本地时间计")) +
       (peakDay.n > 0 ? L(" · busiest was ", " · 最忙的一天是 ") + esc(dayLabel(peakDay.date)) : "") + '</div></header>' +
-      columns(dayItems, { aria: L("Requests per day", "每日请求数"), every: every }) +
+      columns(dayItems, { aria: L("Requests per day", "每日请求数"), every: every }) + actLegend +
       '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Day", "日期") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
       days.map(function (x) { return '<tr><td>' + esc(dayLabel(x.date)) + '</td><td class="r">' + fmtInt(x.n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
     '<div class="card"><header><h2>' + L("When people use it", "大家什么时候在用") + '</h2><div class="lede">' +
-      L("Requests by hour of day, your local time", "各时段的请求数（按你的本地时间）") +
+      (hb ? L("Requests and jobs by hour of day, your local time", "各时段的请求和任务数（按你的本地时间）") : L("Requests by hour of day, your local time", "各时段的请求数（按你的本地时间）")) +
       (maxHour > 0 ? L(" · peak ", " · 高峰 ") + esc(hourRange(busiest)) : "") + '</div></header>' +
-      columns(hourItems, { aria: L("Requests by hour of day", "各时段的请求数"), every: narrow ? 6 : 3 }) +
+      columns(hourItems, { aria: L("Requests by hour of day", "各时段的请求数"), every: narrow ? 6 : 3 }) + actLegend +
       '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Hour", "时段") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
       perHour.map(function (n, h) { return '<tr><td>' + esc(hourRange(h)) + '</td><td class="r">' + fmtInt(n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
@@ -349,7 +394,6 @@ function render(d, mount) {
   // ================= people =================
   // Each bar is split by model in the same colours as the Models chart below:
   // chat requests per model, plus the person's image / video / 3D jobs.
-  var order = modelOrder((d.modelSections || {}).volume);
   var useOf = function (u) { return u.total != null ? u.total : u.requests; };
   var names = Object.keys(d.users || {});
   names.sort(function (a, b) { return useOf(d.users[b]) - useOf(d.users[a]); });
@@ -479,6 +523,7 @@ function render(d, mount) {
   // (white). Older stats.json files have no split: plain columns then.
   var DUR_QUICK = "#3987e5", DUR_WAITED = "#e6ebf5";
   var split = !!(dur.quick && dur.waited && dur.quick.length === dvals.length);
+  var durBy = dur.byModel, durKeys = {};
   var durItems = dvals.map(function (v, i) {
     var lo = +dlabs[i], last = i === dvals.length - 1, hi = lo + (+dlabs[1] - +dlabs[0] || 2);
     var body = L(fmtInt(v) + " requests · " + (v / dtotal * 100).toFixed(1) + "%",
@@ -487,11 +532,17 @@ function render(d, mount) {
                          " · " + fmtInt(dur.quick[i]) + " 个立即开始，" + fmtInt(dur.waited[i]) + " 个先排队");
     var it = { label: last ? (isZh() ? lo + " 秒以上" : lo + "s+") : (isZh() ? lo + " 秒" : lo + "s"), value: v,
                tip: [last ? L(lo + " s or longer", lo + " 秒或更长") : L(lo + "–" + hi + " s", lo + "–" + hi + " 秒"), body] };
-    if (split) it.parts = [{ value: dur.quick[i], color: DUR_QUICK }, { value: dur.waited[i], color: DUR_WAITED }];
+    if (durBy) {
+      var byI = {};
+      Object.keys(durBy).forEach(function (k) { if (durBy[k][i]) { byI[k] = durBy[k][i]; durKeys[k] = true; } });
+      it.parts = stackOf(byI, order);
+      if (it.parts.length) it.tip[1] += " · " + stackText(it.parts);
+    } else if (split) it.parts = [{ value: dur.quick[i], color: DUR_QUICK }, { value: dur.waited[i], color: DUR_WAITED }];
     return it;
   });
   var durLegend = "";
-  if (split) {
+  if (durBy) durLegend = stackLegend(durKeys, order);
+  else if (split) {
     var nQuick = dur.quick.reduce(function (a, b) { return a + b; }, 0);
     var nWaited = dur.waited.reduce(function (a, b) { return a + b; }, 0);
     var share = function (n) { var p = n / ((nQuick + nWaited) || 1) * 100; return (p < 0.1 && n ? "<0.1" : p.toFixed(p < 10 ? 1 : 0)) + "%"; };
@@ -518,7 +569,7 @@ function render(d, mount) {
       (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")
              : L("Time for the model to finish one request · ", "模型完成一个请求所需的时间 · ")) +
       Math.round(under10 / dtotal * 100) + L("% finish within 10 s", "% 在 10 秒内完成") + '</div></header>' +
-      columns(durItems, { aria: L("Distribution of request durations", "请求时长分布") + (split ? L(", split by whether the request had to wait", "，按是否需要排队拆分") : ""), every: 5 }) +
+      columns(durItems, { aria: L("Distribution of request durations", "请求时长分布") + (durBy ? L(", split by model", "，按模型拆分") : split ? L(", split by whether the request had to wait", "，按是否需要排队拆分") : ""), every: 5 }) +
       durLegend +
       '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Duration", "时长") + '</th><th class="r">' + L("Requests", "请求数") + '</th>' +
       (split ? '<th class="r">' + L("Started straight away", "立即开始") + '</th><th class="r">' + L("Waited first", "先排队") + '</th>' : '') + '</tr></thead><tbody>' +
@@ -532,10 +583,14 @@ function render(d, mount) {
   // ================= request sizes =================
   var cx = d.context;
   if (cx && cx.count > 0) {
+    var cxKeys = {};
     var cxItems = cx.labels.map(function (lab, i) {
-      var v = cx.buckets[i];
-      return { label: lab, value: v, tip: [lab + " tokens", L(fmtInt(v) + " requests · " + (v / cx.count * 100).toFixed(1) + "%",
-                                                               fmtInt(v) + " 个请求 · " + (v / cx.count * 100).toFixed(1) + "%")] };
+      var v = cx.buckets[i], byI = {};
+      Object.keys(cx.models || {}).forEach(function (k) { var b = (cx.models[k].buckets || [])[i]; if (b) { byI[k] = b; cxKeys[k] = true; } });
+      var parts = stackOf(byI, order);
+      return { label: lab, value: v, parts: parts.length ? parts : null,
+               tip: [lab + " tokens", L(fmtInt(v) + " requests · " + (v / cx.count * 100).toFixed(1) + "%",
+                                       fmtInt(v) + " 个请求 · " + (v / cx.count * 100).toFixed(1) + "%") + (parts.length ? " · " + stackText(parts) : "")] };
     });
     var cxNames = Object.keys(cx.models).sort(function (a, b) {
       return (a === RETIRED) - (b === RETIRED) || cx.models[b].n - cx.models[a].n;
@@ -544,7 +599,7 @@ function render(d, mount) {
     html += '<div class="card"><header><h2>' + L("How much each request carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
         L("Size of the conversation sent with each request (tokens), since ", "每个请求随附的对话长度（token），统计自 ") +
         esc(cx.since) + ' · ' + fmtInt(cx.count) + L(" requests", " 个请求") + '</div></header>' +
-      columns(cxItems, { aria: L("Requests by prompt size", "各提示词长度的请求数"), every: 1 }) +
+      columns(cxItems, { aria: L("Requests by prompt size", "各提示词长度的请求数"), every: 1 }) + stackLegend(cxKeys, order) +
       '<div class="facts"><span>' + L("Model had to load ", "模型需要加载 ") + '<b>' + fmtInt(cx.coldStarts) + '</b>' + L(" times", " 次") + '</span><span>' +
       L("Other models stopped to make room ", "为腾出空间而停掉其他模型 ") + '<b>' + fmtInt(cx.evictions) + '</b>' + L(" times", " 次") +
       '</span><span>' + L("Requests with images ", "带图片的请求 ") + '<b>' + fmtInt(cx.withImages) + '</b>' + L("", " 个") + '</span></div>' +

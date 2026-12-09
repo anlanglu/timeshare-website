@@ -188,6 +188,7 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .seg { display: flex; height: 14px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--panel); }
 .seg > div { height: 100%; min-width: 3px; }
 .seg.tall { height: 36px; }
+.seg.kpiseg { height: 6px; margin-top: 0.6rem; }   /* model shares under a KPI number */
 .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.7rem; font-size: 0.8rem; color: var(--text2); }
 .legend .it { display: inline-flex; align-items: center; gap: 0.4rem; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
