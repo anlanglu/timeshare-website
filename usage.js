@@ -437,7 +437,7 @@ function render(d, mount) {
           gauge(p.decode[0], gaugeMax, mi.color, L(Math.round(p.decode[0]) + " tokens per second, on a 0 to " + gaugeMax + " scale",
                                                   "每秒 " + Math.round(p.decode[0]) + " 个 token，刻度 0 到 " + gaugeMax)) +
           '<div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
-        '<td data-label="' + L("Prompt reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
+        '<td data-label="' + L("Prompt reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%;background:' + mi.color + '"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
     } else {
       cells += '<td class="muted span" colspan="4">' + (k === RETIRED
         ? L("removed from the host; speed is shown for current models only", "已从主机移除；只显示现有模型的速度")
