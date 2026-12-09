@@ -17,21 +17,19 @@
   --accent-soft: #86b6ef;
   --accent-pale: #cde2fb;
   --other: #5b6584;
+  --m-retired: #8b93a7;   /* every removed model, one entry in the Usage tab */
+  --m-image: #d95926;     /* media jobs in the Usage tab (colour slots freed by removed models) */
+  --m-video: #199e70;
+  --m-3d: #d55181;
+  --fast: #22b8cf;        /* a fast-lane model, if one is ever set again */
   --good: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
   /* categorical slots, assigned to models in fixed order */
-  --m-flashnext: #3987e5;
-  --m-27b: #d95926;
-  --m-35b: #199e70;
   --m-inkling: #c98500;
-  --m-9b: #d55181;
-  --m-sushi: #0ca30c;
   --m-qwen4: #7c56d6;
-  --m-qwen4u: #0e7c86;
   --m-qwen4ou: #6b7a1f;
   --m-qwen4ou8: #b3213c;
-  --m-qwen35u: #22b8cf;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
@@ -164,12 +162,16 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 /* ---- people (ranked bars) ---- */
 .rank { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.75rem; }
 .rank .who { font-weight: 600; font-size: 0.88rem; color: var(--text); }
-.rank .track { height: 18px; position: relative; min-width: 0; }
+.rank .track { height: 18px; position: relative; min-width: 0; display: flex; }
 .rank .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
 .rank .num { font-size: 0.82rem; color: var(--text); text-align: right; white-space: nowrap; }
 .rank .num small { color: var(--muted); font-size: 0.74rem; margin-left: 0.5rem; }
 .rank .row { display: contents; }
 .rank .row:hover .fill { background: var(--accent-soft); }
+/* a bar split by model: square joins, only the end rounded; hover brightens instead */
+.rank .fill.seg { border-radius: 0; min-width: 0; }
+.rank .fill.seg:last-child { border-radius: 0 4px 4px 0; }
+.rank .row:hover .fill.seg { filter: brightness(1.18); }
 @media (max-width: 560px) { .rank .num small { display: none; } }
 
 /* ---- segmented bars + legend ---- */
@@ -405,7 +407,7 @@ ul.why li { padding: 0.15rem 0; }
 .lbar { display: flex; flex-direction: column; gap: 4px; margin: 0.5rem 0 0.6rem; }
 .lbar > div { height: 26px; border-radius: 6px; font-size: 0.72rem; font-weight: 650; display: flex; align-items: center; padding: 0 0.6rem; color: #fff; white-space: nowrap; overflow: hidden; }
 .lb-base { background: var(--accent); width: 100%; }
-.lb-add { background: var(--m-9b); transition: width 0.2s ease, background 0.2s; }
+.lb-add { background: #d55181; transition: width 0.2s ease, background 0.2s; }
 .lb-add.hot { background: var(--bad); }
 .loop-b p { margin-bottom: 0.6rem; }
 .files { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.8rem; }
@@ -429,13 +431,11 @@ ol.pipe li span { display: block; font-size: 0.84rem; color: var(--text2); }
 #panel-media details code, #panel-media p code { background: var(--panel2); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.82rem; }
 @media (max-width: 380px) { .tabs { gap: 0.05rem; } .tab { flex: 1 1 auto; font-size: 0.78rem; padding-left: 0.1rem; padding-right: 0.1rem; } }
 
-/* access tags in the model list: restricted red, retired grey; retired models sit in their own group */
+/* access tags in the model list: everyone green, restricted red, retired grey */
 .acc { display: inline-block; padding: 0 .45rem; border-radius: 999px; font-weight: 650; font-size: .72rem; }
 .acc-e { background: rgba(52,211,153,.15); color: var(--good); }
 .acc-r { background: rgba(248,113,113,.15); color: var(--bad); }
 .acc-x { background: rgba(139,151,176,.15); color: var(--muted); }
-.retired-h { margin-top: 1.2rem; color: var(--muted); }
-.cast.retired .cast-i { opacity: .6; }
 
 /* the header link to the browser chat (chat.html) */
 .site-head .chat-link { flex: none; }

@@ -83,21 +83,36 @@ var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1
 // A model keeps the same color everywhere. Order = fixed palette slot order.
 // Model display names stay English in both languages.
 var MODELS = {
-  "mtplx-flashnext": { name: "Qwen3.8 Flash-Next 125B", color: "var(--m-flashnext)", port: 8004 },
-  "mtplx-27b":       { name: "Qwen3.8 27B",             color: "var(--m-27b)",       port: 8001 },
-  "mtplx-35b":       { name: "Qwen3.6 35B-A3B",         color: "var(--m-35b)",       port: 8002 },
   "mtplx-inkling":   { name: "Inkling 2 Mini",          color: "var(--m-inkling)",   port: 8003 },
-  "mtplx":           { name: "Qwen3.5 9B",              color: "var(--m-9b)",        port: 8000 },
-  "mtplx-sushi":     { name: "Flash-Next Uncensored",   color: "var(--m-sushi)",     port: null },
   "mtplx-qwen4":     { name: "Qwen4 35B-A3B",           color: "var(--m-qwen4)",     port: 8008 },
-  "mtplx-qwen4u":    { name: "Qwen4 35B-A3B Uncensored", color: "var(--m-qwen4u)",   port: 8010 },
   "mtplx-qwen4ou":   { name: "Qwen4 35B-A3B OpenUncensored", color: "var(--m-qwen4ou)", port: 8011 },
-  "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
-  "mtplx-qwen35u":   { name: "Qwen3.5 9B Uncensored", color: "var(--m-qwen35u)", port: 8013 }
+  "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 }
+};
+// Models removed from the host arrive from stats.json as one "retired" entry
+// (generate_dashboard.py counts every provider without a conf there).
+var RETIRED = "retired";
+// Media jobs come from the image, video and 3D services' own logs (they never
+// pass through the router as requests); one entry per service, counted in jobs.
+var MEDIA = {
+  "media-image": { en: "Images", zh: "图像", color: "var(--m-image)" },
+  "media-video": { en: "Video", zh: "视频", color: "var(--m-video)" },
+  "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" }
 };
 var modelInfo = function (key) {
+  if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
+  if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };
 };
+// One order for every per-model colour on the page: chat models by requests,
+// then media (images, video, 3D), then the retired models, then anything else.
+function modelOrder(vol) {
+  var by = (vol && vol.by) || {};
+  var rank = function (k) { return MEDIA[k] ? 1 : k === RETIRED ? 2 : k === "unknown" ? 3 : 0; };
+  var media = Object.keys(MEDIA);
+  return (vol && vol.order || Object.keys(by)).slice().sort(function (a, b) {
+    return rank(a) - rank(b) || (rank(a) === 1 ? media.indexOf(a) - media.indexOf(b) : by[b].count - by[a].count);
+  });
+}
 
 // People arrive from stats.json already as initials (the generator aliases
 // them, because that file is public). Nothing to map here.
@@ -302,38 +317,57 @@ function render(d, mount) {
     '</div>';
 
   // ================= people =================
+  // Each bar is split by model in the same colours as the Models chart below:
+  // chat requests per model, plus the person's image / video / 3D jobs.
+  var order = modelOrder((d.modelSections || {}).volume);
+  var useOf = function (u) { return u.total != null ? u.total : u.requests; };
   var names = Object.keys(d.users || {});
-  names.sort(function (a, b) { return d.users[b].requests - d.users[a].requests; });
+  names.sort(function (a, b) { return useOf(d.users[b]) - useOf(d.users[a]); });
   var alias = aliases(names);
-  var maxReq = Math.max.apply(null, names.map(function (n) { return d.users[n].requests; }).concat([1]));
-  var sumReq = names.reduce(function (a, n) { return a + d.users[n].requests; }, 0) || 1;
-  var topShare = names.length ? Math.round(d.users[names[0]].requests / sumReq * 100) : 0;
+  var maxReq = Math.max.apply(null, names.map(function (n) { return useOf(d.users[n]); }).concat([1]));
+  var sumReq = names.reduce(function (a, n) { return a + useOf(d.users[n]); }, 0) || 1;
+  var topShare = names.length ? Math.round(useOf(d.users[names[0]]) / sumReq * 100) : 0;
+  var usedKeys = {};
+  var rankRows = names.map(function (n) {
+    var u = d.users[n], by = u.byModel || {};
+    var ks = order.filter(function (k) { return by[k]; })
+      .concat(Object.keys(by).filter(function (k) { return order.indexOf(k) < 0 && by[k]; }));
+    ks.forEach(function (k) { usedKeys[k] = true; });
+    var track = ks.length ? ks.map(function (k) {
+        return '<div class="fill seg" style="width:' + (by[k] / maxReq * 100) + '%;background:' + modelInfo(k).color + '"></div>';
+      }).join("") : '<div class="fill" style="width:' + (useOf(u) / maxReq * 100) + '%"></div>';
+    var tipb = L(fmtInt(u.requests) + " chat requests" + (u.jobs ? " · " + fmtInt(u.jobs) + " media jobs" : "") + " · " + u.out + " tokens written",
+                 fmtInt(u.requests) + " 个聊天请求" + (u.jobs ? " · " + fmtInt(u.jobs) + " 个媒体任务" : "") + " · 生成 " + u.out + " token") +
+      (ks.length ? " · " + ks.map(function (k) { return modelInfo(k).name + " " + fmtInt(by[k]); }).join(" · ") : "");
+    return '<div class="row" data-tip="' + esc(alias[n] + "|" + tipb) + '">' +
+      '<div class="who">' + esc(alias[n]) + '</div>' +
+      '<div class="track">' + track + '</div>' +
+      '<div class="num">' + fmtInt(useOf(u)) + '<small>' + esc(u.out) + ' tokens</small></div></div>';
+  }).join("");
+  var whoLegend = order.concat(Object.keys(usedKeys).filter(function (k) { return order.indexOf(k) < 0; }))
+    .filter(function (k) { return usedKeys[k]; })
+    .map(function (k) { var mi = modelInfo(k); return { name: mi.name, color: mi.color, legendNote: "" }; });
   html += '<div class="card"><header><h2>' + L("Who is using it", "谁在用") + '</h2><div class="lede">' +
-    L("Requests per person", "每人请求数") +
+    L("Chat requests and media jobs per person, coloured by model", "每人的聊天请求和媒体任务数，按模型着色") +
     (names.length ? ' · <b style="color:var(--text)">' + esc(alias[names[0]]) + '</b>' +
-      L(" sent " + topShare + "% of all requests", " 发出了全部请求的 " + topShare + "%") : "") + '</div></header>' +
-    '<div class="rank">' +
-    names.map(function (n) {
-      var u = d.users[n];
-      var tipb = L(fmtInt(u.requests) + " requests · " + u.out + " tokens written · avg answer " + u.avgDur,
-                   fmtInt(u.requests) + " 个请求 · 生成 " + u.out + " token · 平均回复 " + u.avgDur);
-      return '<div class="row" data-tip="' + esc(alias[n] + "|" + tipb) + '">' +
-        '<div class="who">' + esc(alias[n]) + '</div>' +
-        '<div class="track"><div class="fill" style="width:' + (u.requests / maxReq * 100) + '%"></div></div>' +
-        '<div class="num">' + fmtInt(u.requests) + '<small>' + esc(u.out) + ' tokens</small></div></div>';
-    }).join("") + '</div></div>';
+      L(" accounts for " + topShare + "% of all use", " 占全部用量的 " + topShare + "%") : "") + '</div></header>' +
+    '<div class="rank">' + rankRows + '</div>' +
+    (whoLegend.length ? legend(whoLegend) : "") + '</div>';
 
   // ================= models =================
   var vol = (d.modelSections || {}).volume || { by: {}, order: [] };
   var dur = (d.modelSections || {}).duration || { by: {} };
-  var keys = (vol.order || Object.keys(vol.by)).filter(function (k) { return k !== "unknown" && vol.by[k]; });
+  var keys = modelOrder(vol).filter(function (k) { return k !== "unknown" && vol.by[k]; });
   var other = vol.by.unknown ? vol.by.unknown.count : 0;
   var totalModelReqs = keys.reduce(function (a, k) { return a + vol.by[k].count; }, 0) + other || 1;
   var segs = keys.map(function (k) {
     var c = vol.by[k].count, mi = modelInfo(k);
     return { name: mi.name, color: mi.color, value: c, pct: c / totalModelReqs * 100,
-             tipBody: L(fmtInt(c) + " requests · " + (c / totalModelReqs * 100).toFixed(1) + "%",
-                        fmtInt(c) + " 个请求 · " + (c / totalModelReqs * 100).toFixed(1) + "%"),
+             tipBody: mi.media
+               ? L(fmtInt(c) + " jobs · " + (c / totalModelReqs * 100).toFixed(1) + "%",
+                   fmtInt(c) + " 个任务 · " + (c / totalModelReqs * 100).toFixed(1) + "%")
+               : L(fmtInt(c) + " requests · " + (c / totalModelReqs * 100).toFixed(1) + "%",
+                   fmtInt(c) + " 个请求 · " + (c / totalModelReqs * 100).toFixed(1) + "%"),
              legendNote: (c / totalModelReqs * 100 < 0.1 ? "<0.1" : (c / totalModelReqs * 100).toFixed(c / totalModelReqs * 100 < 10 ? 1 : 0)) + "%" };
   });
   if (other) segs.push({ name: L("Other", "其他"), color: "var(--other)", value: other, pct: other / totalModelReqs * 100,
@@ -357,7 +391,13 @@ function render(d, mount) {
     var cells = '<td class="name title"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
       '<td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
       '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">' + esc(v.out) + '</td>';
-    if (p) {
+    if (v.media) {
+      cells = '<td class="name title"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
+        '<td class="r" data-label="' + L("Jobs", "任务数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
+        '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">—</td>' +
+        '<td class="r" data-label="' + L("Typical job", "任务耗时（中位）") + '">' + esc(v.jobP50 || "—") + ' <small>' + L("per job", "每个任务") + '</small></td>' +
+        '<td class="muted span" colspan="3">' + L("media job (counted in jobs, not requests)", "媒体任务（按任务计，不按请求）") + '</td>';
+    } else if (p) {
       cells += '<td class="r" data-label="' + L("Typical answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
         '<td class="r" data-label="' + L("First word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
         '<td data-label="' + L("Writing speed", "生成速度") + '"><div class="minibar"><div class="t"><i style="width:' + (p.decode[0] / maxDecode * 100) + '%"></i></div><div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
@@ -369,7 +409,8 @@ function render(d, mount) {
   }).join("");
 
   html += '<div class="card"><header><h2>' + L("Models", "模型") + '</h2><div class="lede">' +
-    L("How requests split across the models, and how fast each one answers", "请求在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
+    L("How chat requests and image, video and 3D jobs split across the models, and how fast each one answers",
+      "聊天请求和图像、视频、3D 任务在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
     segmented(segs, true) + legend(segs) +
     '<div class="spacer"></div><table class="rt"><thead><tr>' +
     '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 token") + '</th><th class="r">' + L("Typical answer", "回复耗时（中位）") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
@@ -458,7 +499,9 @@ function render(d, mount) {
       return { label: lab, value: v, tip: [lab + " tokens", L(fmtInt(v) + " requests · " + (v / cx.count * 100).toFixed(1) + "%",
                                                                fmtInt(v) + " 个请求 · " + (v / cx.count * 100).toFixed(1) + "%")] };
     });
-    var cxNames = Object.keys(cx.models).sort(function (a, b) { return cx.models[b].n - cx.models[a].n; });
+    var cxNames = Object.keys(cx.models).sort(function (a, b) {
+      return (a === RETIRED) - (b === RETIRED) || cx.models[b].n - cx.models[a].n;
+    });
     var tk = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); };
     html += '<div class="card"><header><h2>' + L("How much each request carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
         L("Size of the conversation sent with each request (tokens), since ", "每个请求随附的对话长度（token），统计自 ") +
@@ -471,10 +514,10 @@ function render(d, mount) {
       '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th><th class="r">' + L("Near limit", "接近上限") + '</th><th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
       cxNames.map(function (m) {
         var x = cx.models[m], mi = modelInfo(m);
-        return '<tr><td class="name title">' + esc(MODELS[m] ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
+        return '<tr><td class="name title">' + esc(MODELS[m] || m === RETIRED ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
           '</td><td class="r" data-label="' + L("Typical", "典型值") + '">' + tk(x.p50) + '</td><td class="r" data-label="' + L("Largest 5%", "最大的 5%") + '">' + tk(x.p95) +
-          '</td><td class="r" data-label="' + L("Largest", "最大值") + '">' + tk(x.max) + '</td><td class="r" data-label="' + L("Limit", "上限") + '">' + tk(x.limit) +
-          '</td><td class="r" data-label="' + L("Near limit", "接近上限") + '">' + fmtInt(x.over80) +
+          '</td><td class="r" data-label="' + L("Largest", "最大值") + '">' + tk(x.max) + '</td><td class="r" data-label="' + L("Limit", "上限") + '">' + (x.limit == null ? "—" : tk(x.limit)) +
+          '</td><td class="r" data-label="' + L("Near limit", "接近上限") + '">' + (x.over80 == null ? "—" : fmtInt(x.over80)) +
           '</td><td class="r" data-label="' + L("Reused from cache", "缓存复用") + '">' + (x.cachePct == null ? "—" : x.cachePct + "%") + '</td></tr>';
       }).join("") + '</tbody></table></details>' +
       '<div class="foot" style="margin-top:1rem">' +

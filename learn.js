@@ -292,7 +292,7 @@ function initMemory(root) {
     var parts = [];
     S.res.forEach(function (r) {
       var m = BY[r.k];
-      var label = m.fast ? L("Fast lane", "快速通道") : m.base >= 15 ? (m.k === "flashnext" ? "Flash-Next" : m.k === "sushi" ? "Uncensored" : m.name.replace("Qwen", "Q").replace(" 2 Mini", "")) : "";
+      var label = m.fast ? L("Fast lane", "快速通道") : m.base >= 15 ? m.name.replace("Qwen", "Q").replace(" 2 Mini", "") : "";
       parts.push('<div class="seg-m' + (r.loading ? " ld" : "") + (m.fast ? " fast" : "") + '" style="width:' + m.base / BUDGET * 100 + '%;background:' + m.color + '" title="' + esc(m.name) + (m.fast ? esc(L(", always loaded", "，常驻内存")) : "") + '"><span>' + esc(label) + '</span></div>');
       S.run.filter(function (x) { return x.model === r.k; }).forEach(function (x) {
         parts.push('<div class="seg-m kv" style="width:' + x.gb / BUDGET * 100 + '%;background:' + m.color + '" title="' + esc(L("conversation memory", "对话记忆")) + '"></div>');
