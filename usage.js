@@ -209,6 +209,35 @@ function segmented(segs, tall) {
         esc(s.name + "|" + s.tipBody) + '"></div>';
     }).join("") + '</div>';
 }
+// Speedometer for one model's writing speed: a 240° arc (track in the grid
+// colour, the reading in the model's colour, brightening toward the tip), five
+// ticks and a needle. The figure itself is printed beside it in text ink, so
+// rows are compared by number; the arc is the at-a-glance reading. All gauges on
+// the page share one scale (`max`), so equal speeds point the same way.
+var gaugeN = 0;
+function gauge(value, max, color, label) {
+  var cx = 32, cy = 31, r = 24, a0 = -120, sweep = 240;
+  var f = Math.max(0, Math.min(1, value / max)), a1 = a0 + sweep * f;
+  var pt = function (deg, rad) {
+    var t = deg * Math.PI / 180;
+    return (cx + rad * Math.sin(t)).toFixed(2) + " " + (cy - rad * Math.cos(t)).toFixed(2);
+  };
+  var arc = function (from, to) {
+    return "M " + pt(from, r) + " A " + r + " " + r + " 0 " + (to - from > 180 ? 1 : 0) + " 1 " + pt(to, r);
+  };
+  var id = "gg" + (++gaugeN), ticks = "";
+  for (var i = 0; i <= 4; i++) {
+    var d = a0 + sweep * i / 4;
+    ticks += '<path d="M ' + pt(d, r + 5) + " L " + pt(d, r + 8) + '" class="tk"/>';
+  }
+  return '<svg class="gauge" viewBox="0 0 64 52" role="img" aria-label="' + esc(label) + '">' +
+    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="0">' +
+    '<stop offset="0" stop-color="' + color + '" stop-opacity=".55"/><stop offset="1" stop-color="' + color + '"/></linearGradient></defs>' +
+    ticks + '<path d="' + arc(a0, a0 + sweep) + '" class="tr"/>' +
+    (f > 0 ? '<path d="' + arc(a0, Math.max(a1, a0 + 0.5)) + '" class="vl" stroke="url(#' + id + ')"/>' : "") +
+    '<path d="M ' + pt(a1, -4) + " L " + pt(a1, r - 7) + '" class="nd"/><circle cx="' + cx + '" cy="' + cy + '" r="3" class="hb"/></svg>';
+}
+
 function legend(segs) {
   return '<div class="legend">' + segs.map(function (s) {
     return '<span class="it"><i class="sw" style="background:' + s.color + '"></i>' + esc(s.name) +
@@ -394,6 +423,7 @@ function render(d, mount) {
     };
   });
   var maxDecode = Math.max.apply(null, Object.keys(perf).map(function (k) { return perf[k].decode[0] || 0; }).concat([1]));
+  var gaugeMax = Math.ceil(maxDecode * 1.15 / 50) * 50;    // shared speedometer scale, e.g. 0-150 tok/s
   var rows = keys.map(function (k) {
     var mi = modelInfo(k), v = vol.by[k], p = perf[k];
     var share = v.count / totalModelReqs * 100;
@@ -409,10 +439,17 @@ function render(d, mount) {
     } else if (p) {
       cells += '<td class="r" data-label="' + L("Typical answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
         '<td class="r" data-label="' + L("First word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
-        '<td data-label="' + L("Writing speed", "生成速度") + '"><div class="minibar"><div class="t"><i style="width:' + (p.decode[0] / maxDecode * 100) + '%"></i></div><div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
+        '<td data-label="' + L("Writing speed", "生成速度") + '"><div class="speed" data-tip="' +
+          esc(mi.name + "|" + L("Typical " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · fastest 5% above " + Math.round(p.decode[1]) + " tok/s" : "") + " · dial 0–" + gaugeMax,
+                               "典型 " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · 最快的 5% 超过 " + Math.round(p.decode[1]) + " tok/s" : "") + " · 刻度 0–" + gaugeMax)) + '">' +
+          gauge(p.decode[0], gaugeMax, mi.color, L(Math.round(p.decode[0]) + " tokens per second, on a 0 to " + gaugeMax + " scale",
+                                                  "每秒 " + Math.round(p.decode[0]) + " 个 token，刻度 0 到 " + gaugeMax)) +
+          '<div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
         '<td data-label="' + L("Prompt reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
     } else {
-      cells += '<td class="muted span" colspan="4">' + L("no speed data yet", "暂无速度数据") + '</td>';
+      cells += '<td class="muted span" colspan="4">' + (k === RETIRED
+        ? L("removed from the host; speed is shown for current models only", "已从主机移除；只显示现有模型的速度")
+        : L("no speed data yet", "暂无速度数据")) + '</td>';
     }
     return '<tr>' + cells + '</tr>';
   }).join("");

@@ -207,6 +207,15 @@ td small, .rt small { color: var(--muted); font-size: 0.74rem; }
 td .id { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 400; overflow-wrap: anywhere; }
 tr:hover td { background: rgba(255,255,255,0.025); }
 .minibar { display: flex; align-items: center; gap: 0.5rem; min-width: 110px; }
+/* writing-speed speedometer (usage.js gauge()): arc track, model-colour reading, needle */
+.speed { display: flex; align-items: center; gap: 0.45rem; min-width: 118px; }
+.speed .v { min-width: 3.4rem; text-align: right; white-space: nowrap; }
+.gauge { width: 58px; height: 47px; flex: none; overflow: visible; }
+.gauge .tr { fill: none; stroke: var(--grid); stroke-width: 6; stroke-linecap: round; }
+.gauge .vl { fill: none; stroke-width: 6; stroke-linecap: round; }
+.gauge .tk { stroke: var(--muted); stroke-width: 1.2; stroke-linecap: round; opacity: .55; }
+.gauge .nd { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.gauge .hb { fill: var(--text); }
 .minibar .t { flex: 1; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
 .minibar .t i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .minibar .v { min-width: 3.4rem; text-align: right; }
@@ -240,6 +249,9 @@ details td, details th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
   .rt .minibar { min-width: 0; flex-direction: column-reverse; align-items: stretch; gap: 0.3rem; }
   .rt .minibar .t { flex: none; width: 100%; }
   .rt .minibar .v { min-width: 0; text-align: left; white-space: nowrap; }
+  .rt .speed { min-width: 0; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+  .rt .speed .v { min-width: 0; text-align: left; }
+  .rt .gauge { width: 52px; height: 42px; }
 }
 @media (max-width: 379px) { .rt tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
