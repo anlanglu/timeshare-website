@@ -65,7 +65,8 @@ h2 { font-size: 1.05rem; font-weight: 650; }
 .site-head { border-bottom: 1px solid var(--line); background: var(--bg); }
 .site-head .wrap { display: flex; align-items: center; gap: 0.8rem 1rem; flex-wrap: wrap; padding-top: 1rem; padding-bottom: 1rem; }
 .brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.brand .logo { font-size: 1.6rem; line-height: 1; }
+.brand .logo { display: block; height: 46px; width: auto; flex: none; }   /* the Lucky & Sourdough sticker */
+@media (max-width: 520px) { .brand .logo { height: 38px; } .brand .name { font-size: 1rem; } }
 .brand .name { font-size: 1.1rem; font-weight: 700; }
 .brand .sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.1rem; }
 .status-badge {

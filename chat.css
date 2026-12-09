@@ -29,7 +29,8 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   padding-top: max(0.8rem, env(safe-area-inset-top)); padding-left: max(0.6rem, env(safe-area-inset-left));
 }
 .side-head { display: flex; align-items: center; gap: 0.6rem; padding: 0 0.2rem 0.8rem; }
-.side-head .home { font-size: 1.4rem; text-decoration: none; }
+.side-head .home { display: block; text-decoration: none; line-height: 0; }
+.side-head .home img { height: 30px; width: auto; }
 .side-head .btn { flex: 1; }
 .conv-list { flex: 1; overflow-y: auto; min-height: 0; }
 .side-empty { padding: 0.5rem; }

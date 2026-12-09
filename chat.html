@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b1020">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net; base-uri 'none'; form-action 'none'">
-<title data-en="Chat · luckysourdough.com" data-zh="聊天 · luckysourdough.com">Chat · luckysourdough.com</title>
+<title data-en="Chat · Lucky &amp; Sourdough" data-zh="聊天 · Lucky 与 Sourdough">Chat · Lucky &amp; Sourdough</title>
 <!--
   Chat with the host's models in the browser. Logic: chat.js (read its header for how
   sign-in, storage, streaming and resumable replies work). Look: app.css + chat.css.
@@ -15,7 +15,8 @@
   Language: i18n.js (EN/中文 toggle, loaded first; paired data-lang spans and
   data-en/data-zh attributes for the static strings below, L() for chat.js).
 -->
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="chat.css?v=20261208d">
 <script src="i18n.js"></script>
@@ -25,10 +26,10 @@
 <main id="signin" class="signin" hidden>
   <div class="card signin-card">
     <div class="brand">
-      <div class="logo">🍞</div>
+      <img class="logo" src="logo.png" alt="Lucky and Sourdough" width="256" height="192">
       <div>
-        <div class="name" data-en="Chat with the MTPLX models" data-zh="和 MTPLX 模型聊天">Chat with the MTPLX models</div>
-        <div class="sub" data-en="luckysourdough.com · the shared model server" data-zh="luckysourdough.com · 共享模型服务器">luckysourdough.com · the shared model server</div>
+        <div class="name" data-en="Lucky &amp; Sourdough’s Intelligence Server" data-zh="Lucky 与 Sourdough 的智能服务器">Lucky &amp; Sourdough’s Intelligence Server</div>
+        <div class="sub" data-en="Chat with the shared models · luckysourdough.com" data-zh="和共享模型聊天 · luckysourdough.com">Chat with the shared models · luckysourdough.com</div>
       </div>
     </div>
     <form id="signin-form" autocomplete="on">
@@ -50,7 +51,7 @@
   <aside id="side" class="side" aria-label="Chats" data-en-aria="Chats" data-zh-aria="对话">
     <div class="side-head">
       <a class="home" href="index.html" title="Server status" aria-label="Server status"
-         data-en-title="Server status" data-zh-title="服务器状态" data-en-aria="Server status" data-zh-aria="服务器状态">🍞</a>
+         data-en-title="Server status" data-zh-title="服务器状态" data-en-aria="Server status" data-zh-aria="服务器状态"><img src="logo.png" alt="" width="256" height="192"></a>
       <button id="new-chat" class="btn primary small" type="button" data-en="New chat" data-zh="新建对话">New chat</button>
     </div>
     <nav id="conv-list" class="conv-list" aria-label="Saved chats" data-en-aria="Saved chats" data-zh-aria="已保存的对话"></nav>
