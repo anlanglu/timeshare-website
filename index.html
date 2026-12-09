@@ -558,9 +558,9 @@ async function refresh() {
     }
     // Image / video / 3D / ComfyUI jobs wait in their own services' queues,
     // not the router's. Fold them into the same tables so nothing hides.
-    // ComfyUI jobs have no owner (the kit does not record who submitted
-    // them), so they show the workflow name instead of initials.
-    function who(x) { return (x.client && x.client !== '?') ? x.client : (x.workflow || '?'); }
+    // Every job, ComfyUI included, shows its owner's initials; the model column
+    // says which service (e.g. "ComfyUI workflow").
+    function who(x) { return x.client || '?'; }
     var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流') };
     // short names for the queue table's Position column (EN "Image #3", ZH "图像 #3")
     var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI') };
@@ -568,7 +568,7 @@ async function refresh() {
     Object.entries(data.media || {}).forEach(function(e) {
       var n = 0;
       (e[1].jobs || []).forEach(function(j) {
-        var row = { client: j.client, workflow: j.workflow, label: MEDIA_LABEL[e[0]] || e[0], mkey: e[0], age_s: j.age_s || 0,
+        var row = { client: j.client, label: MEDIA_LABEL[e[0]] || e[0], mkey: e[0], age_s: j.age_s || 0,
                     wait_s: j.wait_s, run_s: j.run_s };
         // run_s = time since the job really started; wait_s = time before that (queue, memory).
         // Older status files only have the lease age, which is the run time for these jobs.
