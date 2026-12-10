@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261209b">
+<link rel="stylesheet" href="chat.css?v=20261209c">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -82,11 +82,13 @@
     <form id="composer" class="composer">
       <div id="previews" class="previews" hidden></div>
       <div class="row">
-        <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture"
-                data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片">＋</button>
-        <input type="file" id="file" accept="image/*" multiple hidden>
-        <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
-        <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
+        <div class="tool-row">
+          <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture"
+                  data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片">＋</button>
+          <input type="file" id="file" accept="image/*" multiple hidden>
+          <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
+          <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
+        </div>
         <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"
                   data-en-ph="Message the models" data-zh-ph="给模型发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
         <button type="submit" id="send" class="btn primary send" data-en="Send" data-zh="发送">Send</button>

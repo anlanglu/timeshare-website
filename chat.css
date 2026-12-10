@@ -111,6 +111,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .composer { padding: 0.5rem 1rem; padding-bottom: max(0.6rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
 .composer .row, .previews, .hint { max-width: 48rem; margin: 0 auto; }
 .composer .row { display: flex; align-items: flex-end; gap: 0.5rem; }
+.tool-row { display: contents; }   /* one row on wide screens; its own line on phones */
 .composer textarea {
   flex: 1; min-width: 0; resize: none; font: inherit; font-size: 16px; line-height: 1.4;
   padding: 0.55rem 0.75rem; border-radius: 10px; border: 1px solid var(--line);
@@ -232,5 +233,13 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   .chat-head select { flex: 1; }
   .log { padding: 0.8rem 0.75rem 0.4rem; }
   .composer { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
+  /* the message box and Send get the whole first line; ＋, Tools and Memory go under it */
+  .composer .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "input send" "tools tools";
+                   align-items: end; gap: 0.45rem 0.5rem; }
+  .composer textarea { grid-area: input; }
+  .composer .send { grid-area: send; }
+  .tool-row { display: flex; grid-area: tools; align-items: center; gap: 0.4rem; }
+  .tool-row .icon-btn { width: 34px; height: 32px; font-size: 1rem; }
+  .tool-row .tools-btn { height: 32px; padding: 0 0.65rem; font-size: 0.8rem; }
   .msg.user .bubble { max-width: 90%; }
 }
