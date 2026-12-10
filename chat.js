@@ -6,7 +6,9 @@
    Storage   Conversations live in this browser (localStorage, one list per key, so two
              people sharing a browser do not see each other's chats), like OpenCode on your
              own computer, and on the person's own home base if they connect one. The host
-             keeps no transcript.
+             keeps no transcript. A chat can be renamed in the list (✎, or double-click):
+             conv.named keeps the name; the list is ordered by the last message
+             (conv.active), so a rename moves nothing but still syncs (it changes `updated`).
    Memory    Opt-in (Settings, or the Memory button). A short profile plus project notes,
              kept in this browser or on the home base, never on the host. When a chat starts,
              the profile and the notes its first message is about are rendered once into
@@ -876,6 +878,7 @@ function md(src) {
 // ---------------------------------------------------------------- rendering
 
 function convTitle(c) {
+  if (c.named && c.title) return c.title;      // renamed by the person: kept as they wrote it
   var first = c.messages.find(function (m) { return m.role === "user" && m.content; });
   if (!first) return "New chat";
   var t = first.content.split("\n")[0].trim();
@@ -885,16 +888,55 @@ function convTitle(c) {
 function convLabel(c) {
   return (!c.title || c.title === "New chat") ? L("New chat", "新建对话") : c.title;
 }
+// The list is in order of the last message (conv.active), not of `updated`: renaming or editing a
+// chat's instructions changes `updated` (so the home base and other devices take the new copy)
+// but does not move it. Chats from before conv.active existed use `updated`.
+function convTime(c) { return c.active || c.updated || 0; }
 function renderList() {
   var list = $("#conv-list");
-  var convs = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; });
+  // a name being typed: redraw later, or the box would lose what is typed
+  if (S.renaming && list.querySelector(".conv-name")) return;
+  var convs = S.convs.slice().sort(function (a, b) { return convTime(b) - convTime(a); });
   list.innerHTML = convs.length ? convs.map(function (c) {
+    if (c.id === S.renaming) {
+      return '<div class="conv on editing" data-id="' + esc(c.id) + '"><input class="conv-name" maxlength="80" value="' +
+        esc(convLabel(c)) + '" aria-label="' + esc(L("Chat name", "对话名称")) + '" enterkeyhint="done" spellcheck="false"></div>';
+    }
     return '<div class="conv' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
       '<button type="button" class="conv-open">' + esc(convLabel(c)) +
-      '<span class="muted">' + esc(ago(c.updated)) + "</span></button>" +
+      '<span class="muted">' + esc(ago(convTime(c))) + "</span></button>" +
+      '<button type="button" class="conv-ren" aria-label="' + esc(L("Rename this chat", "重命名此对话")) +
+      '" title="' + esc(L("Rename", "重命名")) + '">✎</button>' +
       '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除此对话")) +
       '" title="' + esc(L("Delete", "删除")) + '">×</button></div>';
   }).join("") : '<p class="muted small side-empty">' + L("No chats yet.", "还没有对话。") + "</p>";
+  var box = list.querySelector(".conv-name");
+  if (box) { box.focus(); box.select(); }
+}
+function startRename(id) {
+  if (S.renaming) finishRename(true);                  // another name still open: keep what was typed there
+  S.renaming = id;
+  renderList();
+}
+function finishRename(save) {
+  var id = S.renaming, box = $("#conv-list").querySelector(".conv-name");
+  if (!id) return;
+  var name = box ? box.value : "";
+  S.renaming = null;
+  var c = S.convs.find(function (x) { return x.id === id; });
+  if (save && c) {
+    name = name.replace(/\s+/g, " ").trim().slice(0, 80);
+    var auto = !name;                                   // an empty name: back to the automatic one
+    if (auto ? c.named : !(c.named && c.title === name)) {
+      if (!c.active) c.active = c.updated || Date.now();  // keep its place in the list
+      c.named = !auto;
+      c.title = auto ? "" : name;
+      c.title = convTitle(c);
+      c.updated = Date.now();
+      saveConvs();                                      // the home base takes it, then your other devices
+    }
+  }
+  renderList();
 }
 function renderModels() {
   var sel = $("#model");
@@ -1349,7 +1391,7 @@ function endReply(conv, msg, status, error) {
   if (error) msg.error = error;
   if (S.busy && S.busy.msg === msg) S.busy = null;
   if (conv.live && conv.live.msg === msg.id) conv.live = null;
-  conv.updated = Date.now();
+  conv.updated = conv.active = Date.now();
   conv.title = convTitle(conv);
   saveConvs();
   if (conv === S.cur) { paint(msg); setBusyUI(); }
@@ -1573,7 +1615,7 @@ function send() {
   conv.messages.push(msg);
   // another of this person's devices can follow this reply while it is written
   conv.live = {msg: msg.id, device: S.device, started: Date.now(), resume: "web-" + msg.id};
-  conv.updated = Date.now(); conv.title = convTitle(conv);
+  conv.updated = conv.active = Date.now(); conv.title = convTitle(conv);
   input.value = ""; autosize(); S.images = []; renderPreviews();
   saveConvs(); renderAll();
   (msg.kind === "agent" ? runAgent : runReply)(conv, msg);
@@ -1658,7 +1700,7 @@ async function start(key) {
     S.device = localStorage.getItem("mtplx.chat.device") || "";
     if (!S.device) { S.device = uid(); localStorage.setItem("mtplx.chat.device", S.device); }
   } catch (e) { S.device = S.device || uid(); }
-  S.cur = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; })[0] || null;
+  S.cur = S.convs.slice().sort(function (a, b) { return convTime(b) - convTime(a); })[0] || null;
   S.mem = {profile: "", notes: [], ok: false, error: ""};
   S.home = {url: cleanHomeUrl(loadJSON(localStorage, homeKey(), "")), ok: false, error: "", pushed: {},
             timer: 0, syncing: false, lastSync: 0};
@@ -1775,8 +1817,23 @@ $("#new-chat").addEventListener("click", function () {
 });
 $("#conv-list").addEventListener("click", function (ev) {
   var row = ev.target.closest(".conv");
-  if (!row) return;
-  if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id); else openConv(row.dataset.id);
+  if (!row || row.classList.contains("editing")) return;
+  if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id);
+  else if (ev.target.closest(".conv-ren")) startRename(row.dataset.id);
+  else if (S.cur && S.cur.id === row.dataset.id) closeSide();   // already open: no redraw, so a double-click lands
+  else openConv(row.dataset.id);
+});
+$("#conv-list").addEventListener("dblclick", function (ev) {     // or double-click a name to rename it
+  var row = ev.target.closest(".conv");
+  if (row && ev.target.closest(".conv-open")) startRename(row.dataset.id);
+});
+$("#conv-list").addEventListener("keydown", function (ev) {
+  if (!ev.target.classList.contains("conv-name")) return;
+  if (ev.key === "Enter") { ev.preventDefault(); finishRename(true); }
+  else if (ev.key === "Escape") { ev.preventDefault(); finishRename(false); }
+});
+$("#conv-list").addEventListener("focusout", function (ev) {     // tapping elsewhere keeps the new name
+  if (ev.target.classList.contains("conv-name") && S.renaming) finishRename(true);
 });
 $("#msgs").addEventListener("click", function (ev) {
   var t = ev.target;

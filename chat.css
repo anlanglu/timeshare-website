@@ -45,7 +45,12 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .conv-open > :first-child, .conv-open { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv-open .muted { flex: none; font-size: 0.75rem; }
 .conv-del { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 0.3rem 0.6rem; cursor: pointer; visibility: hidden; }
-.conv:hover .conv-del, .conv.on .conv-del { visibility: visible; }
+.conv-ren { background: none; border: 0; color: var(--muted); font-size: 0.95rem; padding: 0.3rem 0.35rem; cursor: pointer; visibility: hidden; }
+.conv:hover .conv-del, .conv.on .conv-del, .conv:hover .conv-ren, .conv.on .conv-ren { visibility: visible; }
+.conv-ren:hover, .conv-del:hover { color: var(--text); }
+.conv.editing { padding: 0.25rem; }
+.conv-name { flex: 1; min-width: 0; font: inherit; font-size: 0.86rem; padding: 0.35rem 0.45rem; border-radius: 6px;
+  border: 1px solid var(--accent); background: var(--bg); color: var(--text); }
 .side-foot { display: flex; justify-content: space-between; padding: 0.6rem 0.3rem 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .linkish { background: none; border: 0; color: var(--accent-soft); font: inherit; font-size: 0.82rem; cursor: pointer; padding: 0.3rem; }
 .scrim { display: none; }
@@ -242,7 +247,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   .side.open { transform: none; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); }
   #menu { display: inline-block; }
-  .conv-del { visibility: visible; }
+  .conv-del, .conv-ren { visibility: visible; }
   .chat-head { padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right)); }
   .chat-head select { flex: 1; }
   .log { padding: 0.8rem 0.75rem 0.4rem; }
