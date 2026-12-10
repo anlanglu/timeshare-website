@@ -514,8 +514,8 @@ async function hbFetch(method, path, body) {
   if (r.status === 401 && data && data.update) throw bErr("Your home base needs this page's latest version: reload the page.",
                                                          "你的家庭基地需要这个页面的最新版本：请刷新页面。");
   if (r.status === 401) throw bErr("This home base did not accept your key. If it is yours, update it: run " +
-                                   "mtplx-homebase-install.sh on it again.",
-                                   "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次 mtplx-homebase-install.sh。");
+                                   "the home base installer on it again.",
+                                   "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次家庭基地安装脚本。");
   if (r.status === 429) throw bErr("Your home base locked out this device for 15 minutes after wrong keys.",
                                    "因为多次密钥错误，你的家庭基地暂时锁定了这台设备 15 分钟。");
   if (!r.ok && r.status !== 409) {
@@ -2498,8 +2498,8 @@ function renderPush() {
           "在那里登录并连接家庭基地，然后开启这一项。")
       : L("This browser cannot show notifications from web pages.", "这个浏览器不能显示网页发来的通知。");
   } else if (PUSH.old || !PUSH.lib) {
-    msg = L("Your home base needs its latest update for this: run mtplx-homebase-install.sh on it again.",
-            "需要先更新你的家庭基地：在那台电脑上再运行一次 mtplx-homebase-install.sh。");
+    msg = L("Your home base needs its latest update for this: run the home base installer on it again.",
+            "需要先更新你的家庭基地：在那台电脑上再运行一次家庭基地安装脚本。");
   } else if (PUSH.error) {
     msg = PUSH.error;
   } else if (Notification.permission === "denied") {
