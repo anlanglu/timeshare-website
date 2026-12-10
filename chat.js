@@ -3,9 +3,23 @@
 
    Sign-in   An mtplx key, checked with GET /v1/models (which also says which models the
              key may use). Kept in sessionStorage, or localStorage with "Remember me".
-   Storage   Conversations live in this browser only (localStorage, one list per key, so
-             two people sharing a browser do not see each other's chats), like OpenCode on
-             your own computer. The host keeps no transcript.
+   Storage   Conversations live in this browser (localStorage, one list per key, so two
+             people sharing a browser do not see each other's chats), like OpenCode on your
+             own computer, and on the person's own home base if they connect one. The host
+             keeps no transcript.
+   Memory    Opt-in (Settings, or the Memory button). A short profile plus project notes,
+             kept in this browser or on the home base, never on the host. When a chat starts,
+             the profile and the notes its first message is about are rendered once into
+             conv.memory.text, which leads the system message for the whole chat, so later
+             edits never change a running chat and the host keeps reusing its prompt cache.
+   Home base An always-on computer of the person's own, on their own tailnet, running
+             mtplx-assist.py from the client repo (https://<machine>.<tailnet>.ts.net). It
+             keeps memory, chat history and schedules. The page asks it with a SHA-256 hash
+             of the key, never the key itself, so the key still goes only to the host. Live
+             chats never pass through it: replies stream straight from the host, the page
+             saves each finished chat there, and marks a chat being written (conv.live) so
+             another device can follow it. It works without one: everything falls back to
+             this browser.
    Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
              going" on (the default) each reply is a resumable chat (x-mtplx-resume): if the
              connection drops or a phone sleeps, the page retries with the same resume key
@@ -45,7 +59,7 @@ var L = window.MtplxI18n.L;   // i18n.js loads first; L reads the live language
 // Chinese words for the raw status keys this file renders; unknown keys fall through
 var STATUS = {loaded: "已加载", loading: "加载中", ready: "就绪", "not loaded": "未加载",
               starting: "启动中", stopping: "停止中", idle: "空闲", running: "运行中",
-              stopped: "已停止", interrupted: "已中断", error: "错误"};
+              stopped: "已停止", interrupted: "已中断", error: "错误", done: "完成"};
 function statWord(x) { return L(x, STATUS[x] || x); }
 // an Error that keeps both languages, so the sign-in page can re-render after a switch
 function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; return e; }
@@ -78,9 +92,14 @@ function summaryAsk() {
 }
 
 var $ = function (s) { return document.querySelector(s); };
-var S = {key: "", tag: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
-         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null,
-         settings: {resume: true, model: "", tools: true, minutes: 20}};
+var MEM_PROFILE_MAX = 1600, MEM_NOTE_MAX = 4000, LIVE_STALE_MS = 30 * 60 * 1000;
+// memory never keeps these (the same rule as the OpenCode plugin and the home base)
+var SECRET = /mtr_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(password|passwd|passcode|pin)\s*[:=]/i;
+var S = {key: "", tag: "", hash: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
+         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "",
+         mem: {profile: "", notes: [], ok: false, error: ""},
+         home: {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0},
+         settings: {resume: true, model: "", tools: true, minutes: 20, memory: false}};
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -135,16 +154,17 @@ function stripImages(conv) {
   });
   return n;
 }
-function saveConvs() {
-  var data = function () {
-    return JSON.stringify(S.convs.map(function (c) {
-      return Object.assign({}, c, {messages: c.messages.map(function (m) {
-        var o = Object.assign({}, m); delete o.note;
-        if (o.status === "waiting" || o.status === "streaming") o.status = "interrupted";
-        return o;
-      })});
-    }));
-  };
+function storedConv(c) {
+  // as saved: no transient notes, and a reply still being written is stored as interrupted
+  return Object.assign({}, c, {messages: c.messages.map(function (m) {
+    var o = Object.assign({}, m); delete o.note;
+    if (o.status === "waiting" || o.status === "streaming") o.status = "interrupted";
+    return o;
+  })});
+}
+function saveConvs() { saveLocal(); homePushSoon(); }
+function saveLocal() {
+  var data = function () { return JSON.stringify(S.convs.map(storedConv)); };
   try { localStorage.setItem(convKey(), data()); return; } catch (e) { /* quota: drop pictures */ }
   var dropped = 0;
   S.convs.slice().sort(function (a, b) { return a.updated - b.updated; }).forEach(function (c) {
@@ -158,6 +178,291 @@ function saveConvs() {
 }
 var saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveConvs, 1500); }
+
+// ---------------------------------------------------------------- memory
+// The same note rules as the OpenCode plugin (mtplx-memory) and the home base
+// (mtplx-assist.py): a profile of at most 1,600 characters, notes of at most 4,000.
+
+function memoryOn() { return !!S.settings.memory; }
+function slugify(title) {
+  var s = String(title || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  return s || "note";
+}
+var STOP = {};
+"the and for with that this from have what your about into when where which will would could should there their them they then than been were are was our you its not but can how why who all any some just also more most very much"
+  .split(" ").forEach(function (w) { STOP[w] = 1; });
+function tokens(text) {
+  var out = {}, words = String(text || "").normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  words.forEach(function (w) {
+    if (/\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/u.test(w)) {
+      var ch = Array.from(w);
+      if (ch.length === 1) out[ch[0]] = 1;
+      for (var i = 0; i + 1 < ch.length; i++) out[ch[i] + ch[i + 1]] = 1;
+    } else if (w.length >= 3 && !STOP[w]) out[w] = 1;
+  });
+  return out;
+}
+function noteScore(query, note) {
+  var q = tokens(query), t = tokens(note.title), b = tokens(note.text), n = 0;
+  Object.keys(q).forEach(function (w) { n += (t[w] ? 3 : 0) + (b[w] ? 1 : 0); });
+  return n;
+}
+function memKey() { return "mtplx.memory." + S.tag; }
+function memSaveLocal() {
+  try { localStorage.setItem(memKey(), JSON.stringify({profile: S.mem.profile, notes: S.mem.notes})); }
+  catch (e) { throw bErr("This browser's storage is full.", "这个浏览器的存储空间已满。"); }
+}
+function memCheck(text, max) {
+  if (text.length > max) throw bErr("That is longer than " + max + " characters.", "超过了 " + max + " 个字符。");
+  if (SECRET.test(text)) throw bErr("Memory never keeps passwords, keys or other secrets.", "记忆从不保存密码、密钥或其他机密信息。");
+}
+async function memLoad() {
+  S.mem.error = "";
+  if (S.home.url) {
+    if (!homeOn()) {
+      S.mem.ok = false;
+      S.mem.error = L("Your memory is on your home base, which is not reachable right now.",
+                      "你的记忆保存在家庭基地上，但现在连不上它。");
+    } else {
+      try {
+        var v = (await hbFetch("GET", "/api/memory")).data;
+        S.mem.profile = v.profile || ""; S.mem.notes = v.notes || []; S.mem.ok = true;
+      } catch (e) { S.mem.ok = false; S.mem.error = homeErrText(e); }
+    }
+  } else {
+    var l = loadJSON(localStorage, memKey(), {profile: "", notes: []});
+    S.mem.profile = l.profile || ""; S.mem.notes = l.notes || []; S.mem.ok = true;
+  }
+  renderMemChip();
+  if ($("#settings").open) renderMemory();
+}
+async function memSetProfile(text) {
+  text = String(text || "").replace(/\r\n/g, "\n").trim();
+  memCheck(text, MEM_PROFILE_MAX);
+  if (S.home.url) await hbFetch("PUT", "/api/memory/profile", {text: text});
+  S.mem.profile = text;
+  if (!S.home.url) memSaveLocal();
+}
+async function memPutNote(title, text) {
+  title = String(title || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  text = String(text || "").replace(/\r\n/g, "\n").trim();
+  if (!title) throw bErr("Give the note a name.", "请给笔记起个名字。");
+  memCheck(title, 80); memCheck(text, MEM_NOTE_MAX);
+  var slug = slugify(title), note = {slug: slug, title: title, text: text, updated: Date.now()};
+  if (S.home.url) await hbFetch("PUT", "/api/memory/notes/" + encodeURIComponent(slug), {title: title, text: text});
+  S.mem.notes = S.mem.notes.filter(function (n) { return n.slug !== slug; }).concat([note])
+    .sort(function (a, b) { return a.title.localeCompare(b.title); });
+  if (!S.home.url) memSaveLocal();
+}
+async function memDeleteNote(slug) {
+  if (S.home.url) await hbFetch("DELETE", "/api/memory/notes/" + encodeURIComponent(slug));
+  S.mem.notes = S.mem.notes.filter(function (n) { return n.slug !== slug; });
+  if (!S.home.url) memSaveLocal();
+}
+function memSnapshot(firstText) {
+  // rendered once when a chat starts and kept with it, word for word (see the header)
+  if (!memoryOn() || !S.mem.ok) return null;
+  var notes = S.mem.notes.map(function (n) { return {n: n, s: noteScore(firstText, n)}; })
+    .filter(function (x) { return x.s >= 3; })
+    .sort(function (a, b) { return b.s - a.s; }).slice(0, 3)
+    .map(function (x) { return x.n; });
+  var profile = (S.mem.profile || "").trim();
+  if (!profile && !notes.length) return null;
+  var parts = [];
+  if (profile) parts.push(L("What the person asked you to remember about them (their saved profile):\n",
+                            "用户希望你记住的关于他们的信息（他们保存的个人资料）：\n") + profile);
+  notes.forEach(function (n) {
+    parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text);
+  });
+  return {text: parts.join("\n\n") + L("\n\nUse this when it helps; do not mention it unless asked.",
+                                       "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。"),
+          profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
+          at: Date.now()};
+}
+
+// ---------------------------------------------------------------- home base
+
+function homeOn() { return !!(S.home.url && S.home.ok); }
+function homeKey() { return "mtplx.home." + S.tag; }
+function cleanHomeUrl(u) {
+  u = String(u || "").trim().replace(/\/+$/, "");
+  if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+async function hbFetch(method, path, body) {
+  // asked with the key's hash: the key itself goes only to the host
+  var r = await fetch(S.home.url + path, {method: method, cache: "no-store",
+    headers: {"Authorization": "Bearer " + S.hash, "Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  var data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (r.status === 401) throw bErr("This home base did not accept your key: it belongs to someone else.",
+                                   "这个家庭基地不接受你的密钥：它属于别人。");
+  if (!r.ok && r.status !== 409) {
+    var why = data && data.error ? ": " + data.error : "";
+    throw bErr("Your home base answered " + r.status + why + ".", "家庭基地返回了 " + r.status + why + "。");
+  }
+  return {status: r.status, data: data || {}};
+}
+function homeErrText(e) {
+  if (e && e.en) return L(e.en, e.zh);
+  if (isNetworkFailure(e)) return L("Could not reach your home base. Check that it is on, that this device is on your " +
+    "tailnet, and that the address looks like https://<computer>.<tailnet>.ts.net. In Chrome, also allow local network " +
+    "access for this site (the icon left of the address).",
+    "无法连接你的家庭基地。请确认它开着、这台设备在你的 Tailscale 网络里，并且地址形如 https://<电脑名>.<tailnet>.ts.net。" +
+    "如果用的是 Chrome，还需要允许这个网站访问本地网络（地址栏左边的图标）。");
+  return String((e && e.message) || e);
+}
+async function homeConnect(url) {
+  clearTimeout(S.home.timer);
+  S.home = {url: url, ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
+  renderHome();
+  if (url) {
+    try {
+      var v = (await hbFetch("GET", "/api/info")).data;
+      if (v.app !== "mtplx-home") throw bErr("That address is not an MTPLX home base.", "这个地址不是 MTPLX 家庭基地。");
+      S.home.ok = true;
+    } catch (e) { S.home.error = homeErrText(e); }
+  }
+  if (S.home.ok) await memMoveUp();
+  await memLoad();
+  renderHome(); renderModels();
+  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); }
+}
+async function memMoveUp() {
+  // first connection: memory kept in this browser moves to the home base if it has none yet
+  var l = loadJSON(localStorage, memKey(), null);
+  if (!l || (!(l.profile || "").trim() && !(l.notes || []).length)) return;
+  try {
+    var r = (await hbFetch("GET", "/api/memory")).data;
+    if ((r.profile || "").trim() || (r.notes || []).length) return;
+    if ((l.profile || "").trim()) await hbFetch("PUT", "/api/memory/profile", {text: l.profile});
+    for (var i = 0; i < (l.notes || []).length; i++) {
+      var n = l.notes[i];
+      await hbFetch("PUT", "/api/memory/notes/" + encodeURIComponent(n.slug), {title: n.title, text: n.text});
+    }
+    toast(L("Your memory moved from this browser to your home base.", "你的记忆已从这个浏览器移到家庭基地上。"));
+  } catch (e) {}
+}
+async function homeGetChat(id) {
+  var r = await hbFetch("GET", "/api/chats/" + encodeURIComponent(id));
+  return r.status === 200 && r.data && r.data.id === id ? r.data : null;
+}
+function replaceConv(old, fresh) {
+  var i = S.convs.indexOf(old);
+  if (i >= 0) S.convs[i] = fresh; else S.convs.push(fresh);
+  if (S.cur === old) S.cur = fresh;
+}
+async function homePush(c) {
+  if (!homeOn() || !c.messages.length) return;
+  var sent = c.updated || 0;
+  var r = await hbFetch("PUT", "/api/chats/" + encodeURIComponent(c.id), storedConv(c));
+  if (r.status !== 409) { S.home.pushed[c.id] = sent; return; }
+  if (S.busy && S.busy.conv === c) return;
+  if (r.data.deleted) {                       // deleted on another device
+    S.convs = S.convs.filter(function (x) { return x !== c; });
+    if (S.cur === c) S.cur = null;
+  } else {                                    // newer on another device: take that copy
+    var fresh = await homeGetChat(c.id);
+    if (!fresh) return;
+    replaceConv(c, fresh);
+    S.home.pushed[c.id] = fresh.updated || 0;
+  }
+  saveLocal(); renderAll();
+}
+function homePushSoon() {
+  if (!homeOn()) return;
+  clearTimeout(S.home.timer);
+  S.home.timer = setTimeout(function () {
+    S.convs.forEach(function (c) {
+      if (c.messages.length && (c.updated || 0) > (S.home.pushed[c.id] || 0)) {
+        homePush(c).catch(function (e) { S.home.error = homeErrText(e); renderHome(); });
+      }
+    });
+  }, 800);
+}
+async function homeSync() {
+  // two-way: newer copies win, deletions on any device apply everywhere
+  if (!homeOn() || S.home.syncing) return;
+  S.home.syncing = true; S.home.lastSync = Date.now();
+  try {
+    var v = (await hbFetch("GET", "/api/chats")).data, changed = false;
+    var remote = {}, gone = v.deleted || {};
+    (v.chats || []).forEach(function (c) { remote[c.id] = c; });
+    S.convs = S.convs.filter(function (c) {
+      var keep = !(gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c));
+      if (!keep) { if (S.cur === c) S.cur = null; changed = true; }
+      return keep;
+    });
+    var ids = Object.keys(remote);
+    for (var i = 0; i < ids.length; i++) {
+      var rc = remote[ids[i]], lc = S.convs.find(function (c) { return c.id === rc.id; });
+      if (lc && ((lc.updated || 0) >= (rc.updated || 0) || (S.busy && S.busy.conv === lc))) continue;
+      var fresh = await homeGetChat(rc.id);
+      if (!fresh) continue;
+      replaceConv(lc, fresh);
+      S.home.pushed[fresh.id] = fresh.updated || 0;
+      changed = true;
+    }
+    for (var j = 0; j < S.convs.length; j++) {
+      var c = S.convs[j];
+      if (!c.messages.length) continue;
+      var r = remote[c.id];
+      if (!r || (r.updated || 0) < (c.updated || 0)) await homePush(c);
+      else S.home.pushed[c.id] = Math.max(S.home.pushed[c.id] || 0, r.updated || 0);
+    }
+    if (S.home.error) { S.home.error = ""; renderHome(); }
+    if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
+  } catch (e) { S.home.error = homeErrText(e); renderHome(); }
+  finally { S.home.syncing = false; }
+}
+function homeDelete(id) {
+  if (homeOn()) hbFetch("DELETE", "/api/chats/" + encodeURIComponent(id)).catch(function () {});
+}
+function liveElsewhere(conv, m) {
+  var lv = conv && conv.live;
+  return !!(lv && m && lv.msg === m.id && lv.device !== S.device && Date.now() - (lv.started || 0) < LIVE_STALE_MS);
+}
+async function watchElsewhere(conv) {
+  // a reply another of this person's devices is writing right now: follow it
+  var m = conv && conv.messages[conv.messages.length - 1];
+  if (!conv || !liveElsewhere(conv, m) || S.watching["live:" + conv.id] || S.busy) return;
+  S.watching["live:" + conv.id] = true;
+  try {
+    // 1. Stream it from the host, when the host's job list says which job is this reply.
+    try {
+      var jr = await fetch(API + "/v1/chat/jobs", {headers: authHeaders()});
+      var jobs = jr.ok ? ((await jr.json()).data || []) : [];
+      var job = jobs.find(function (j) {
+        return j.resume === conv.live.resume && (j.status === "queued" || j.status === "running");
+      });
+      if (job) {
+        var er = await fetch(API + "/v1/chat/jobs/" + encodeURIComponent(job.id) + "/events", {headers: authHeaders()});
+        if (er.ok) {
+          m.content = ""; m.reasoning = ""; m.status = "waiting"; m.started = conv.live.started;
+          paint(m);
+          var finished = false;
+          try { finished = await readStream(er, m); } catch (e) {}
+          m.status = finished ? "done" : "interrupted"; m.ended = Date.now();
+          paint(m);
+        }
+      }
+    } catch (e) {}
+    // 2. Then (or instead) wait for that device to save the finished chat.
+    for (var i = 0; i < 180 && S.key && homeOn(); i++) {
+      var fresh = await homeGetChat(conv.id).catch(function () { return null; });
+      if (fresh && !fresh.live) {
+        var cur = S.convs.find(function (c) { return c.id === conv.id; });
+        replaceConv(cur || conv, fresh);
+        S.home.pushed[fresh.id] = fresh.updated || 0;
+        saveLocal(); renderAll();
+        break;
+      }
+      await sleep(4000);
+    }
+  } finally { delete S.watching["live:" + conv.id]; }
+}
 
 // ---------------------------------------------------------------- API
 
@@ -369,6 +674,7 @@ function renderModels() {
       (S.agent.comfy ? L(", and make pictures", "、生成图片") : "") +
       (conns.length ? L(", and use ", "、使用 ") + conns.join(L(", ", "、")) : "") +
       L(". Slower than plain chat.", "。速度会比普通聊天慢一些。")
+    : homeOn() ? L("Chats are saved in this browser and on your home base.", "对话记录保存在这个浏览器和你的家庭基地上。")
     : L("Chats are saved in this browser only.", "对话记录只保存在这个浏览器里。");
   if (m.fast) base = L("Fast lane: a small model that stays loaded and skips the queue. Quick, but " +
     "weaker on hard problems", "快速通道：一个常驻内存、无需排队的小模型。响应快，但处理难题的能力弱一些") +
@@ -449,7 +755,10 @@ function msgHTML(m) {
       '</summary><div class="think-body">' + esc(m.reasoning).replace(/\n/g, "<br>") + "</div></details>";
   }
   if (m.content) h += '<div class="md">' + md(m.content) + "</div>";
-  if (live && !m.content && !m.reasoning) {
+  if (!live && m.status === "interrupted" && liveElsewhere(S.cur, m)) {
+    h += '<div class="waiting"><span class="dot pulse"></span> ' +
+      esc(L("Being written on your other device…", "正在你的另一台设备上生成…")) + "</div>";
+  } else if (live && !m.content && !m.reasoning) {
     h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(m.note || L("Waiting for the model…", "等待模型回复…")) +
       " " + fmtDur((Date.now() - (m.started || Date.now())) / 1000) + "</div>";
   } else if (live && m.note) {
@@ -457,6 +766,7 @@ function msgHTML(m) {
   }
   }
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
+  h += memUsedHTML(m);
   if (!live) {
     var model = S.byId[m.model], bits = [];
     if (model) bits.push(model.name);
@@ -479,6 +789,22 @@ function msgHTML(m) {
       (isLast(m) ? '<button type="button" class="linkish retry-msg">' + esc(L("Retry", "重试")) + "</button>" : "") + "</div>";
   }
   return h + "</div>";
+}
+function memUsedHTML(m) {
+  // under a chat's first reply: which memories it started with, each removable on the spot
+  var c = S.cur;
+  if (!c || !c.memory || m.role !== "assistant") return "";
+  if (c.messages.find(function (x) { return x.role === "assistant"; }) !== m) return "";
+  var items = [], count = (c.memory.profile ? 1 : 0) + (c.memory.notes || []).length;
+  if (c.memory.profile) items.push("<li>" + esc(L("Your profile", "你的个人资料")) +
+    ' <button type="button" class="linkish mem-edit">' + esc(L("Edit", "编辑")) + "</button></li>");
+  (c.memory.notes || []).forEach(function (n) {
+    items.push("<li>" + esc(L("Note: ", "笔记：") + n.title) + ' <button type="button" class="linkish mem-forget" data-slug="' +
+      esc(n.slug) + '">' + esc(L("Remove from memory", "从记忆中删除")) + "</button></li>");
+  });
+  return '<details class="mem-used"><summary>' +
+    esc(L("Used " + count + (count > 1 ? " memories" : " memory"), "使用了 " + count + " 条记忆")) +
+    "</summary><ul>" + items.join("") + "</ul></details>";
 }
 function isLast(m) {
   var msgs = S.cur ? S.cur.messages : [];
@@ -562,7 +888,7 @@ function newConv() {
 }
 function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
-  closeSide(); renderAll(); resumeAgent();
+  closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur);
 }
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
@@ -571,6 +897,7 @@ function deleteConv(id) {
   if (S.busy && S.busy.conv === c) stop();
   S.convs = S.convs.filter(function (x) { return x !== c; });
   if (S.cur === c) S.cur = null;
+  homeDelete(c.id);
   saveConvs(); renderAll();
 }
 
@@ -580,6 +907,7 @@ function boundary(conv) {
 }
 function systemText(conv) {
   var parts = [];
+  if (conv.memory && conv.memory.text) parts.push(conv.memory.text);   // fixed for the whole chat
   if (conv.system && conv.system.trim()) parts.push(conv.system.trim());
   if (conv.summary && boundary(conv) >= 0) {
     parts.push(L("Summary of the earlier part of this conversation (the older messages were removed to " +
@@ -777,6 +1105,7 @@ function endReply(conv, msg, status, error) {
   msg.status = status; msg.ended = Date.now();
   if (error) msg.error = error;
   if (S.busy && S.busy.msg === msg) S.busy = null;
+  if (conv.live && conv.live.msg === msg.id) conv.live = null;
   conv.updated = Date.now();
   conv.title = convTitle(conv);
   saveConvs();
@@ -891,7 +1220,8 @@ async function runAgent(conv, msg) {
   });
   var body = {task: agentTask(conv, msg, files), model: model.id, session: conv.id, files: files,
               inherit: prev ? [prev.agent.id] : [], max_minutes: +S.settings.minutes || 20};
-  if (conv.system && conv.system.trim()) body.system = conv.system.trim();
+  var sys = [conv.memory && conv.memory.text, conv.system && conv.system.trim()].filter(Boolean).join("\n\n");
+  if (sys) body.system = sys;
   var ctrl = new AbortController();
   S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true};
   if (conv === S.cur) setBusyUI();
@@ -907,6 +1237,7 @@ async function runAgent(conv, msg) {
   if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
   var v = await r.json();
   msg.agent.id = v.id; msg.agent.recent = v.recent || [];
+  conv.updated = Date.now();       // so the home base copy names the task (another device can follow it)
   saveConvs();
   return pollAgent(conv, msg, ctrl);
 }
@@ -981,10 +1312,17 @@ function send() {
   }
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
+  if (!conv.messages.length && memoryOn()) {
+    conv.memory = memSnapshot(text);
+    if (!S.mem.ok) toast(S.mem.error || L("Memory is not available right now; this chat starts without it.",
+                                          "现在用不了记忆，这个对话不带记忆开始。"));
+  }
   conv.messages.push({id: uid(), role: "user", content: text, images: S.images.slice()});
   var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
              kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
+  // another of this person's devices can follow this reply while it is written
+  conv.live = {msg: msg.id, device: S.device, started: Date.now(), resume: "web-" + msg.id};
   conv.updated = Date.now(); conv.title = convTitle(conv);
   input.value = ""; autosize(); S.images = []; renderPreviews();
   saveConvs(); renderAll();
@@ -1000,6 +1338,8 @@ function retry(id) {
   var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
              kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
+  conv.live = {msg: msg.id, device: S.device, started: Date.now(), resume: "web-" + msg.id};
+  conv.updated = Date.now();
   conv.model = $("#model").value || conv.model;
   saveConvs(); renderAll();
   (msg.kind === "agent" ? runAgent : runReply)(conv, msg);
@@ -1057,16 +1397,26 @@ async function start(key) {
   S.key = key; S.signinErr = null;
   await loadModels();
   await loadAgentInfo();
-  S.tag = (await sha256hex(key)).slice(0, 16);
+  S.hash = await sha256hex(key);
+  S.tag = S.hash.slice(0, 16);
   S.convs = loadJSON(localStorage, convKey(), []);
-  S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20},
+  S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false},
                              loadJSON(localStorage, SETTINGS_NAME, {}));
+  try {
+    S.device = localStorage.getItem("mtplx.chat.device") || "";
+    if (!S.device) { S.device = uid(); localStorage.setItem("mtplx.chat.device", S.device); }
+  } catch (e) { S.device = S.device || uid(); }
   S.cur = S.convs.slice().sort(function (a, b) { return b.updated - a.updated; })[0] || null;
+  S.mem = {profile: "", notes: [], ok: false, error: ""};
+  S.home = {url: cleanHomeUrl(loadJSON(localStorage, homeKey(), "")), ok: false, error: "", pushed: {},
+            timer: 0, syncing: false, lastSync: 0};
   $("#signin").hidden = true; $("#app").hidden = false;
   renderAll();
   pollStatus();
   resumeAgent();
   S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
+  // memory and the home base load after the page is up, and never hold up sign-in
+  if (S.home.url) homeConnect(S.home.url); else memLoad();
 }
 function resumeAgent() {
   // an agent reply that was still running when the page closed: pick it up again
@@ -1075,7 +1425,10 @@ function resumeAgent() {
 }
 function signOut(en, zh) {
   if (S.busy) stop();
-  S.key = ""; S.convs = []; S.cur = null;
+  clearTimeout(S.home.timer);
+  S.key = ""; S.hash = ""; S.convs = []; S.cur = null;
+  S.mem = {profile: "", notes: [], ok: false, error: ""};
+  S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e) {}
   showSignin(en || "", zh || "");
 }
@@ -1180,6 +1533,17 @@ $("#msgs").addEventListener("click", function (ev) {
   } else if (t.closest(".file-img") || t.closest(".file-chip")) {
     var f = t.closest(".file-img") || t.closest(".file-chip");
     downloadFile(f.dataset.task, f.dataset.path);
+  } else if (t.closest(".mem-edit")) {
+    $("#open-settings").click();
+    setTimeout(function () { $("#mem-profile").focus(); }, 50);
+  } else if (t.closest(".mem-forget")) {
+    var slug = t.closest(".mem-forget").dataset.slug;
+    var n = S.mem.notes.find(function (x) { return x.slug === slug; });
+    if (!n) { toast(L("That note is no longer in your memory.", "这条笔记已经不在你的记忆里了。")); return; }
+    if (!confirm(L('Remove the note "' + n.title + '" from memory? This chat keeps what it started with; new chats will not use it.',
+                   "要从记忆中删除笔记“" + n.title + "”吗？这个对话会保留开始时的内容，以后的新对话不会再用到它。"))) return;
+    memDeleteNote(slug).then(function () { toast(L("Removed from memory.", "已从记忆中删除。")); renderMemChip(); },
+      function (e) { toast(L("Not removed: ", "没有删除：") + homeErrText(e)); });
   } else if (t.closest(".check-msg")) {
     var cm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     if (cm && !S.busy) pollAgent(S.cur, cm);
@@ -1367,9 +1731,162 @@ window.addEventListener("focus", function () {
   if (!S.key) return;
   if ($("#settings").open) renderConnections();
   loadAgentInfo().then(renderModels);
+  // pick up chats from other devices and schedule results
+  if (homeOn() && !S.busy && Date.now() - S.home.lastSync > 10000) homeSync();
 });
+setInterval(function () {
+  if (S.key && homeOn() && !S.busy && document.visibilityState === "visible" && Date.now() - S.home.lastSync > 55000) homeSync();
+}, 60000);
+// ---------------------------------------------------------------- settings: memory, home base, schedules
+
+function renderMemChip() {
+  var b = $("#mem-chip"), has = S.mem.ok && ((S.mem.profile || "").trim() || S.mem.notes.length);
+  b.hidden = !has && !memoryOn();
+  b.setAttribute("aria-pressed", memoryOn() ? "true" : "false");
+  b.title = memoryOn() ? L("Memory on: new chats start with what you saved", "记忆已开启：新对话会带上你保存的内容")
+                       : L("Memory off: new chats start fresh", "记忆已关闭：新对话从零开始");
+}
+function renderMemCount() {
+  $("#mem-count").textContent = "(" + $("#mem-profile").value.length + " / " + MEM_PROFILE_MAX + ")";
+}
+function renderMemory() {
+  $("#mem-on").checked = memoryOn();
+  var box = $("#mem-profile");
+  if (!S.memDirty) box.value = S.mem.profile || "";   // never overwrite what the person is typing
+  box.disabled = !S.mem.ok;
+  renderMemCount();
+  var err = $("#mem-error");
+  err.hidden = !S.mem.error; err.textContent = S.mem.error || "";
+  $("#mem-notes").innerHTML = S.mem.notes.map(function (n) {
+    var first = (n.text || "").split("\n").find(function (l) { return l.trim(); }) || "";
+    return '<div class="conn" data-slug="' + esc(n.slug) + '"><div class="conn-main"><b>' + esc(n.title) + "</b>" +
+      '<span class="note-snip">' + esc(first) + "</span></div>" +
+      '<button type="button" class="linkish" data-act="note-edit">' + esc(L("Edit", "编辑")) + "</button>" +
+      '<button type="button" class="linkish" data-act="note-del">' + esc(L("Remove", "删除")) + "</button></div>";
+  }).join("");
+  $("#mem-add").hidden = !S.mem.ok;
+}
+function renderHome() {
+  var st = $("#home-state"), btn = $("#home-connect");
+  if (document.activeElement !== $("#home-url")) $("#home-url").value = S.home.url || "";
+  btn.textContent = S.home.url ? L("Disconnect", "断开") : L("Connect", "连接");
+  st.className = "small home-state" + (homeOn() && !S.home.error ? " ok" : S.home.error ? " bad" : "");
+  st.textContent = !S.home.url ? L("Not using a home base: memory and chats stay in this browser.",
+                                   "没有使用家庭基地：记忆和对话保存在这个浏览器里。")
+    : S.home.error ? S.home.error
+    : homeOn() ? L("Connected. Memory, chats and schedules are kept there.", "已连接。记忆、对话和定时任务都保存在那里。")
+    : L("Connecting…", "正在连接…");
+  $("#sched-box").hidden = !homeOn();
+  if (homeOn() && $("#settings").open) renderSchedules();
+}
+async function renderSchedules() {
+  var list = $("#sched-list");
+  try {
+    var items = (await hbFetch("GET", "/api/schedules")).data.schedules || [];
+    list.innerHTML = items.length ? items.map(function (s) {
+      var bits = [s.when];
+      if (s.tools) bits.push(L("tools", "工具"));
+      if (s.next) bits.push(L("next ", "下次 ") + new Date(s.next * 1000).toLocaleString(undefined,
+        {weekday: "short", hour: "numeric", minute: "2-digit"}));
+      if (s.last_status) bits.push(L("last: ", "上次：") + statWord(s.last_status === "done" ? "done" : s.last_status));
+      return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
+        '<span class="note-snip">' + esc(bits.join(" · ")) + "</span></div>" +
+        '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run now", "立即运行")) + "</button>" +
+        '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button></div>";
+    }).join("") : '<p class="muted small">' + esc(L("No schedules yet.", "还没有定时任务。")) + "</p>";
+  } catch (e) { list.innerHTML = '<p class="chat-error">' + esc(homeErrText(e)) + "</p>"; }
+}
+$("#mem-chip").addEventListener("click", function () {
+  S.settings.memory = !memoryOn(); saveSettings(); renderMemChip();
+  toast(memoryOn() ? L("Memory on: new chats start with what you saved.", "记忆已开启：新对话会带上你保存的内容。")
+                   : L("Memory off: new chats start fresh.", "记忆已关闭：新对话从零开始。"));
+});
+$("#mem-on").addEventListener("change", function () { S.settings.memory = this.checked; saveSettings(); renderMemChip(); });
+$("#mem-profile").addEventListener("input", function () { S.memDirty = true; renderMemCount(); });
+$("#mem-save-note").addEventListener("click", async function () {
+  var b = this;
+  b.disabled = true;
+  try {
+    await memPutNote($("#mem-title").value, $("#mem-text").value);
+    $("#mem-title").value = ""; $("#mem-text").value = ""; $("#mem-add").open = false;
+    toast(L("Saved. New chats about it will use this note.", "已保存。以后相关的新对话会用到这条笔记。"));
+  } catch (e) { toast(L("Not saved: ", "没有保存：") + homeErrText(e)); }
+  b.disabled = false;
+  renderMemory(); renderMemChip();
+});
+$("#mem-notes").addEventListener("click", async function (ev) {
+  var t = ev.target, row = t.closest("[data-slug]");
+  if (!row) return;
+  var note = S.mem.notes.find(function (n) { return n.slug === row.dataset.slug; });
+  if (!note) return;
+  if (t.dataset.act === "note-edit") {
+    $("#mem-title").value = note.title; $("#mem-text").value = note.text; $("#mem-add").open = true;
+    $("#mem-text").focus();
+  } else if (t.dataset.act === "note-del") {
+    if (!confirm(L('Remove the note "' + note.title + '" from memory?', "要从记忆中删除笔记“" + note.title + "”吗？"))) return;
+    try { await memDeleteNote(note.slug); } catch (e) { toast(L("Not removed: ", "没有删除：") + homeErrText(e)); }
+    renderMemory(); renderMemChip();
+  }
+});
+$("#home-connect").addEventListener("click", async function () {
+  if (S.home.url) {
+    // back to this browser; take a copy of the home base's memory along
+    if (!confirm(L("Stop using this home base on this device? Your chats stay in this browser, and a copy of your " +
+        "memory is kept here. Nothing on the home base is deleted.",
+        "要在这台设备上停用这个家庭基地吗？对话仍保存在这个浏览器里，记忆也会在这里留一份。家庭基地上的内容不会被删除。"))) return;
+    if (S.mem.ok) { try { memSaveLocal(); } catch (e) {} }
+    try { localStorage.removeItem(homeKey()); } catch (e) {}
+    await homeConnect("");
+    return;
+  }
+  var url = cleanHomeUrl($("#home-url").value);
+  if (!url) { toast(L("Enter your home base's address.", "请输入家庭基地的地址。")); return; }
+  if (!/^https:\/\/[^\/\s]+\.ts\.net$/i.test(url)) {
+    toast(L("The address should look like https://<computer>.<tailnet>.ts.net", "地址应该形如 https://<电脑名>.<tailnet>.ts.net"));
+    return;
+  }
+  this.disabled = true;
+  await homeConnect(url);
+  this.disabled = false;
+  if (homeOn()) {
+    try { localStorage.setItem(homeKey(), JSON.stringify(url)); } catch (e) {}
+    toast(L("Connected to your home base.", "已连接到你的家庭基地。"));
+  }
+  renderMemory();
+});
+$("#sched-list").addEventListener("click", async function (ev) {
+  var t = ev.target, row = t.closest("[data-sid]");
+  if (!row) return;
+  var sid = encodeURIComponent(row.dataset.sid);
+  try {
+    if (t.dataset.act === "sched-run") {
+      await hbFetch("POST", "/api/schedules/" + sid + "/run");
+      toast(L("Started. The result shows up as a chat when it is done.", "已开始。完成后，结果会显示为一个对话。"));
+    } else if (t.dataset.act === "sched-del") {
+      if (!confirm(L("Remove this schedule?", "要删除这个定时任务吗？"))) return;
+      await hbFetch("DELETE", "/api/schedules/" + sid);
+    }
+  } catch (e) { toast(homeErrText(e)); }
+  renderSchedules();
+});
+$("#sched-add-btn").addEventListener("click", async function () {
+  var when = $("#sched-when").value.trim(), task = $("#sched-task").value.trim();
+  if (!when || !task) { toast(L("Fill in when and the task.", "请填写时间和任务。")); return; }
+  this.disabled = true;
+  try {
+    await hbFetch("POST", "/api/schedules", {when: when, task: task, tools: $("#sched-tools").checked});
+    $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false;
+    $("#sched-add").open = false;
+    toast(L("Schedule added.", "定时任务已添加。"));
+  } catch (e) { toast(L("Not added: ", "没有添加：") + homeErrText(e)); }
+  this.disabled = false;
+  renderSchedules();
+});
+
 $("#open-settings").addEventListener("click", function () {
   renderConnections();
+  S.memDirty = false;
+  renderMemory(); renderHome();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
   $("#system").disabled = !S.cur;
@@ -1381,13 +1898,24 @@ $("#open-settings").addEventListener("click", function () {
   $("#settings").showModal();
 });
 $("#settings").addEventListener("close", function () {
-  if (S.cur) { S.cur.system = $("#system").value; saveConvs(); }
+  if (S.cur && (S.cur.system || "") !== $("#system").value) {
+    S.cur.system = $("#system").value; S.cur.updated = Date.now(); saveConvs();
+  }
   S.settings.resume = $("#resume").checked;
   S.settings.minutes = +$("#minutes").value || 20; saveSettings();
+  var profile = $("#mem-profile").value;
+  S.memDirty = false;
+  if (S.mem.ok && profile.trim() !== (S.mem.profile || "").trim()) {
+    memSetProfile(profile).then(function () { renderMemChip(); toast(L("Profile saved. New chats will use it.", "个人资料已保存，新对话会用到它。")); },
+      function (e) { toast(L("Profile not saved: ", "个人资料没有保存：") + homeErrText(e)); });
+  }
 });
 $("#delete-all").addEventListener("click", function () {
-  if (!confirm(L("Delete every chat saved in this browser for this key?", "确定删除这个浏览器里用当前密钥保存的所有对话吗？"))) return;
+  if (!confirm(homeOn() ? L("Delete every chat for this key, in this browser and on your home base?",
+                            "确定删除用当前密钥保存的所有对话吗？这个浏览器和家庭基地上的都会删除。")
+                        : L("Delete every chat saved in this browser for this key?", "确定删除这个浏览器里用当前密钥保存的所有对话吗？"))) return;
   if (S.busy) stop();
+  S.convs.forEach(function (c) { homeDelete(c.id); });
   S.convs = []; S.cur = null; saveConvs(); $("#settings").close(); renderAll();
 });
 document.addEventListener("visibilitychange", function () {
@@ -1421,7 +1949,9 @@ MtplxI18n.onChange(function () {
       ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
       : L("Start a chat first.", "请先开始一个对话。");
     renderConnections();
+    renderMemory(); renderHome();
   }
+  renderMemChip();
 });
 
 (async function boot() {

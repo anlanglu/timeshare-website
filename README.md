@@ -31,7 +31,8 @@ lives in `~/repos/mtplx-host`.
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
 - `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with an mtplx key,
-  talk to the models your key allows, chats saved in that browser only. Replies
+  talk to the models your key allows, chats saved in that browser (and on the person's
+  own home base, if they connect one). Replies
   stream straight from the router (which allows this site's origin through CORS,
   `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
   survives a phone going to sleep. Model output is rendered by a small Markdown
@@ -39,6 +40,13 @@ lives in `~/repos/mtplx-host`.
   Long conversations are compacted in the background: the page starts a summary job on
   the host (`POST /v1/chat/jobs`), never waits for it, and then sends the summary plus
   the newest messages. The full chat stays in the browser.
+  Memory and the home base (both opt-in, in Settings): a short profile and project notes,
+  kept in the browser or on the person's own home base (`mtplx-assist.py` in the client
+  repo; how-to in its `MEMORY_AND_SCHEDULES.md`). A chat's memory is rendered once when it
+  starts (`conv.memory`), so the host's prompt cache keeps working. With a home base, chats
+  sync to it, schedules can be added there, and a reply being written on one device can be
+  followed on another. The CSP's `connect-src` allows `https://*.ts.net` for home bases.
+  The note rules match the OpenCode plugin's and `mtplx-assist.py`'s: change them together.
   Read the header of `chat.js` before changing it.
 - `status.json` — live snapshot written every 60 s by
   `~/repos/mtplx-host/update_status.py` via the launchd job

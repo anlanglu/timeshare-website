@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b1020">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; base-uri 'none'; form-action 'none'">
 <title data-en="Chat · Lucky &amp; Sourdough" data-zh="聊天 · Lucky 与 Sourdough">Chat · Lucky &amp; Sourdough</title>
 <!--
   Chat with the host's models in the browser. Logic: chat.js (read its header for how
@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261208d">
+<link rel="stylesheet" href="chat.css?v=20261209a">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -41,8 +41,8 @@
       <p id="signin-error" class="chat-error" role="alert" hidden></p>
       <button class="btn primary" id="signin-btn" type="submit" data-en="Sign in" data-zh="登录">Sign in</button>
     </form>
-    <p class="muted small" data-en="No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent only to the host. Your chats are saved in this browser only." data-zh="没有密钥？找 Lucky 或 Sourdough 申请。密钥只保存在这个浏览器里，也只会发送给主机。聊天记录同样只保存在这个浏览器里。">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
-    only to the host. Your chats are saved in this browser only.</p>
+    <p class="muted small" data-en="No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent only to the host. Your chats are saved in this browser, or on your own home base if you add one." data-zh="没有密钥？找 Lucky 或 Sourdough 申请。密钥只保存在这个浏览器里，也只会发送给主机。聊天记录保存在这个浏览器里；如果你添加了自己的家庭基地，也会保存在那里。">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
+    only to the host. Your chats are saved in this browser, or on your own home base if you add one.</p>
     <p class="muted small"><a href="index.html"><span data-lang="en">← Server status</span><span data-lang="zh">← 服务器状态</span></a> <span class="lang-slot"></span></p>
   </div>
 </main>
@@ -73,8 +73,8 @@
     <div id="log" class="log">
       <div id="empty" class="empty">
         <h1 data-en="Ask anything" data-zh="想问什么都可以">Ask anything</h1>
-        <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录只保存在这个浏览器里。">Replies come from the models on the shared Mac. The first reply after a
-        model has been idle waits while it loads. Your chats stay in this browser.</p>
+        <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser, or on your own home base." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录保存在这个浏览器里，或者你自己的家庭基地上。">Replies come from the models on the shared Mac. The first reply after a
+        model has been idle waits while it loads. Your chats stay in this browser, or on your own home base.</p>
       </div>
       <div id="msgs"></div>
     </div>
@@ -86,6 +86,7 @@
                 data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片">＋</button>
         <input type="file" id="file" accept="image/*" multiple hidden>
         <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
+        <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
         <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"
                   data-en-ph="Message the models" data-zh-ph="给模型发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
         <button type="submit" id="send" class="btn primary send" data-en="Send" data-zh="发送">Send</button>
@@ -110,6 +111,58 @@
       <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
       <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
     </select>
+    <div id="mem-box" class="connections mem-box">
+      <h3 data-en="Memory" data-zh="记忆">Memory</h3>
+      <p class="muted small" data-en="What the models should know about you when a new chat starts. It stays in this browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type." data-zh="新对话开始时，模型应该了解的关于你的信息。它保存在这个浏览器里；如果你添加了家庭基地，就保存在家庭基地上。主机从不保存它：它只会出现在对话请求里，和你输入的其他内容一样。">What the models should know about you when a new chat starts. It stays in this
+      browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type.</p>
+      <label class="check"><input type="checkbox" id="mem-on"><span data-lang="en">Use memory in new chats</span><span data-lang="zh">在新对话中使用记忆</span></label>
+      <label for="mem-profile"><span data-lang="en">About you</span><span data-lang="zh">关于你</span> <span class="muted" id="mem-count"></span></label>
+      <textarea id="mem-profile" rows="4" maxlength="1600" placeholder="For example: I'm a nurse in Seattle. Answer briefly. I'm learning Python."
+                data-en-ph="For example: I'm a nurse in Seattle. Answer briefly. I'm learning Python." data-zh-ph="例如：我是西雅图的一名护士。回答简短一些。我在学 Python。"></textarea>
+      <p class="muted small" data-en="Used in every new chat while memory is on. A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh="开启记忆后，每个新对话都会用到它。每个对话会一直使用它开始时的记忆，这样主机可以继续复用缓存。">Used in every new chat while memory is on. A chat keeps the memory it started
+      with, so the host can keep reusing its cache.</p>
+      <div id="mem-notes"></div>
+      <details id="mem-add" class="conn-add">
+        <summary data-en="Add a project note" data-zh="添加项目笔记">Add a project note</summary>
+        <label for="mem-title" data-en="Name" data-zh="名称">Name</label>
+        <input id="mem-title" maxlength="80" placeholder="for example: Garden" data-en-ph="for example: Garden" data-zh-ph="例如：花园">
+        <label for="mem-text" data-en="Facts" data-zh="内容">Facts</label>
+        <textarea id="mem-text" rows="3" maxlength="4000" placeholder="- Raised beds; tomatoes in bed 2"
+                  data-en-ph="- Raised beds; tomatoes in bed 2" data-zh-ph="- 用的是高床；二号床种番茄"></textarea>
+        <p class="muted small" data-en="A note joins a new chat only when the chat's first message is about it." data-zh="只有当新对话的第一条消息和某条笔记相关时，才会带上这条笔记。">A note joins a new chat only when the chat's first message is about it.</p>
+        <button type="button" id="mem-save-note" class="btn small primary" data-en="Save note" data-zh="保存笔记">Save note</button>
+      </details>
+      <p class="chat-error" id="mem-error" hidden></p>
+    </div>
+    <div id="home-box" class="connections home-box">
+      <h3 data-en="Home base" data-zh="家庭基地">Home base</h3>
+      <p class="muted small" data-en="Optional: an always-on computer of yours, on your own Tailscale, that keeps your memory, chats and schedules so all your devices share them. Chats still go straight to the shared host." data-zh="可选：一台你自己的、一直开着的电脑（在你自己的 Tailscale 网络里），保存你的记忆、对话和定时任务，让你的所有设备共用。对话仍然直接发送给共享主机。">Optional: an always-on computer of yours, on your own Tailscale, that keeps your
+      memory, chats and schedules so all your devices share them. Chats still go straight to the shared host.</p>
+      <p class="muted small"><span data-lang="en">Set one up with the separate home base installer: <a href="index.html#setup">Client Setup, step 6</a>.</span><span data-lang="zh">用单独的家庭基地安装脚本来设置：见<a href="index.html#setup">客户端设置第 6 步</a>。</span></p>
+      <label for="home-url" data-en="Address" data-zh="地址">Address</label>
+      <div class="home-row">
+        <input id="home-url" type="url" placeholder="https://my-mac.tailnet.ts.net" spellcheck="false" autocapitalize="off" autocomplete="off">
+        <button type="button" id="home-connect" class="btn small primary" data-en="Connect" data-zh="连接">Connect</button>
+      </div>
+      <p class="small home-state" id="home-state"></p>
+      <div id="sched-box" class="sched-box" hidden>
+        <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
+        <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up as a chat." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会显示为一个对话。">They run on your home base at any hour (in its local time), in the host's
+        background queue, so they never make a chat wait. Each result shows up as a chat.</p>
+        <div id="sched-list"></div>
+        <details id="sched-add" class="conn-add">
+          <summary data-en="Add a schedule" data-zh="添加定时任务">Add a schedule</summary>
+          <label for="sched-when" data-en="When" data-zh="时间">When</label>
+          <input id="sched-when" placeholder="weekdays 08:00" spellcheck="false" autocapitalize="off" autocomplete="off">
+          <p class="muted small"><span data-lang="en">For example:</span><span data-lang="zh">格式示例（用英文写）：</span> daily 08:00 · weekdays 07:30 · mon,thu 18:00 · hourly · every 2h</p>
+          <label for="sched-task" data-en="Task" data-zh="任务">Task</label>
+          <textarea id="sched-task" rows="3" maxlength="20000" placeholder="For example: Summarise this week's news about home batteries."
+                    data-en-ph="For example: Summarise this week's news about home batteries." data-zh-ph="例如：总结本周关于家用电池的新闻。"></textarea>
+          <label class="check"><input type="checkbox" id="sched-tools"><span data-lang="en">Use tools (web search, files, your connected servers)</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
+          <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
+        </details>
+      </div>
+    </div>
     <div id="connections" class="connections" hidden>
       <h3 data-en="Connected MCP servers" data-zh="已连接的 MCP 服务器">Connected MCP servers</h3>
       <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”后，智能体可以额外使用的工具。每个服务器都用你的密钥加密：其他人既用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
@@ -153,13 +206,13 @@
       </details>
     </div>
     <div class="settings-actions">
-      <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats in this browser" data-zh="删除此浏览器中的全部对话">Delete all chats in this browser</button>
+      <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats" data-zh="删除全部对话">Delete all chats</button>
       <button class="btn primary small" value="close" data-en="Done" data-zh="完成">Done</button>
     </div>
   </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261209a"></script>
+<script src="chat.js?v=20261209b"></script>
 </body>
 </html>
