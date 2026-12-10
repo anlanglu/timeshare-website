@@ -46,6 +46,10 @@ lives in `~/repos/mtplx-host`.
   starts (`conv.memory`), so the host's prompt cache keeps working. With a home base, chats
   sync to it, schedules can be added there, and a reply being written on one device can be
   followed on another. The CSP's `connect-src` allows `https://*.ts.net` for home bases.
+  With a home base, the model can also add and remove schedules from a chat: it ends its
+  reply with a `<schedule …>` or `<unschedule>` tag, which the page hides, applies on the home
+  base and shows with Undo (see "Schedules" in the header of `chat.js`). Without one it is
+  told it cannot schedule.
   With a home base, a device can also get a notification when a schedule finishes (Web
   Push): `chat-sw.js` is the service worker that shows it (no fetch handler, so the site
   loads as before) and `chat.webmanifest` lets an iPhone add the page to its Home Screen,
