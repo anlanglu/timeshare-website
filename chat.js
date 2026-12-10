@@ -12,10 +12,18 @@
              the profile and the notes its first message is about are rendered once into
              conv.memory.text, which leads the system message for the whole chat, so later
              edits never change a running chat and the host keeps reusing its prompt cache.
+             The same text tells the model how to save: <remember>fact</remember> (or with
+             note="Project") and <forget>words</forget> at the end of a reply, when asked and
+             also on its own for lasting facts. The page hides the tags (they stay in the
+             history the model sees, so it knows what it saved), applies them once when the
+             reply finishes on this device (msg.memOps), and shows each one under the reply
+             with Undo. A device only following a reply never applies them.
    Home base An always-on computer of the person's own, on their own tailnet, running
              mtplx-assist.py from the client repo (https://<machine>.<tailnet>.ts.net). It
-             keeps memory, chat history and schedules. The page asks it with a SHA-256 hash
-             of the key, never the key itself, so the key still goes only to the host. Live
+             keeps memory, chat history and schedules. The page asks it with its own code,
+             SHA-256 of "mtplx-home:" + key (S.homeToken), never the key itself, so the key
+             still goes only to the host. Not the plain hash (S.hash): the host stores that,
+             and a home base may be public (Tailscale Funnel). Live
              chats never pass through it: replies stream straight from the host, the page
              saves each finished chat there, and marks a chat being written (conv.live) so
              another device can follow it. It works without one: everything falls back to
@@ -268,17 +276,199 @@ function memSnapshot(firstText) {
     .sort(function (a, b) { return b.s - a.s; }).slice(0, 3)
     .map(function (x) { return x.n; });
   var profile = (S.mem.profile || "").trim();
-  if (!profile && !notes.length) return null;
   var parts = [];
-  if (profile) parts.push(L("What the person asked you to remember about them (their saved profile):\n",
-                            "用户希望你记住的关于他们的信息（他们保存的个人资料）：\n") + profile);
+  if (profile) parts.push(L("What you remember about the person (their saved profile):\n",
+                            "你记得的关于这个用户的信息（他们保存的个人资料）：\n") + profile);
   notes.forEach(function (n) {
     parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text);
   });
-  return {text: parts.join("\n\n") + L("\n\nUse this when it helps; do not mention it unless asked.",
-                                       "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。"),
-          profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
+  var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; do not mention it unless asked.",
+                                                   "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
+  return {text: text + MEM_HOWTO(),
+          save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
           at: Date.now()};
+}
+function MEM_HOWTO() {
+  return L("You can save short facts about this person for their future chats. To save one, end your reply with " +
+    "a line like <remember>Vegetarian</remember>, or <remember note=\"Garden\">Tomatoes are in bed 2</remember> for " +
+    "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
+    "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
+    "project and its key decisions. Do not save one-off requests, guesses, things already saved, or private matters " +
+    "such as health, money or relationships unless they ask; never passwords, keys or other secrets. At most 2 per " +
+    "reply, each one short. When they ask you to forget something, end your reply with <forget>words from that " +
+    "fact</forget> (add note=\"...\" for a project note). The page hides these tags, shows the person what was saved " +
+    "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
+    "from their next chat.",
+    "你可以为这个用户保存简短的信息，供他们以后的对话使用。要保存一条，就在回复的最后另起一行写上 " +
+    "<remember>素食者</remember>；如果是关于他们某个项目的，就写 <remember note=\"花园\">番茄种在二号床</remember>。" +
+    "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
+    "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测、已经保存过的内容，也不要保存健康、" +
+    "金钱、感情等私事（除非用户要求）；绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
+    "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是项目笔记，加上 note=\"...\"）。" +
+    "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
+    "保存的信息从用户的下一个对话开始生效。");
+}
+
+// Saving from a reply: the tags, applied once, shown with Undo.
+var MEM_TAG = /<(remember|forget)(?:\s+note\s*=\s*["“]([^"”]*)["”])?\s*>([\s\S]*?)<\/\1\s*>/gi;
+function memStrip(s, live) {
+  // what the person sees: the reply without its memory tags (or one still being written)
+  s = String(s || "");
+  var had = false;
+  s = s.replace(MEM_TAG, function () { had = true; return ""; });
+  var open = s.search(/<(remember|forget)\b/i);
+  if (open >= 0) { s = s.slice(0, open); had = true; }
+  if (live) {
+    var lt = s.lastIndexOf("<"), tail = lt >= 0 ? s.slice(lt + 1).toLowerCase() : null;
+    if (tail !== null && tail.length < 9 && ("remember".indexOf(tail) === 0 || "forget".indexOf(tail) === 0)) {
+      s = s.slice(0, lt); had = true;
+    }
+  }
+  return had ? s.replace(/\s+$/, "") : s;
+}
+function memFindNote(name) {
+  var slug = slugify(name), low = String(name || "").trim().toLowerCase();
+  return S.mem.notes.find(function (n) { return n.slug === slug; }) ||
+         S.mem.notes.find(function (n) { return n.title.toLowerCase() === low; }) || null;
+}
+function memNorm(line) { return String(line || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+function memHas(text, fact) {
+  // the same rule as the plugin and the home base: "- fact" already a line, ignoring case and spacing
+  return String(text || "").split("\n").some(function (l) { return memNorm(l) === memNorm("- " + fact); });
+}
+async function memSaveFact(fact, note) {
+  memCheck(fact, 500);
+  if (S.home.url) {
+    if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+    var r = (await hbFetch("POST", "/api/memory/save", {fact: fact, note: note || ""})).data;
+    await memLoad();
+    return r;
+  }
+  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (!note) {
+    var cur = (S.mem.profile || "").trim();
+    if (memHas(cur, fact)) return {ok: true, already: true};
+    var next = (cur ? cur + "\n" : "") + "- " + fact;
+    if (next.length > MEM_PROFILE_MAX) return {ok: false, full: "profile"};
+    await memSetProfile(next);
+    return {ok: true};
+  }
+  var n = memFindNote(note) || {title: note, text: ""};
+  if (memHas(n.text, fact)) return {ok: true, already: true};
+  var text = (n.text ? n.text.trim() + "\n" : "") + "- " + fact;
+  if (text.length > MEM_NOTE_MAX) return {ok: false, full: n.title};
+  await memPutNote(n.title, text);
+  return {ok: true};
+}
+async function memForgetFact(match, note) {
+  var m = String(match || "").trim().toLowerCase();
+  if (m && Array.from(m).length < (/[　-鿿가-힯]/.test(m) ? 2 : 3)) return {removed: 0};
+  if (S.home.url) {
+    if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+    var r = (await hbFetch("POST", "/api/memory/forget", {match: m, note: note || ""})).data;
+    await memLoad();
+    return r;
+  }
+  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (note) {
+    var n = memFindNote(note);
+    if (!n) return {removed: 0, missing: note};
+    if (!m) { await memDeleteNote(n.slug); return {removed: 1, deleted: n.title, text: n.text}; }
+    var nl = n.text.split("\n"), ngone = nl.filter(function (l) { return l.toLowerCase().indexOf(m) >= 0; });
+    if (ngone.length) await memPutNote(n.title, nl.filter(function (l) { return ngone.indexOf(l) < 0; }).join("\n"));
+    return {removed: ngone.length, lines: ngone};
+  }
+  if (!m) return {removed: 0};
+  var pl = (S.mem.profile || "").split("\n"), pgone = pl.filter(function (l) { return l.toLowerCase().indexOf(m) >= 0; });
+  if (pgone.length) await memSetProfile(pl.filter(function (l) { return pgone.indexOf(l) < 0; }).join("\n"));
+  return {removed: pgone.length, lines: pgone};
+}
+async function memApply(conv, msg) {
+  // once, when a reply has finished on this device
+  if (msg.memOps || !conv.memory || !conv.memory.save || !memoryOn()) return;
+  var ops = [], saves = 0, forgets = 0, re = new RegExp(MEM_TAG.source, "gi"), t;
+  while ((t = re.exec(msg.content || ""))) {
+    var op = t[1].toLowerCase(), text = t[3].replace(/\s+/g, " ").trim(),
+        note = (t[2] || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (op === "remember" && text && saves++ < 2) ops.push({op: op, text: text, note: note});
+    if (op === "forget" && (text || note) && forgets++ < 2) ops.push({op: op, text: text, note: note});
+  }
+  if (!ops.length) return;
+  msg.memOps = ops;                         // claimed at once, so it is never applied twice
+  if (conv === S.cur) paint(msg);
+  for (var i = 0; i < ops.length; i++) {
+    var o = ops[i];
+    try {
+      var r = o.op === "remember" ? await memSaveFact(o.text, o.note) : await memForgetFact(o.text, o.note);
+      if (o.op === "remember") {
+        if (r.ok) { o.done = true; if (r.already) o.already = true; } else o.full = r.full || "profile";
+      } else {
+        o.done = true; o.removed = r.removed || 0;
+        if (r.missing) o.missing = true;
+        if (r.deleted) { o.deleted = r.deleted; o.restore = r.text || ""; }
+        if (r.lines && r.lines.length) o.lines = r.lines;
+      }
+    } catch (e) { o.error = homeErrText(e); }
+  }
+  conv.updated = Date.now();
+  saveConvs();
+  renderMemChip();
+  if (conv === S.cur) paint(msg);
+}
+async function memUndo(o) {
+  await memLoad();
+  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (o.op === "remember") {
+    var want = "- " + o.text;
+    if (o.note) {
+      var n = memFindNote(o.note);
+      if (!n) return;
+      var keep = n.text.split("\n").filter(function (l) { return memNorm(l) !== memNorm(want); }).join("\n").trim();
+      if (keep) await memPutNote(n.title, keep); else await memDeleteNote(n.slug);
+    } else {
+      await memSetProfile((S.mem.profile || "").split("\n")
+        .filter(function (l) { return memNorm(l) !== memNorm(want); }).join("\n"));
+    }
+    return;
+  }
+  if (o.deleted) { await memPutNote(o.deleted, o.restore || ""); return; }
+  var back = (o.lines || []).filter(function (l) { return l.trim(); });
+  if (o.note) {
+    var nn = memFindNote(o.note) || {title: o.note, text: ""};
+    var add = back.filter(function (l) { return !memHas(nn.text, l.replace(/^-\s*/, "")); });
+    await memPutNote(nn.title, (nn.text.trim() + "\n" + add.join("\n")).trim());
+  } else {
+    var cur = (S.mem.profile || "").trim();
+    var addp = back.filter(function (l) { return !memHas(cur, l.replace(/^-\s*/, "")); });
+    await memSetProfile((cur + "\n" + addp.join("\n")).trim());
+  }
+}
+function memOpsHTML(m) {
+  if (!m.memOps || !m.memOps.length) return "";
+  return '<div class="mem-ops">' + m.memOps.map(function (o, i) {
+    var where = o.note ? L('the note "' + o.note + '"', "笔记“" + o.note + "”") : L("your profile", "你的个人资料");
+    var what = "“" + esc(o.text || o.note) + "”", line, undo = false;
+    if (o.undone) line = L("Undone: ", "已撤销：") + what;
+    else if (o.error) line = esc(L("Not changed in memory: ", "记忆没有改动：") + o.error);
+    else if (o.op === "remember") {
+      if (!o.done && !o.full) line = esc(L("Saving to memory…", "正在保存到记忆…"));
+      else if (o.full) line = esc(L("Not saved, " + where + " is full (Settings → Memory): ", "没有保存，" + where + "已满（设置 → 记忆）：")) + what;
+      else if (o.already) line = esc(L("Already in " + where + ": ", "已经在" + where + "里了：")) + what;
+      else { line = esc(L("Saved to " + where + ": ", "已保存到" + where + "：")) + what; undo = true; }
+    } else {
+      if (!o.done) line = esc(L("Updating memory…", "正在更新记忆…"));
+      else if (o.missing) line = esc(L("There is no note called ", "没有名为这个的笔记：")) + what;
+      else if (o.deleted) { line = esc(L("Deleted the note ", "已删除笔记")) + "“" + esc(o.deleted) + "”"; undo = true; }
+      else if (!o.removed) line = esc(L("Nothing in memory matched ", "记忆里没有匹配的内容：")) + what;
+      else {
+        line = esc(L("Removed from " + where + ": ", "已从" + where + "中删除：")) +
+          (o.lines ? o.lines.map(function (l) { return "“" + esc(l.replace(/^-\s*/, "")) + "”"; }).join(", ") : what);
+        undo = !!o.lines;
+      }
+    }
+    return '<div class="mem-op">' + line + (undo ? ' <button type="button" class="linkish mem-undo" data-i="' + i + '">' +
+      esc(L("Undo", "撤销")) + "</button>" : "") + "</div>";
+  }).join("") + "</div>";
 }
 
 // ---------------------------------------------------------------- home base
@@ -293,12 +483,17 @@ function cleanHomeUrl(u) {
 async function hbFetch(method, path, body) {
   // asked with the key's hash: the key itself goes only to the host
   var r = await fetch(S.home.url + path, {method: method, cache: "no-store",
-    headers: {"Authorization": "Bearer " + S.hash, "Content-Type": "application/json"},
+    headers: {"Authorization": "Bearer " + S.homeToken, "Content-Type": "application/json"},
     body: body === undefined ? undefined : JSON.stringify(body)});
   var data = null;
   try { data = await r.json(); } catch (e) {}
-  if (r.status === 401) throw bErr("This home base did not accept your key: it belongs to someone else.",
-                                   "这个家庭基地不接受你的密钥：它属于别人。");
+  if (r.status === 401 && data && data.update) throw bErr("Your home base needs this page's latest version: reload the page.",
+                                                         "你的家庭基地需要这个页面的最新版本：请刷新页面。");
+  if (r.status === 401) throw bErr("This home base did not accept your key. If it is yours, update it: run " +
+                                   "mtplx-homebase-install.sh on it again.",
+                                   "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次 mtplx-homebase-install.sh。");
+  if (r.status === 429) throw bErr("Your home base locked out this device for 15 minutes after wrong keys.",
+                                   "因为多次密钥错误，你的家庭基地暂时锁定了这台设备 15 分钟。");
   if (!r.ok && r.status !== 409) {
     var why = data && data.error ? ": " + data.error : "";
     throw bErr("Your home base answered " + r.status + why + ".", "家庭基地返回了 " + r.status + why + "。");
@@ -307,11 +502,11 @@ async function hbFetch(method, path, body) {
 }
 function homeErrText(e) {
   if (e && e.en) return L(e.en, e.zh);
-  if (isNetworkFailure(e)) return L("Could not reach your home base. Check that it is on, that this device is on your " +
-    "tailnet, and that the address looks like https://<computer>.<tailnet>.ts.net. In Chrome, also allow local network " +
-    "access for this site (the icon left of the address).",
-    "无法连接你的家庭基地。请确认它开着、这台设备在你的 Tailscale 网络里，并且地址形如 https://<电脑名>.<tailnet>.ts.net。" +
-    "如果用的是 Chrome，还需要允许这个网站访问本地网络（地址栏左边的图标）。");
+  if (isNetworkFailure(e)) return L("Could not reach your home base. Check that it is on and that the address looks like " +
+    "https://<computer>.<tailnet>.ts.net. Unless you made it public, this device must be on your tailnet (Tailscale on); " +
+    "in Chrome, also allow local network access for this site (the icon left of the address).",
+    "无法连接你的家庭基地。请确认它开着，并且地址形如 https://<电脑名>.<tailnet>.ts.net。除非你把它设成了公开，" +
+    "这台设备必须在你的 Tailscale 网络里（打开 Tailscale）；如果用的是 Chrome，还需要允许这个网站访问本地网络（地址栏左边的图标）。");
   return String((e && e.message) || e);
 }
 async function homeConnect(url) {
@@ -729,7 +924,7 @@ function agentHTML(m, live) {
       L("Used " + tools.length + " tool" + (tools.length > 1 ? "s" : ""), "已使用 " + tools.length + " 个工具") +
       '</summary><ul class="tool-list">' + tools.map(toolLi).join("") + "</ul></details>";
   }
-  if (m.content) h += '<div class="md">' + md(m.content) + "</div>";
+  if (m.content) h += '<div class="md">' + md(memStrip(m.content, live)) + "</div>";
   if (!live && a.files && a.files.length) h += filesHTML(m);
   return h;
 }
@@ -754,7 +949,7 @@ function msgHTML(m) {
       (live && !m.content ? L("Thinking… ", "思考中… ") + fmtDur(secs) : L("Thought for ", "思考了 ") + fmtDur(secs)) +
       '</summary><div class="think-body">' + esc(m.reasoning).replace(/\n/g, "<br>") + "</div></details>";
   }
-  if (m.content) h += '<div class="md">' + md(m.content) + "</div>";
+  if (m.content) h += '<div class="md">' + md(memStrip(m.content, live)) + "</div>";
   if (!live && m.status === "interrupted" && liveElsewhere(S.cur, m)) {
     h += '<div class="waiting"><span class="dot pulse"></span> ' +
       esc(L("Being written on your other device…", "正在你的另一台设备上生成…")) + "</div>";
@@ -766,6 +961,7 @@ function msgHTML(m) {
   }
   }
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
+  h += memOpsHTML(m);
   h += memUsedHTML(m);
   if (!live) {
     var model = S.byId[m.model], bits = [];
@@ -796,6 +992,7 @@ function memUsedHTML(m) {
   if (!c || !c.memory || m.role !== "assistant") return "";
   if (c.messages.find(function (x) { return x.role === "assistant"; }) !== m) return "";
   var items = [], count = (c.memory.profile ? 1 : 0) + (c.memory.notes || []).length;
+  if (!count) return "";
   if (c.memory.profile) items.push("<li>" + esc(L("Your profile", "你的个人资料")) +
     ' <button type="button" class="linkish mem-edit">' + esc(L("Edit", "编辑")) + "</button></li>");
   (c.memory.notes || []).forEach(function (n) {
@@ -1111,7 +1308,10 @@ function endReply(conv, msg, status, error) {
   saveConvs();
   if (conv === S.cur) { paint(msg); setBusyUI(); }
   renderList();
-  if (status === "done") setTimeout(function () { maybeCompact(conv); }, 0);
+  if (status === "done") {
+    memApply(conv, msg).catch(function () {});
+    setTimeout(function () { maybeCompact(conv); }, 0);
+  }
 }
 
 async function runReply(conv, msg) {
@@ -1398,6 +1598,8 @@ async function start(key) {
   await loadModels();
   await loadAgentInfo();
   S.hash = await sha256hex(key);
+  // the home base's own code: not S.hash, which the host stores for every key
+  S.homeToken = await sha256hex("mtplx-home:" + key);
   S.tag = S.hash.slice(0, 16);
   S.convs = loadJSON(localStorage, convKey(), []);
   S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false},
@@ -1426,7 +1628,7 @@ function resumeAgent() {
 function signOut(en, zh) {
   if (S.busy) stop();
   clearTimeout(S.home.timer);
-  S.key = ""; S.hash = ""; S.convs = []; S.cur = null;
+  S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null;
   S.mem = {profile: "", notes: [], ok: false, error: ""};
   S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e) {}
@@ -1552,7 +1754,15 @@ $("#msgs").addEventListener("click", function (ev) {
     var m = S.cur && S.cur.messages.find(function (x) { return x.id === id; });
     if (!m) return;
     if (t.closest(".retry-msg")) retry(id);
-    else navigator.clipboard.writeText(m.content).then(function () { toast(L("Copied.", "已复制。")); });
+    else navigator.clipboard.writeText(memStrip(m.content)).then(function () { toast(L("Copied.", "已复制。")); });
+  } else if (t.closest(".mem-undo")) {
+    var um = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    var uo = um && um.memOps && um.memOps[+t.closest(".mem-undo").dataset.i];
+    if (!uo || uo.undone) return;
+    t.disabled = true;
+    memUndo(uo).then(function () {
+      uo.undone = true; S.cur.updated = Date.now(); saveConvs(); paint(um); renderMemChip();
+    }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
   }
 });
 $("#menu").addEventListener("click", openSide);
@@ -1743,14 +1953,28 @@ function renderMemChip() {
   var b = $("#mem-chip"), has = S.mem.ok && ((S.mem.profile || "").trim() || S.mem.notes.length);
   b.hidden = !has && !memoryOn();
   b.setAttribute("aria-pressed", memoryOn() ? "true" : "false");
-  b.title = memoryOn() ? L("Memory on: new chats start with what you saved", "记忆已开启：新对话会带上你保存的内容")
-                       : L("Memory off: new chats start fresh", "记忆已关闭：新对话从零开始");
+  b.title = !memoryOn() ? L("Memory off: new chats start fresh", "记忆已关闭：新对话从零开始")
+    : S.home.url ? L("Memory on: new chats start with what you saved (kept on your home base)",
+                     "记忆已开启：新对话会带上你保存的内容（保存在家庭基地上）")
+    : L("Memory on: new chats start with what you saved (kept only in this browser)",
+        "记忆已开启：新对话会带上你保存的内容（只保存在这个浏览器里）");
 }
+var MEM_LOCAL_NOTE = function () {
+  return L("Kept only in this browser. Your other devices don't see it, and it is lost if this browser's data for " +
+           "this site is cleared (Safari also clears it after about 7 days without a visit). A home base keeps it " +
+           "for all your devices.",
+           "只保存在这个浏览器里。你的其他设备看不到它；如果清除了这个浏览器里这个网站的数据，它就会丢失" +
+           "（Safari 在大约 7 天没有访问后也会清除它）。家庭基地可以让你的所有设备共用它。");
+};
 function renderMemCount() {
   $("#mem-count").textContent = "(" + $("#mem-profile").value.length + " / " + MEM_PROFILE_MAX + ")";
 }
 function renderMemory() {
   $("#mem-on").checked = memoryOn();
+  var where = $("#mem-where");
+  where.textContent = S.home.url ? L("Kept on your home base, so every device you connect to it shares it.",
+                                     "保存在你的家庭基地上，所有连接它的设备都共用它。") : MEM_LOCAL_NOTE();
+  where.className = "small mem-where" + (S.home.url ? "" : " warn");
   var box = $("#mem-profile");
   if (!S.memDirty) box.value = S.mem.profile || "";   // never overwrite what the person is typing
   box.disabled = !S.mem.ok;
@@ -1798,8 +2022,10 @@ async function renderSchedules() {
 }
 $("#mem-chip").addEventListener("click", function () {
   S.settings.memory = !memoryOn(); saveSettings(); renderMemChip();
-  toast(memoryOn() ? L("Memory on: new chats start with what you saved.", "记忆已开启：新对话会带上你保存的内容。")
-                   : L("Memory off: new chats start fresh.", "记忆已关闭：新对话从零开始。"));
+  toast(!memoryOn() ? L("Memory off: new chats start fresh.", "记忆已关闭：新对话从零开始。")
+    : S.home.url ? L("Memory on: new chats start with what you saved.", "记忆已开启：新对话会带上你保存的内容。")
+    : L("Memory on. It is kept only in this browser; a home base keeps it for all your devices.",
+        "记忆已开启。它只保存在这个浏览器里；家庭基地可以让你的所有设备共用它。"));
 });
 $("#mem-on").addEventListener("change", function () { S.settings.memory = this.checked; saveSettings(); renderMemChip(); });
 $("#mem-profile").addEventListener("input", function () { S.memDirty = true; renderMemCount(); });

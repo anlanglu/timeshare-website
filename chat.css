@@ -212,6 +212,10 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .mem-used > summary { cursor: pointer; }
 .mem-used ul { margin: 0.3rem 0 0 1.1rem; }
 .mem-used li { margin: 0.15rem 0; }
+.mem-ops { margin-top: 0.45rem; font-size: 0.82rem; color: var(--text2); overflow-wrap: anywhere; }
+.mem-op { margin: 0.15rem 0; }
+.mem-where { margin: 0.35rem 0 0.6rem; color: var(--text2); }
+.mem-where.warn { color: var(--warn); }
 
 /* ---- phones ---- */
 @media (max-width: 760px) {
