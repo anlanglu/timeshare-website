@@ -1784,9 +1784,11 @@ $("#scrim").addEventListener("click", closeSide);
 $("#sign-out").addEventListener("click", function () { signOut(); });
 async function renderConnections() {
   var box = $("#connections"), list = $("#conn-list"), r;
-  try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); } catch (e) { box.hidden = true; return; }
+  try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); }
+  catch (e) { box.hidden = true; document.querySelector('.settings-tabs [data-tab="tools"]').hidden = true; return; }
   var d = r.ok ? await r.json() : {allowed: false};
   box.hidden = !d.allowed;
+  document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !d.allowed;
   if (!d.allowed) return;
   S.presets = d.presets || [];
   $("#conn-presets").innerHTML = S.presets.length ? esc(L("Quick fill: ", "快速填入：")) + S.presets.map(function (p, i) {
@@ -2088,8 +2090,28 @@ $("#sched-add-btn").addEventListener("click", async function () {
   renderSchedules();
 });
 
+// Settings tabs: Chat, Memory, Home base, Tools (only for keys that may use tools)
+function settingsTab(name) {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".settings-tabs [data-tab]"));
+  var want = tabs.find(function (b) { return b.dataset.tab === name && !b.hidden; }) ? name : "chat";
+  tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === want ? "true" : "false"); });
+  document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.dataset.panel === want); });
+  try { sessionStorage.setItem("mtplx.chat.tab", want); } catch (e) {}
+}
+document.querySelector(".settings-tabs").addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-tab]");
+  if (b) settingsTab(b.dataset.tab);
+});
 $("#open-settings").addEventListener("click", function () {
-  renderConnections();
+  // reopen on the tab used last; Tools appears once the key's tool access is known
+  var last = "chat";
+  try { last = sessionStorage.getItem("mtplx.chat.tab") || "chat"; } catch (e) {}
+  settingsTab(last);
+  renderConnections().then(function () {
+    var cur = document.querySelector('.settings-tabs [aria-selected="true"]');
+    var tab = cur ? cur.dataset.tab : "chat";
+    settingsTab(last === "tools" && tab === "chat" ? "tools" : tab);
+  });
   renderMemory(); renderHome();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";

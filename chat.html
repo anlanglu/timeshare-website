@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261210a">
+<link rel="stylesheet" href="chat.css?v=20261210b">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -101,6 +101,13 @@
 <dialog id="settings" class="settings">
   <form method="dialog" class="settings-body">
     <h2 data-en="Settings" data-zh="设置">Settings</h2>
+    <div class="settings-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="chat" aria-selected="true" data-en="Chat" data-zh="对话">Chat</button>
+      <button type="button" role="tab" data-tab="memory" aria-selected="false" data-en="Memory" data-zh="记忆">Memory</button>
+      <button type="button" role="tab" data-tab="home" aria-selected="false" data-en="Home base" data-zh="家庭基地">Home base</button>
+      <button type="button" role="tab" data-tab="tools" aria-selected="false" hidden data-en="Tools" data-zh="工具">Tools</button>
+    </div>
+    <section class="tab-panel active" data-panel="chat" role="tabpanel">
     <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
     <textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
               data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea>
@@ -113,8 +120,9 @@
       <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
       <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
     </select>
+    </section>
+    <section class="tab-panel" data-panel="memory" role="tabpanel">
     <div id="mem-box" class="connections mem-box">
-      <h3 data-en="Memory" data-zh="记忆">Memory</h3>
       <p class="muted small" data-en="What the models should know about you when a new chat starts. It stays in this browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type." data-zh="新对话开始时，模型应该了解的关于你的信息。它保存在这个浏览器里；如果你添加了家庭基地，就保存在家庭基地上。主机从不保存它：它只会出现在对话请求里，和你输入的其他内容一样。">What the models should know about you when a new chat starts. It stays in this
       browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type.</p>
       <label class="check"><input type="checkbox" id="mem-on"><span data-lang="en">Use memory in new chats</span><span data-lang="zh">在新对话中使用记忆</span></label>
@@ -125,8 +133,9 @@
       the memory it started with, so the host can keep reusing its cache.</p>
       <p class="chat-error" id="mem-error" hidden></p>
     </div>
+    </section>
+    <section class="tab-panel" data-panel="home" role="tabpanel">
     <div id="home-box" class="connections home-box">
-      <h3 data-en="Home base" data-zh="家庭基地">Home base</h3>
       <p class="muted small" data-en="Optional: an always-on computer of yours, on your own Tailscale, that keeps your memory, chats and schedules so all your devices share them. Chats still go straight to the shared host." data-zh="可选：一台你自己的、一直开着的电脑（在你自己的 Tailscale 网络里），保存你的记忆、对话和定时任务，让你的所有设备共用。对话仍然直接发送给共享主机。">Optional: an always-on computer of yours, on your own Tailscale, that keeps your
       memory, chats and schedules so all your devices share them. Chats still go straight to the shared host.</p>
       <p class="muted small"><span data-lang="en">Set one up with the separate home base installer: <a href="index.html#setup">Client Setup, step 6</a>.</span><span data-lang="zh">用单独的家庭基地安装脚本来设置：见<a href="index.html#setup">客户端设置第 6 步</a>。</span></p>
@@ -154,6 +163,8 @@
         </details>
       </div>
     </div>
+    </section>
+    <section class="tab-panel" data-panel="tools" role="tabpanel">
     <div id="connections" class="connections" hidden>
       <h3 data-en="Connected MCP servers" data-zh="已连接的 MCP 服务器">Connected MCP servers</h3>
       <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”后，智能体可以额外使用的工具。每个服务器都用你的密钥加密：其他人既用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
@@ -196,6 +207,7 @@
         <button type="button" id="conn-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
       </details>
     </div>
+    </section>
     <div class="settings-actions">
       <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats" data-zh="删除全部对话">Delete all chats</button>
       <button class="btn primary small" value="close" data-en="Done" data-zh="完成">Done</button>
@@ -204,6 +216,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261210d"></script>
+<script src="chat.js?v=20261210e"></script>
 </body>
 </html>
