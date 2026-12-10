@@ -291,19 +291,22 @@ function memSnapshot(firstText) {
 function MEM_HOWTO() {
   return L("You can save short facts about this person for their future chats. To save one, end your reply with " +
     "a line like <remember>Vegetarian</remember>, or <remember note=\"Garden\">Tomatoes are in bed 2</remember> for " +
-    "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
+    "one of their projects. Save when they ask you to remember something, and also on your own when they tell you " +
     "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
-    "project and its key decisions. Do not save one-off requests, guesses, things already saved, or private matters " +
-    "such as health, money or relationships unless they ask; never passwords, keys or other secrets. At most 2 per " +
+    "project and its key decisions. Only save what the person told you themselves in this chat, never what you looked " +
+    "up or found with tools (accounts, files, web pages). Do not save one-off requests, guesses, things already saved, " +
+    "or private matters such as health, money, investments or relationships unless they ask; never passwords, keys or " +
+    "other secrets. At most 2 per " +
     "reply, each one short. When they ask you to forget something, end your reply with <forget>words from that " +
     "fact</forget> (add note=\"...\" for a project note). The page hides these tags, shows the person what was saved " +
     "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
     "from their next chat.",
     "你可以为这个用户保存简短的信息，供他们以后的对话使用。要保存一条，就在回复的最后另起一行写上 " +
     "<remember>素食者</remember>；如果是关于他们某个项目的，就写 <remember note=\"花园\">番茄种在二号床</remember>。" +
-    "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
-    "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测、已经保存过的内容，也不要保存健康、" +
-    "金钱、感情等私事（除非用户要求）；绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
+    "当用户请你记住某件事时保存；另外，当用户告诉你长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
+    "希望你怎样回答，或者某个正在进行的项目及其关键决定。只保存用户在这个对话里亲口告诉你的内容，绝不保存你用工具查到或找到的" +
+    "信息（账户、文件、网页）。不要保存一次性的请求、猜测、已经保存过的内容，也不要保存健康、金钱、投资、感情等私事（除非用户要求）；" +
+    "绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
     "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是项目笔记，加上 note=\"...\"）。" +
     "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
     "保存的信息从用户的下一个对话开始生效。");
@@ -526,18 +529,47 @@ async function homeConnect(url) {
   if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); }
 }
 async function memMoveUp() {
-  // first connection: memory kept in this browser moves to the home base if it has none yet
+  // When this browser connects: the memory kept in it is added to the home base (lines the
+  // home base already has are skipped), then this browser's copy is put aside, so memory
+  // lives only on the home base from now on (a fact removed there never comes back from here).
   var l = loadJSON(localStorage, memKey(), null);
   if (!l || (!(l.profile || "").trim() && !(l.notes || []).length)) return;
   try {
-    var r = (await hbFetch("GET", "/api/memory")).data;
-    if ((r.profile || "").trim() || (r.notes || []).length) return;
-    if ((l.profile || "").trim()) await hbFetch("PUT", "/api/memory/profile", {text: l.profile});
-    for (var i = 0; i < (l.notes || []).length; i++) {
-      var n = l.notes[i];
-      await hbFetch("PUT", "/api/memory/notes/" + encodeURIComponent(n.slug), {title: n.title, text: n.text});
+    var r = (await hbFetch("GET", "/api/memory")).data, moved = 0, left = 0;
+    function missing(have, text) {
+      return String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean)
+        .filter(function (line) { return !String(have || "").split("\n").some(function (x) { return memNorm(x) === memNorm(line); }); });
     }
-    toast(L("Your memory moved from this browser to your home base.", "你的记忆已从这个浏览器移到家庭基地上。"));
+    function grow(base, lines, max) {
+      lines.forEach(function (line) {
+        var t = (base ? base + "\n" : "") + line;
+        if (t.length <= max) { base = t; moved++; } else left++;
+      });
+      return base;
+    }
+    var rp = (r.profile || "").trim(), addp = missing(rp, l.profile);
+    if (addp.length) {
+      var np = grow(rp, addp, MEM_PROFILE_MAX);
+      if (np !== rp) await hbFetch("PUT", "/api/memory/profile", {text: np});
+    }
+    var notes = l.notes || [];
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i], low = String(n.title || "").trim().toLowerCase();
+      var rn = (r.notes || []).find(function (x) { return x.slug === n.slug; }) ||
+               (r.notes || []).find(function (x) { return x.title.toLowerCase() === low; });
+      var base = rn ? (rn.text || "").trim() : "", add = missing(base, n.text);
+      if (!add.length) continue;
+      var nt = grow(base, add, MEM_NOTE_MAX);
+      if (nt !== base) await hbFetch("PUT", "/api/memory/notes/" + encodeURIComponent(rn ? rn.slug : n.slug),
+                                     {title: rn ? rn.title : n.title, text: nt});
+    }
+    if (left) {
+      toast(L("Some of this browser's memory did not fit on your home base (it is full); it stays in this browser.",
+              "这个浏览器里的部分记忆放不进家庭基地（已满），仍保存在这个浏览器里。"));
+      return;
+    }
+    try { localStorage.setItem(memKey() + ".moved", JSON.stringify(l)); localStorage.removeItem(memKey()); } catch (e) {}
+    if (moved) toast(L("Your memory from this browser was added to your home base.", "这个浏览器里的记忆已加到你的家庭基地上。"));
   } catch (e) {}
 }
 async function homeGetChat(id) {
