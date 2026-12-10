@@ -52,7 +52,8 @@ lives in `~/repos/mtplx-host`.
   With a home base, the model can also add and remove schedules from a chat: it ends its
   reply with a `<schedule …>` or `<unschedule>` tag, which the page hides, applies on the home
   base and shows with Undo (see "Schedules" in the header of `chat.js`). Without one it is
-  told it cannot schedule.
+  told it cannot schedule. Each schedule's results go to a chat the person picks in Settings
+  (one made from a chat picks that chat), or a new chat each run.
   With a home base, a device can also get a notification when a schedule finishes (Web
   Push): `chat-sw.js` is the service worker that shows it (no fetch handler, so the site
   loads as before) and `chat.webmanifest` lets an iPhone add the page to its Home Screen,

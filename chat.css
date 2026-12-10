@@ -235,6 +235,15 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .push-box p:empty { display: none; }
 .push-box #push-test { margin: 0.2rem 0 0 1.6rem; }
 .note-snip { display: block; color: var(--text2); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sched-to { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.3rem; font-size: 0.82rem; color: var(--text2); }
+.sched-to > span { flex: none; }
+.sched-to > select { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 0.25rem 0.45rem; }
+.msg.user.sched-run .bubble { background: transparent; border-style: dashed; }
+.sched-head { font-size: 0.85rem; color: var(--text2); }
+.sched-head b { color: var(--text); font-weight: 600; }
+.sched-task { margin-top: 0.25rem; font-size: 0.85rem; }
+.sched-task > summary { cursor: pointer; color: var(--text2); }
+.sched-task .text { margin-top: 0.3rem; }
 .mem-used { margin-top: 0.45rem; font-size: 0.82rem; color: var(--text2); }
 .mem-used > summary { cursor: pointer; }
 .mem-used ul { margin: 0.3rem 0 0 1.1rem; }

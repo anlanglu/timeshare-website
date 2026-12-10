@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261210e">
+<link rel="stylesheet" href="chat.css?v=20261210f">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -148,8 +148,8 @@
       <p class="small home-state" id="home-state"></p>
       <div id="sched-box" class="sched-box" hidden>
         <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
-        <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up as a chat." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会显示为一个对话。">They run on your home base at any hour (in its local time), in the host's
-        background queue, so they never make a chat wait. Each result shows up as a chat.</p>
+        <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会出现在一个对话里：每次一个新对话，或者你选定的对话。">They run on your home base at any hour (in its local time), in the host's
+        background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick.</p>
         <div id="push-box" class="push-box">
           <label class="check"><input type="checkbox" id="push-on"><span data-lang="en">Notify this device when a schedule finishes</span><span data-lang="zh">定时任务完成时通知这台设备</span></label>
           <p class="small muted" id="push-state"></p>
@@ -166,6 +166,10 @@
           <textarea id="sched-task" rows="3" maxlength="20000" placeholder="For example: Summarise this week's news about home batteries."
                     data-en-ph="For example: Summarise this week's news about home batteries." data-zh-ph="例如：总结本周关于家用电池的新闻。"></textarea>
           <label class="check"><input type="checkbox" id="sched-tools"><span data-lang="en">Use tools (web search, files, your connected servers)</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
+          <div id="sched-chat-wrap" hidden>
+            <label for="sched-chat-new" data-en="Results go to" data-zh="结果发到">Results go to</label>
+            <select id="sched-chat-new"><option value="">A new chat each time</option></select>
+          </div>
           <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
         </details>
       </div>
@@ -223,6 +227,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261210j"></script>
+<script src="chat.js?v=20261210k"></script>
 </body>
 </html>
