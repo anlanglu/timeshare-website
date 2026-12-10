@@ -217,6 +217,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .mem-op { margin: 0.15rem 0; }
 .mem-where { margin: 0.35rem 0 0.6rem; color: var(--text2); }
 .mem-where.warn { color: var(--warn); }
+.mem-summary { margin: 0 0 0.4rem; color: var(--text); }
 
 /* ---- phones ---- */
 @media (max-width: 760px) {

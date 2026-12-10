@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261209c">
+<link rel="stylesheet" href="chat.css?v=20261210a">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -119,23 +119,10 @@
       browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type.</p>
       <label class="check"><input type="checkbox" id="mem-on"><span data-lang="en">Use memory in new chats</span><span data-lang="zh">在新对话中使用记忆</span></label>
       <p class="small mem-where" id="mem-where"></p>
-      <label for="mem-profile"><span data-lang="en">About you</span><span data-lang="zh">关于你</span> <span class="muted" id="mem-count"></span></label>
-      <textarea id="mem-profile" rows="4" maxlength="1600" placeholder="For example: I'm a nurse in Seattle. Answer briefly. I'm learning Python."
-                data-en-ph="For example: I'm a nurse in Seattle. Answer briefly. I'm learning Python." data-zh-ph="例如：我是西雅图的一名护士。回答简短一些。我在学 Python。"></textarea>
-      <p class="muted small" data-en="Used in every new chat while memory is on. The model also saves what it learns about you, or what you ask it to remember; each save shows under its reply, with Undo. A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh="开启记忆后，每个新对话都会用到它。模型也会保存它了解到的关于你的信息，或者你请它记住的内容；每次保存都会显示在它的回复下面，可以撤销。每个对话会一直使用它开始时的记忆，这样主机可以继续复用缓存。">Used in every new chat while memory is on. The model also saves what it learns
-      about you, or what you ask it to remember; each save shows under its reply, with Undo. A chat keeps the
-      memory it started with, so the host can keep reusing its cache.</p>
-      <div id="mem-notes"></div>
-      <details id="mem-add" class="conn-add">
-        <summary data-en="Add a project note" data-zh="添加项目笔记">Add a project note</summary>
-        <label for="mem-title" data-en="Name" data-zh="名称">Name</label>
-        <input id="mem-title" maxlength="80" placeholder="for example: Garden" data-en-ph="for example: Garden" data-zh-ph="例如：花园">
-        <label for="mem-text" data-en="Facts" data-zh="内容">Facts</label>
-        <textarea id="mem-text" rows="3" maxlength="4000" placeholder="- Raised beds; tomatoes in bed 2"
-                  data-en-ph="- Raised beds; tomatoes in bed 2" data-zh-ph="- 用的是高床；二号床种番茄"></textarea>
-        <p class="muted small" data-en="A note joins a new chat only when the chat's first message is about it." data-zh="只有当新对话的第一条消息和某条笔记相关时，才会带上这条笔记。">A note joins a new chat only when the chat's first message is about it.</p>
-        <button type="button" id="mem-save-note" class="btn small primary" data-en="Save note" data-zh="保存笔记">Save note</button>
-      </details>
+      <p class="small mem-summary" id="mem-summary"></p>
+      <p class="muted small" data-en="Memory is handled in the chat: the model saves what it learns about you, or what you ask it to remember, and forgets what you ask it to. Each change shows under its reply, with Undo. A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh="记忆在对话中管理：模型会保存它了解到的关于你的信息，或者你请它记住的内容，也会按你的要求忘掉内容。每次改动都会显示在它的回复下面，可以撤销。每个对话会一直使用它开始时的记忆，这样主机可以继续复用缓存。">Memory is handled in the chat: the model saves what it learns about you, or what you ask it to
+      remember, and forgets what you ask it to. Each change shows under its reply, with Undo. A chat keeps
+      the memory it started with, so the host can keep reusing its cache.</p>
       <p class="chat-error" id="mem-error" hidden></p>
     </div>
     <div id="home-box" class="connections home-box">
@@ -217,6 +204,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261210a"></script>
+<script src="chat.js?v=20261210d"></script>
 </body>
 </html>

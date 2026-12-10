@@ -291,21 +291,18 @@ function memSnapshot(firstText) {
 function MEM_HOWTO() {
   return L("You can save short facts about this person for their future chats. To save one, end your reply with " +
     "a line like <remember>Vegetarian</remember>, or <remember note=\"Garden\">Tomatoes are in bed 2</remember> for " +
-    "one of their projects. Save when they ask you to remember something, and also on your own when they tell you " +
+    "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
     "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
-    "project and its key decisions. Only save what the person told you themselves in this chat, never what you looked " +
-    "up or found with tools (accounts, files, web pages). Do not save one-off requests, guesses, things already saved, " +
-    "or private matters such as health, money, investments or relationships unless they ask; never passwords, keys or " +
-    "other secrets. At most 2 per " +
+    "project and its key decisions. Do not save one-off requests, guesses or things already saved; never passwords, " +
+    "keys or other secrets. At most 2 per " +
     "reply, each one short. When they ask you to forget something, end your reply with <forget>words from that " +
     "fact</forget> (add note=\"...\" for a project note). The page hides these tags, shows the person what was saved " +
     "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
     "from their next chat.",
     "你可以为这个用户保存简短的信息，供他们以后的对话使用。要保存一条，就在回复的最后另起一行写上 " +
     "<remember>素食者</remember>；如果是关于他们某个项目的，就写 <remember note=\"花园\">番茄种在二号床</remember>。" +
-    "当用户请你记住某件事时保存；另外，当用户告诉你长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
-    "希望你怎样回答，或者某个正在进行的项目及其关键决定。只保存用户在这个对话里亲口告诉你的内容，绝不保存你用工具查到或找到的" +
-    "信息（账户、文件、网页）。不要保存一次性的请求、猜测、已经保存过的内容，也不要保存健康、金钱、投资、感情等私事（除非用户要求）；" +
+    "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
+    "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测或已经保存过的内容；" +
     "绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
     "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是项目笔记，加上 note=\"...\"）。" +
     "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
@@ -1025,12 +1022,8 @@ function memUsedHTML(m) {
   if (c.messages.find(function (x) { return x.role === "assistant"; }) !== m) return "";
   var items = [], count = (c.memory.profile ? 1 : 0) + (c.memory.notes || []).length;
   if (!count) return "";
-  if (c.memory.profile) items.push("<li>" + esc(L("Your profile", "你的个人资料")) +
-    ' <button type="button" class="linkish mem-edit">' + esc(L("Edit", "编辑")) + "</button></li>");
-  (c.memory.notes || []).forEach(function (n) {
-    items.push("<li>" + esc(L("Note: ", "笔记：") + n.title) + ' <button type="button" class="linkish mem-forget" data-slug="' +
-      esc(n.slug) + '">' + esc(L("Remove from memory", "从记忆中删除")) + "</button></li>");
-  });
+  if (c.memory.profile) items.push("<li>" + esc(L("Your profile", "你的个人资料")) + "</li>");
+  (c.memory.notes || []).forEach(function (n) { items.push("<li>" + esc(L("Note: ", "笔记：") + n.title) + "</li>"); });
   return '<details class="mem-used"><summary>' +
     esc(L("Used " + count + (count > 1 ? " memories" : " memory"), "使用了 " + count + " 条记忆")) +
     "</summary><ul>" + items.join("") + "</ul></details>";
@@ -1767,17 +1760,6 @@ $("#msgs").addEventListener("click", function (ev) {
   } else if (t.closest(".file-img") || t.closest(".file-chip")) {
     var f = t.closest(".file-img") || t.closest(".file-chip");
     downloadFile(f.dataset.task, f.dataset.path);
-  } else if (t.closest(".mem-edit")) {
-    $("#open-settings").click();
-    setTimeout(function () { $("#mem-profile").focus(); }, 50);
-  } else if (t.closest(".mem-forget")) {
-    var slug = t.closest(".mem-forget").dataset.slug;
-    var n = S.mem.notes.find(function (x) { return x.slug === slug; });
-    if (!n) { toast(L("That note is no longer in your memory.", "这条笔记已经不在你的记忆里了。")); return; }
-    if (!confirm(L('Remove the note "' + n.title + '" from memory? This chat keeps what it started with; new chats will not use it.',
-                   "要从记忆中删除笔记“" + n.title + "”吗？这个对话会保留开始时的内容，以后的新对话不会再用到它。"))) return;
-    memDeleteNote(slug).then(function () { toast(L("Removed from memory.", "已从记忆中删除。")); renderMemChip(); },
-      function (e) { toast(L("Not removed: ", "没有删除：") + homeErrText(e)); });
   } else if (t.closest(".check-msg")) {
     var cm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     if (cm && !S.busy) pollAgent(S.cur, cm);
@@ -1998,29 +1980,20 @@ var MEM_LOCAL_NOTE = function () {
            "只保存在这个浏览器里。你的其他设备看不到它；如果清除了这个浏览器里这个网站的数据，它就会丢失" +
            "（Safari 在大约 7 天没有访问后也会清除它）。家庭基地可以让你的所有设备共用它。");
 };
-function renderMemCount() {
-  $("#mem-count").textContent = "(" + $("#mem-profile").value.length + " / " + MEM_PROFILE_MAX + ")";
-}
 function renderMemory() {
   $("#mem-on").checked = memoryOn();
   var where = $("#mem-where");
   where.textContent = S.home.url ? L("Kept on your home base, so every device you connect to it shares it.",
                                      "保存在你的家庭基地上，所有连接它的设备都共用它。") : MEM_LOCAL_NOTE();
   where.className = "small mem-where" + (S.home.url ? "" : " warn");
-  var box = $("#mem-profile");
-  if (!S.memDirty) box.value = S.mem.profile || "";   // never overwrite what the person is typing
-  box.disabled = !S.mem.ok;
-  renderMemCount();
+  var n = S.mem.notes.length, chars = (S.mem.profile || "").length;
+  $("#mem-summary").textContent = !S.mem.ok ? "" : !chars && !n
+    ? L("Nothing saved yet.", "还没有保存任何内容。")
+    : L("Saved: your profile (" + chars.toLocaleString() + " of " + MEM_PROFILE_MAX.toLocaleString() + " characters)" +
+        (n ? " and " + n + " project note" + (n > 1 ? "s" : "") : "") + ".",
+        "已保存：个人资料（" + chars + " / " + MEM_PROFILE_MAX + " 个字符）" + (n ? "和 " + n + " 条项目笔记" : "") + "。");
   var err = $("#mem-error");
   err.hidden = !S.mem.error; err.textContent = S.mem.error || "";
-  $("#mem-notes").innerHTML = S.mem.notes.map(function (n) {
-    var first = (n.text || "").split("\n").find(function (l) { return l.trim(); }) || "";
-    return '<div class="conn" data-slug="' + esc(n.slug) + '"><div class="conn-main"><b>' + esc(n.title) + "</b>" +
-      '<span class="note-snip">' + esc(first) + "</span></div>" +
-      '<button type="button" class="linkish" data-act="note-edit">' + esc(L("Edit", "编辑")) + "</button>" +
-      '<button type="button" class="linkish" data-act="note-del">' + esc(L("Remove", "删除")) + "</button></div>";
-  }).join("");
-  $("#mem-add").hidden = !S.mem.ok;
 }
 function renderHome() {
   var st = $("#home-state"), btn = $("#home-connect");
@@ -2060,32 +2033,6 @@ $("#mem-chip").addEventListener("click", function () {
         "记忆已开启。它只保存在这个浏览器里；家庭基地可以让你的所有设备共用它。"));
 });
 $("#mem-on").addEventListener("change", function () { S.settings.memory = this.checked; saveSettings(); renderMemChip(); });
-$("#mem-profile").addEventListener("input", function () { S.memDirty = true; renderMemCount(); });
-$("#mem-save-note").addEventListener("click", async function () {
-  var b = this;
-  b.disabled = true;
-  try {
-    await memPutNote($("#mem-title").value, $("#mem-text").value);
-    $("#mem-title").value = ""; $("#mem-text").value = ""; $("#mem-add").open = false;
-    toast(L("Saved. New chats about it will use this note.", "已保存。以后相关的新对话会用到这条笔记。"));
-  } catch (e) { toast(L("Not saved: ", "没有保存：") + homeErrText(e)); }
-  b.disabled = false;
-  renderMemory(); renderMemChip();
-});
-$("#mem-notes").addEventListener("click", async function (ev) {
-  var t = ev.target, row = t.closest("[data-slug]");
-  if (!row) return;
-  var note = S.mem.notes.find(function (n) { return n.slug === row.dataset.slug; });
-  if (!note) return;
-  if (t.dataset.act === "note-edit") {
-    $("#mem-title").value = note.title; $("#mem-text").value = note.text; $("#mem-add").open = true;
-    $("#mem-text").focus();
-  } else if (t.dataset.act === "note-del") {
-    if (!confirm(L('Remove the note "' + note.title + '" from memory?', "要从记忆中删除笔记“" + note.title + "”吗？"))) return;
-    try { await memDeleteNote(note.slug); } catch (e) { toast(L("Not removed: ", "没有删除：") + homeErrText(e)); }
-    renderMemory(); renderMemChip();
-  }
-});
 $("#home-connect").addEventListener("click", async function () {
   if (S.home.url) {
     // back to this browser; take a copy of the home base's memory along
@@ -2143,7 +2090,6 @@ $("#sched-add-btn").addEventListener("click", async function () {
 
 $("#open-settings").addEventListener("click", function () {
   renderConnections();
-  S.memDirty = false;
   renderMemory(); renderHome();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
@@ -2161,12 +2107,6 @@ $("#settings").addEventListener("close", function () {
   }
   S.settings.resume = $("#resume").checked;
   S.settings.minutes = +$("#minutes").value || 20; saveSettings();
-  var profile = $("#mem-profile").value;
-  S.memDirty = false;
-  if (S.mem.ok && profile.trim() !== (S.mem.profile || "").trim()) {
-    memSetProfile(profile).then(function () { renderMemChip(); toast(L("Profile saved. New chats will use it.", "个人资料已保存，新对话会用到它。")); },
-      function (e) { toast(L("Profile not saved: ", "个人资料没有保存：") + homeErrText(e)); });
-  }
 });
 $("#delete-all").addEventListener("click", function () {
   if (!confirm(homeOn() ? L("Delete every chat for this key, in this browser and on your home base?",
