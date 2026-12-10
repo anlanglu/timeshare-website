@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b1020">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title data-en="Chat · Lucky &amp; Sourdough" data-zh="聊天 · Lucky 与 Sourdough">Chat · Lucky &amp; Sourdough</title>
 <!--
   Chat with the host's models in the browser. Logic: chat.js (read its header for how
@@ -17,8 +17,9 @@
 -->
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261210b">
+<link rel="stylesheet" href="chat.css?v=20261210c">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -149,6 +150,12 @@
         <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
         <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up as a chat." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会显示为一个对话。">They run on your home base at any hour (in its local time), in the host's
         background queue, so they never make a chat wait. Each result shows up as a chat.</p>
+        <div id="push-box" class="push-box">
+          <label class="check"><input type="checkbox" id="push-on"><span data-lang="en">Notify this device when a schedule finishes</span><span data-lang="zh">定时任务完成时通知这台设备</span></label>
+          <p class="small muted" id="push-state"></p>
+          <p class="small" id="push-devices"></p>
+          <button type="button" id="push-test" class="linkish small" hidden data-en="Send a test notification" data-zh="发送一条测试通知">Send a test notification</button>
+        </div>
         <div id="sched-list"></div>
         <details id="sched-add" class="conn-add">
           <summary data-en="Add a schedule" data-zh="添加定时任务">Add a schedule</summary>
@@ -216,6 +223,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261210f"></script>
+<script src="chat.js?v=20261210g"></script>
 </body>
 </html>

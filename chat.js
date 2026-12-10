@@ -28,6 +28,11 @@
              saves each finished chat there, and marks a chat being written (conv.live) so
              another device can follow it. It works without one: everything falls back to
              this browser.
+   Notify    With a home base, a device can ask to be notified when a schedule finishes
+             (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
+             fetch handler) shows what the home base sends, and a tap opens the result's
+             chat (#chat=<id>). chat.webmanifest lets iPhones add the page to the Home
+             Screen, the only place Safari allows it.
    Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
              going" on (the default) each reply is a resumable chat (x-mtplx-resume): if the
              connection drops or a phone sleeps, the page retries with the same resume key
@@ -496,7 +501,9 @@ async function hbFetch(method, path, body) {
                                    "因为多次密钥错误，你的家庭基地暂时锁定了这台设备 15 分钟。");
   if (!r.ok && r.status !== 409) {
     var why = data && data.error ? ": " + data.error : "";
-    throw bErr("Your home base answered " + r.status + why + ".", "家庭基地返回了 " + r.status + why + "。");
+    var err = bErr("Your home base answered " + r.status + why + ".", "家庭基地返回了 " + r.status + why + "。");
+    err.status = r.status;
+    throw err;
   }
   return {status: r.status, data: data || {}};
 }
@@ -523,7 +530,7 @@ async function homeConnect(url) {
   if (S.home.ok) await memMoveUp();
   await memLoad();
   renderHome(); renderModels();
-  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); }
+  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); }
 }
 async function memMoveUp() {
   // When this browser connects: the memory kept in it is added to the home base (lines the
@@ -638,6 +645,7 @@ async function homeSync() {
     }
     if (S.home.error) { S.home.error = ""; renderHome(); }
     if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
+    pushOpenPending();
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
   finally { S.home.syncing = false; }
 }
@@ -1642,6 +1650,7 @@ async function start(key) {
   pollStatus();
   resumeAgent();
   S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
+  pushOpenPending();                     // opened from a notification, for a chat already here
   // memory and the home base load after the page is up, and never hold up sign-in
   if (S.home.url) homeConnect(S.home.url); else memLoad();
 }
@@ -2009,6 +2018,7 @@ function renderHome() {
     : L("Connecting…", "正在连接…");
   $("#sched-box").hidden = !homeOn();
   if (homeOn() && $("#settings").open) renderSchedules();
+  renderPush();
 }
 async function renderSchedules() {
   var list = $("#sched-list");
@@ -2028,6 +2038,185 @@ async function renderSchedules() {
     }).join("") : '<p class="muted small">' + esc(L("No schedules yet.", "还没有定时任务。")) + "</p>";
   } catch (e) { list.innerHTML = '<p class="chat-error">' + esc(homeErrText(e)) + "</p>"; }
 }
+
+// ---------------------------------------------------------------- notifications (Web Push, home base only)
+// A device turns them on in Settings → Home base. The browser then gives the home base an
+// address at its push service plus two keys (pushManager.subscribe), and when a schedule
+// finishes the home base sends an encrypted message there (mtplx-assist.py, "phone
+// notifications"). chat-sw.js shows it, and a tap opens the result's chat (#chat=<id>).
+// iPhone and iPad allow this only for the page added to the Home Screen and opened from
+// there, and that copy keeps its own storage: sign in and connect the home base there too.
+var PUSH = {reg: null, key: "", devices: [], sub: null, id: "", error: "", old: false, lib: true, loading: false,
+            busy: false, pending: ""};
+function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function standalone() {
+  return navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+}
+function deviceLabel() {
+  var ua = navigator.userAgent;
+  var dev = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows"
+    : /Linux/.test(ua) ? "Linux" : "";
+  var br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome"
+    : /Safari\//.test(ua) ? "Safari" : "";
+  if (isIOS() && standalone()) br = L("Home Screen", "主屏幕");
+  return [dev, br].filter(Boolean).join(" · ") || L("a device", "一台设备");
+}
+function b64uBytes(s) {
+  var t = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  var a = new Uint8Array(t.length);
+  for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
+  return a;
+}
+function bytesB64u(buf) {
+  return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function pushTell(sub) {
+  var j = sub.toJSON();
+  return hbFetch("POST", "/api/push/subscribe", {subscription: {endpoint: j.endpoint, keys: j.keys},
+                                                  label: deviceLabel(), lang: MtplxI18n.lang() === "zh" ? "zh" : "en"});
+}
+async function pushLoad(register) {
+  // what the home base and this browser know; `register` (Settings is open) also installs chat-sw.js
+  if (!homeOn() || !pushSupported() || PUSH.loading || PUSH.busy) { renderPush(); return; }
+  PUSH.loading = true; PUSH.error = ""; PUSH.old = false; renderPush();
+  try {
+    var v = (await hbFetch("GET", "/api/push")).data;
+    PUSH.lib = !!v.ok; PUSH.key = v.ok ? v.key : ""; PUSH.devices = v.devices || [];
+    var reg = await navigator.serviceWorker.getRegistration("./");
+    if (!reg && register && PUSH.key) {
+      await navigator.serviceWorker.register("chat-sw.js", {scope: "./", updateViaCache: "none"});
+      reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (ok) { setTimeout(ok, 10000); })]);
+    }
+    PUSH.reg = reg || null;
+    PUSH.sub = reg ? await reg.pushManager.getSubscription() : null;
+    PUSH.id = PUSH.sub ? (await sha256hex(PUSH.sub.endpoint)).slice(0, 16) : "";
+    var made = PUSH.sub && PUSH.sub.options && PUSH.sub.options.applicationServerKey;
+    var known = PUSH.devices.some(function (d) { return d.id === PUSH.id; });
+    if (PUSH.sub && PUSH.key && (!known || (made && bytesB64u(made) !== PUSH.key))) {
+      // turned off on another device, dropped by the home base, or made for another home base
+      await PUSH.sub.unsubscribe().catch(function () {});
+      PUSH.sub = null; PUSH.id = "";
+    } else if (PUSH.sub && known && !PUSH.busy) {
+      pushTell(PUSH.sub).catch(function () {});     // keeps its name and language current
+    }
+  } catch (e) {
+    if (e && e.status === 404) PUSH.old = true;     // a home base from before notifications
+    else PUSH.error = homeErrText(e);
+  } finally { PUSH.loading = false; }
+  renderPush();
+}
+function renderPush() {
+  var box = $("#push-on"), st = $("#push-state"), on = !!(PUSH.sub && PUSH.id), can = false, msg;
+  if (!pushSupported()) {
+    msg = isIOS() && !standalone()
+      ? L("On iPhone and iPad, notifications work only for this page on your Home Screen: tap Share, then Add to Home " +
+          "Screen, open the chat from that icon, sign in and connect your home base there, then turn this on.",
+          "在 iPhone 和 iPad 上，只有添加到主屏幕的页面才能收到通知：点“分享”，再点“添加到主屏幕”，从那个图标打开聊天页，" +
+          "在那里登录并连接家庭基地，然后开启这一项。")
+      : L("This browser cannot show notifications from web pages.", "这个浏览器不能显示网页发来的通知。");
+  } else if (PUSH.old || !PUSH.lib) {
+    msg = L("Your home base needs its latest update for this: run mtplx-homebase-install.sh on it again.",
+            "需要先更新你的家庭基地：在那台电脑上再运行一次 mtplx-homebase-install.sh。");
+  } else if (PUSH.error) {
+    msg = PUSH.error;
+  } else if (Notification.permission === "denied") {
+    msg = L("Notifications are blocked for this site. Allow them in this browser's settings for luckysourdough.com, then reload.",
+            "这个网站的通知被屏蔽了。请在浏览器设置里允许 luckysourdough.com 发送通知，然后刷新页面。");
+  } else if (PUSH.loading || !PUSH.reg || !PUSH.key) {
+    msg = PUSH.loading ? L("Checking…", "正在检查…") : "";
+  } else {
+    can = true;
+    msg = on ? L("On. A notification shows the schedule's name and whether it worked, not the result.",
+                 "已开启。通知只显示定时任务的名称和是否成功，不显示结果内容。")
+             : L("Get a notification when a schedule finishes, even with this page closed.",
+                 "定时任务完成时收到通知，即使这个页面没有打开。");
+  }
+  box.checked = on;
+  box.disabled = PUSH.loading || PUSH.busy || (!can && !on);
+  st.textContent = msg;
+  $("#push-test").hidden = !on;
+  var others = PUSH.devices.filter(function (d) { return d.id !== PUSH.id; });
+  $("#push-devices").innerHTML = !others.length ? "" : esc(L("Also on: ", "其他开启通知的设备：")) + others.map(function (d) {
+    return esc(d.label) + ' <button type="button" class="linkish" data-pid="' + esc(d.id) + '">' + esc(L("remove", "移除")) + "</button>";
+  }).join(" · ");
+}
+$("#push-on").addEventListener("change", function () {
+  var box = this;
+  box.disabled = true;
+  if (box.checked) {
+    if (!PUSH.reg || !PUSH.key) { box.checked = false; renderPush(); return; }
+    PUSH.busy = true;
+    // subscribe() comes first, inside the tap: Safari asks for permission only from a tap
+    PUSH.reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBytes(PUSH.key)})
+      .then(function (sub) {
+        PUSH.sub = sub;
+        return pushTell(sub).catch(function (e) { sub.unsubscribe().catch(function () {}); throw e; });
+      })
+      .then(function () {
+        PUSH.busy = false;
+        toast(L("Notifications on for this device.", "这台设备的通知已开启。"));
+        return pushLoad(false);
+      })
+      .catch(function (e) {
+        PUSH.busy = false; PUSH.sub = null; PUSH.id = "";
+        toast(e && e.name === "NotAllowedError"
+          ? L("Notifications were not allowed on this device.", "这台设备没有允许通知。")
+          : L("Could not turn on notifications: ", "无法开启通知：") + homeErrText(e));
+        renderPush();
+      });
+  } else {
+    PUSH.busy = true;
+    (async function () {
+      try { if (PUSH.id) await hbFetch("DELETE", "/api/push/" + encodeURIComponent(PUSH.id)); }
+      catch (e) { toast(homeErrText(e)); }
+      if (PUSH.sub) await PUSH.sub.unsubscribe().catch(function () {});
+      PUSH.sub = null; PUSH.id = ""; PUSH.busy = false;
+      await pushLoad(false);
+    })();
+  }
+});
+$("#push-test").addEventListener("click", async function () {
+  this.disabled = true;
+  try {
+    var v = (await hbFetch("POST", "/api/push/test", {id: PUSH.id})).data;
+    toast(v.ok ? L("Sent. It should show up in a few seconds.", "已发送，几秒钟内应该会出现。")
+      : v.gone ? L("This device's notifications expired: turn them on again.", "这台设备的通知已失效：请重新开启。")
+      : L("The push service did not take it (" + (v.status || "no answer") + ").", "推送服务没有接收（" + (v.status || "没有回应") + "）。"));
+    if (v.gone) await pushLoad(false);
+  } catch (e) { toast(homeErrText(e)); }
+  this.disabled = false;
+});
+$("#push-devices").addEventListener("click", async function (ev) {
+  var b = ev.target.closest("[data-pid]");
+  if (!b) return;
+  try { await hbFetch("DELETE", "/api/push/" + encodeURIComponent(b.dataset.pid)); } catch (e) { toast(homeErrText(e)); }
+  pushLoad(false);
+});
+function pushOpenPending() {
+  // the chat a tapped notification is for, once this device has it
+  var id = PUSH.pending;
+  if (!id || !S.key || !S.convs.some(function (c) { return c.id === id; })) return;
+  PUSH.pending = "";
+  openConv(id);
+}
+function pushOpenChat(id) {
+  PUSH.pending = id;
+  pushOpenPending();
+  if (PUSH.pending && homeOn()) homeSync();     // a new result: fetch it first (homeSync opens it)
+}
+(function () {
+  var m = /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(location.hash);
+  if (m) { PUSH.pending = m[1]; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (ev) {
+    var d = ev.data || {}, h = d.type === "open-chat" && /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(d.hash || "");
+    if (h) pushOpenChat(h[1]);
+  });
+})();
+
 $("#mem-chip").addEventListener("click", function () {
   S.settings.memory = !memoryOn(); saveSettings(); renderMemChip();
   toast(!memoryOn() ? L("Memory off: new chats start fresh.", "记忆已关闭：新对话从零开始。")
@@ -2098,7 +2287,7 @@ function settingsTab(name) {
   tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === want ? "true" : "false"); });
   document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.dataset.panel === want); });
   try { sessionStorage.setItem("mtplx.chat.tab", want); } catch (e) {}
-  if (want === "home" && homeOn() && $("#settings").open) renderSchedules();   // fresh each time it is shown
+  if (want === "home" && homeOn() && $("#settings").open) { renderSchedules(); pushLoad(true); }   // fresh each time it is shown
 }
 document.querySelector(".settings-tabs").addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-tab]");
@@ -2124,7 +2313,8 @@ $("#open-settings").addEventListener("click", function () {
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
   $("#settings").showModal();
-  if (homeOn()) renderSchedules();     // renderHome above ran before the dialog was open, so it skipped this
+  // renderHome above ran before the dialog was open, so it skipped these
+  if (homeOn()) { renderSchedules(); pushLoad(true); }
 });
 $("#settings").addEventListener("close", function () {
   if (S.cur && (S.cur.system || "") !== $("#system").value) {
@@ -2175,6 +2365,7 @@ MtplxI18n.onChange(function () {
     renderMemory(); renderHome();
   }
   renderMemChip();
+  if (PUSH.sub && PUSH.id && homeOn()) pushTell(PUSH.sub).catch(function () {});   // notifications in this language
 });
 
 (async function boot() {
