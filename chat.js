@@ -2018,7 +2018,8 @@ async function renderSchedules() {
       var bits = [s.when];
       if (s.tools) bits.push(L("tools", "工具"));
       if (s.next) bits.push(L("next ", "下次 ") + new Date(s.next * 1000).toLocaleString(undefined,
-        {weekday: "short", hour: "numeric", minute: "2-digit"}));
+        s.next * 1000 - Date.now() > 6 * 86400000 ? {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}
+                                                  : {weekday: "short", hour: "numeric", minute: "2-digit"}));
       if (s.last_status) bits.push(L("last: ", "上次：") + statWord(s.last_status === "done" ? "done" : s.last_status));
       return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span></div>" +
@@ -2097,6 +2098,7 @@ function settingsTab(name) {
   tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === want ? "true" : "false"); });
   document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.dataset.panel === want); });
   try { sessionStorage.setItem("mtplx.chat.tab", want); } catch (e) {}
+  if (want === "home" && homeOn() && $("#settings").open) renderSchedules();   // fresh each time it is shown
 }
 document.querySelector(".settings-tabs").addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-tab]");
@@ -2122,6 +2124,7 @@ $("#open-settings").addEventListener("click", function () {
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
   $("#settings").showModal();
+  if (homeOn()) renderSchedules();     // renderHome above ran before the dialog was open, so it skipped this
 });
 $("#settings").addEventListener("close", function () {
   if (S.cur && (S.cur.system || "") !== $("#system").value) {
