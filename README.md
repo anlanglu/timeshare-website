@@ -37,9 +37,9 @@ lives in `~/repos/mtplx-host`.
   `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
   survives a phone going to sleep. Model output is rendered by a small Markdown
   renderer that escapes everything first; the page's CSP blocks inline script.
-  Chats can be renamed in the list (✎, or double-click the name); a renamed chat keeps its
-  name and its place (the list is ordered by the last message), and the name syncs through
-  the home base.
+  Chats can be renamed in the list (✎, or double-click the name) and pinned (the pin button:
+  pinned chats come first, under "Pinned"); a renamed or pinned chat otherwise keeps its place
+  (the list is ordered by the last message), and both sync through the home base.
   Long conversations are compacted in the background: the page starts a summary job on
   the host (`POST /v1/chat/jobs`), never waits for it, and then sends the summary plus
   the newest messages. The full chat stays in the browser.

@@ -7,8 +7,9 @@
              people sharing a browser do not see each other's chats), like OpenCode on your
              own computer, and on the person's own home base if they connect one. The host
              keeps no transcript. A chat can be renamed in the list (✎, or double-click):
-             conv.named keeps the name; the list is ordered by the last message
-             (conv.active), so a rename moves nothing but still syncs (it changes `updated`).
+             conv.named keeps the name; and pinned (conv.pinned): pinned chats come first,
+             under "Pinned". The list is ordered by the last message (conv.active), so a
+             rename or pin moves nothing else but still syncs (it changes `updated`).
    Memory    Opt-in (Settings, or the Memory button). A short profile plus project notes,
              kept in this browser or on the home base, never on the host. When a chat starts,
              the profile and the notes its first message is about are rendered once into
@@ -897,21 +898,52 @@ function renderList() {
   // a name being typed: redraw later, or the box would lose what is typed
   if (S.renaming && list.querySelector(".conv-name")) return;
   var convs = S.convs.slice().sort(function (a, b) { return convTime(b) - convTime(a); });
+  // pinned chats first, under their own heading; each group newest first
+  var pinned = convs.filter(function (c) { return c.pinned; });
+  if (pinned.length) convs = pinned.concat(convs.filter(function (c) { return !c.pinned; }));
+  var heads = pinned.length ? {} : null;
+  if (heads) {
+    heads[pinned[0].id] = L("Pinned", "已置顶");
+    var firstRest = convs[pinned.length];
+    if (firstRest) heads[firstRest.id] = L("Recent", "最近");
+  }
   list.innerHTML = convs.length ? convs.map(function (c) {
-    if (c.id === S.renaming) {
-      return '<div class="conv on editing" data-id="' + esc(c.id) + '"><input class="conv-name" maxlength="80" value="' +
-        esc(convLabel(c)) + '" aria-label="' + esc(L("Chat name", "对话名称")) + '" enterkeyhint="done" spellcheck="false"></div>';
-    }
-    return '<div class="conv' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
-      '<button type="button" class="conv-open">' + esc(convLabel(c)) +
-      '<span class="muted">' + esc(ago(convTime(c))) + "</span></button>" +
-      '<button type="button" class="conv-ren" aria-label="' + esc(L("Rename this chat", "重命名此对话")) +
-      '" title="' + esc(L("Rename", "重命名")) + '">✎</button>' +
-      '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除此对话")) +
-      '" title="' + esc(L("Delete", "删除")) + '">×</button></div>';
+    var head = heads && heads[c.id] ? '<div class="conv-group">' + esc(heads[c.id]) + "</div>" : "";
+    return head + convRow(c);
   }).join("") : '<p class="muted small side-empty">' + L("No chats yet.", "还没有对话。") + "</p>";
   var box = list.querySelector(".conv-name");
   if (box) { box.focus(); box.select(); }
+}
+var PIN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 ' +
+  '0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 ' +
+  '0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+function convRow(c) {
+  if (c.id === S.renaming) {
+    return '<div class="conv on editing" data-id="' + esc(c.id) + '"><input class="conv-name" maxlength="80" value="' +
+      esc(convLabel(c)) + '" aria-label="' + esc(L("Chat name", "对话名称")) + '" enterkeyhint="done" spellcheck="false"></div>';
+  }
+  return '<div class="conv' + (c === S.cur ? " on" : "") + (c.pinned ? " pinned" : "") + '" data-id="' + esc(c.id) + '">' +
+    '<button type="button" class="conv-open">' + esc(convLabel(c)) +
+    '<span class="muted">' + esc(ago(convTime(c))) + "</span></button>" +
+    '<button type="button" class="conv-pin" aria-pressed="' + (c.pinned ? "true" : "false") + '" aria-label="' +
+    esc(c.pinned ? L("Unpin this chat", "取消置顶此对话") : L("Pin this chat", "置顶此对话")) + '" title="' +
+    esc(c.pinned ? L("Unpin", "取消置顶") : L("Pin", "置顶")) + '">' + PIN_SVG + "</button>" +
+    '<button type="button" class="conv-ren" aria-label="' + esc(L("Rename this chat", "重命名此对话")) +
+    '" title="' + esc(L("Rename", "重命名")) + '">✎</button>' +
+    '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除此对话")) +
+    '" title="' + esc(L("Delete", "删除")) + '">×</button></div>';
+}
+function togglePin(id) {
+  // like a rename: `updated` changes so the home base and other devices take it; the order of
+  // messages (conv.active) does not
+  var c = S.convs.find(function (x) { return x.id === id; });
+  if (!c) return;
+  if (!c.active) c.active = c.updated || Date.now();
+  if (c.pinned) delete c.pinned; else c.pinned = Date.now();
+  c.updated = Date.now();
+  saveConvs(); renderList();
+  toast(c.pinned ? L("Pinned to the top of the list.", "已置顶到列表顶部。") : L("Unpinned.", "已取消置顶。"));
 }
 function startRename(id) {
   if (S.renaming) finishRename(true);                  // another name still open: keep what was typed there
@@ -1819,6 +1851,7 @@ $("#conv-list").addEventListener("click", function (ev) {
   var row = ev.target.closest(".conv");
   if (!row || row.classList.contains("editing")) return;
   if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id);
+  else if (ev.target.closest(".conv-pin")) togglePin(row.dataset.id);
   else if (ev.target.closest(".conv-ren")) startRename(row.dataset.id);
   else if (S.cur && S.cur.id === row.dataset.id) closeSide();   // already open: no redraw, so a double-click lands
   else openConv(row.dataset.id);

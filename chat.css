@@ -46,8 +46,16 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .conv-open .muted { flex: none; font-size: 0.75rem; }
 .conv-del { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 0.3rem 0.6rem; cursor: pointer; visibility: hidden; }
 .conv-ren { background: none; border: 0; color: var(--muted); font-size: 0.95rem; padding: 0.3rem 0.35rem; cursor: pointer; visibility: hidden; }
-.conv:hover .conv-del, .conv.on .conv-del, .conv:hover .conv-ren, .conv.on .conv-ren { visibility: visible; }
-.conv-ren:hover, .conv-del:hover { color: var(--text); }
+.conv-pin { background: none; border: 0; color: var(--muted); padding: 0.3rem 0.3rem; cursor: pointer; visibility: hidden; line-height: 0; }
+.conv-pin svg { fill: none; }
+.conv.pinned .conv-pin { visibility: visible; color: var(--accent-soft); }
+.conv.pinned .conv-pin svg { fill: currentColor; }
+.conv:hover .conv-del, .conv.on .conv-del, .conv:hover .conv-ren, .conv.on .conv-ren,
+.conv:hover .conv-pin, .conv.on .conv-pin { visibility: visible; }
+.conv-ren:hover, .conv-del:hover, .conv-pin:hover { color: var(--text); }
+.conv-group { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+  padding: 0.7rem 0.6rem 0.25rem; }
+.conv-group:first-child { padding-top: 0.2rem; }
 .conv.editing { padding: 0.25rem; }
 .conv-name { flex: 1; min-width: 0; font: inherit; font-size: 0.86rem; padding: 0.35rem 0.45rem; border-radius: 6px;
   border: 1px solid var(--accent); background: var(--bg); color: var(--text); }
@@ -247,7 +255,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   .side.open { transform: none; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); }
   #menu { display: inline-block; }
-  .conv-del, .conv-ren { visibility: visible; }
+  .conv-del, .conv-ren, .conv-pin { visibility: visible; }
   .chat-head { padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right)); }
   .chat-head select { flex: 1; }
   .log { padding: 0.8rem 0.75rem 0.4rem; }
