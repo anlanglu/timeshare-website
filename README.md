@@ -37,7 +37,10 @@ lives in `~/repos/mtplx-host`.
   SHA-256, a name and a note; an approver (a key marked so on the host) approves it in
   Settings → Key after comparing a check code, and the page signs in. Settings → Key also
   replaces a key (a new one made in the browser; the host swaps the hash, the home base and
-  this browser's own data follow). See "Keys" in the header of `chat.js` and
+  this browser's own data follow). Both save the new key in `localStorage` before asking the
+  host (`mtplx.keyreq`, `mtplx.keyreplace`), so a lost answer never loses a key: a request is
+  sent again with the same key, and a replacement is settled by asking whether the new key
+  works. See "Keys" in the header of `chat.js` and
   `mtplx-host/mtplx_keys.py`. Replies
   stream straight from the router (which allows this site's origin through CORS,
   `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply

@@ -342,6 +342,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .keyreq .kr-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
 .keyreq .kr-name { font-weight: 600; overflow-wrap: anywhere; }
 .keyreq .kr-note { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.keyreq .kr-warn { color: var(--warn); margin-top: 0.25rem; }
 .keyreq label:not(.check) { display: block; font-weight: 600; font-size: 0.82rem; margin: 0.5rem 0 0.2rem; }
 .keyreq .kr-classes .check { margin-top: 0.3rem !important; }
 .keyreq .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }

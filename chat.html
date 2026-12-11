@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261211c">
+<link rel="stylesheet" href="chat.css?v=20261211d">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -50,9 +50,9 @@
       approve the request; they never see the key.</p>
       <form id="req-form">
         <label for="req-name" data-en="Your name" data-zh="你的名字">Your name</label>
-        <input id="req-name" maxlength="40" required autocomplete="name" placeholder="for example: Grace" data-en-ph="for example: Grace" data-zh-ph="例如：Grace">
+        <input id="req-name" maxlength="40" required autocomplete="name" placeholder="for example: Sam Lee" data-en-ph="for example: Sam Lee" data-zh-ph="例如：小明">
         <label for="req-note"><span data-lang="en">How do we know you?</span><span data-lang="zh">我们怎么认识你？</span> <span class="muted" data-lang="en">(optional)</span><span class="muted" data-lang="zh">（可选）</span></label>
-        <textarea id="req-note" maxlength="300" rows="2" placeholder="for example: Phil's sister" data-en-ph="for example: Phil's sister" data-zh-ph="例如：Phil 的妹妹"></textarea>
+        <textarea id="req-note" maxlength="300" rows="2" placeholder="for example: Alex's roommate" data-en-ph="for example: Alex's roommate" data-zh-ph="例如：小红的室友"></textarea>
         <p id="req-error" class="chat-error" role="alert" hidden></p>
         <div class="req-row">
           <button class="btn primary" type="submit" id="req-send" data-en="Request a key" data-zh="申请密钥">Request a key</button>
@@ -65,8 +65,8 @@
       <p class="small"><b data-en="Your key. Save it now (in a password manager, say): it is the only copy." data-zh="你的密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your key. Save it now (in a password manager, say): it is the only copy.</b></p>
       <div class="key-show"><code id="req-key"></code><button type="button" class="btn small" id="req-copy" data-en="Copy" data-zh="复制">Copy</button></div>
       <p class="small"><span data-lang="en">Check code:</span><span data-lang="zh">核对码：</span> <b class="check-code" id="req-check"></b></p>
-      <p class="muted small" data-en="Send this check code to Lucky or Sourdough (whoever you asked), so they know the request is yours." data-zh="把这个核对码发给 Lucky 或 Sourdough（你找的那位），这样他们就知道申请是你本人提交的。">Send this check code to Lucky or Sourdough (whoever you asked), so they know the
-      request is yours.</p>
+      <p class="muted small" data-en="Send this check code to Lucky or Sourdough (whoever you asked) in a direct message, not a group chat, so they know the request is yours." data-zh="请私信把这个核对码发给 Lucky 或 Sourdough（你找的那位），不要发在群聊里，这样他们就知道申请是你本人提交的。">Send this check code to Lucky or Sourdough (whoever you asked) in a direct message,
+      not a group chat, so they know the request is yours.</p>
       <p class="small" id="req-state" aria-live="polite"></p>
       <div class="req-row">
         <button type="button" class="btn primary" id="req-retry" hidden data-en="Start over" data-zh="重新开始">Start over</button>
@@ -328,8 +328,8 @@
     <section class="tab-panel" data-panel="key" role="tabpanel">
       <div id="keyreq-box" class="sched-box" hidden>
         <h3 data-en="Key requests" data-zh="密钥申请">Key requests</h3>
-        <p class="muted small" data-en="People asking for a key. Before approving, ask them for the check code on their screen: it must match the one here. Their key is made in their own browser, so you never see it." data-zh="正在申请密钥的人。同意之前，请对方告诉你他们屏幕上的核对码，必须和这里显示的一致。密钥是在对方自己的浏览器里生成的，所以你永远看不到它。">People asking for a key. Before approving, ask them for the check code on their
-        screen: it must match the one here. Their key is made in their own browser, so you never see it.</p>
+        <p class="muted small" data-en="People asking for a key. Before approving, ask them directly (not in a group chat) for the check code on their screen: it must match the one here. Their key is made in their own browser, so you never see it." data-zh="正在申请密钥的人。同意之前，请私下（不要在群聊里）让对方告诉你他们屏幕上的核对码，必须和这里显示的一致。密钥是在对方自己的浏览器里生成的，所以你永远看不到它。">People asking for a key. Before approving, ask them directly (not in a group chat) for the check code
+        on their screen: it must match the one here. Their key is made in their own browser, so you never see it.</p>
         <div id="keyreq-list"></div>
       </div>
       <div class="sched-box">
@@ -362,6 +362,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261211c"></script>
+<script src="chat.js?v=20261211d"></script>
 </body>
 </html>

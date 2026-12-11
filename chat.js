@@ -92,7 +92,12 @@
              per-key storage moves to the new key's tag) and, for approvers (GET /v1/key), the
              key requests with their check codes. A device whose key was replaced elsewhere is
              told so (401 key_replaced), remembers the old tag (mtplx.chat.prev), and moves its
-             data across when it signs in with the new key (GET /v1/key?prev=).
+             data across when it signs in with the new key (GET /v1/key?prev=). A new key is
+             saved before the host is asked (mtplx.keyreq state "sending", mtplx.keyreplace), so
+             a lost answer never loses it: a request is resent with the same key (the host gives
+             the same answer), and a replacement is settled by asking whether the new key works
+             (here, or at the next page load). Sign-out forgets the stored key only if it is this
+             tab's, and moving data never deletes what was not copied or merged.
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -535,6 +540,8 @@ async function hbFetch(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body)});
   var data = null;
   try { data = await r.json(); } catch (e) {}
+  if (r.status === 401 && data && data.replaced) throw bErr("This key was replaced with a new one: sign in with your new key.",
+                                                           "这个密钥已被换成新的：请用新密钥登录。");
   if (r.status === 401 && data && data.update) throw bErr("Your home base needs this page's latest version: reload the page.",
                                                          "你的家庭基地需要这个页面的最新版本：请刷新页面。");
   if (r.status === 401) throw bErr("This home base did not accept your key. If it is yours, update it: run " +
@@ -1823,11 +1830,15 @@ function resumeAgent() {
 function signOut(en, zh) {
   if (S.busy) stop();
   clearTimeout(S.home.timer);
+  // forget the stored key only if it is this tab's: another tab may have saved a new one (Replace my key)
+  try {
+    if (sessionStorage.getItem(KEY_NAME) === S.key) sessionStorage.removeItem(KEY_NAME);
+    if (localStorage.getItem(KEY_NAME) === S.key) localStorage.removeItem(KEY_NAME);
+  } catch (e) {}
   S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null; S.me = null;
   KR.list = []; KR.known = null; krBadge(0);
   S.mem = {profile: "", notes: [], ok: false, error: ""};
   S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
-  try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e) {}
   showSignin(en || "", zh || "");
 }
 function openSide() { $("#side").classList.add("open"); $("#scrim").hidden = false; }
@@ -2518,6 +2529,40 @@ $("#bv-zoom").addEventListener("click", function () {
 // The host and the people who approve keys only ever see a key's SHA-256 (see the header).
 
 var REQ_NAME = "mtplx.keyreq", PREV_NAME = "mtplx.chat.prev";
+// a key replacement in progress: saved before the host is asked, so a lost answer loses no key
+var REPL = {
+  NAME: "mtplx.keyreplace",
+  get: function () { var r = loadJSON(localStorage, REPL.NAME, null); return r && r.key ? r : null; },
+  set: function (r) { try { localStorage.setItem(REPL.NAME, JSON.stringify(r)); } catch (e) {} },
+  clear: function () { try { localStorage.removeItem(REPL.NAME); } catch (e) {} }
+};
+async function replAdopt(rec) {
+  // the host has the new key: this browser keeps it where the old one was, with its data moved
+  var h = await sha256hex(rec.key);
+  moveLocal(rec.oldTag, h.slice(0, 16));
+  try {
+    if (rec.session) sessionStorage.setItem(KEY_NAME, rec.key);
+    else localStorage.setItem(KEY_NAME, rec.key);
+  } catch (e) {}
+  REPL.clear();
+  return h;
+}
+async function replResume() {
+  // boot: a replacement whose answer never came. Returns the new key if the host has it.
+  var rec = REPL.get();
+  if (!rec) return "";
+  try {
+    var me = await fetch(API + "/v1/key", {headers: {"Authorization": "Bearer " + rec.key}, cache: "no-store"});
+    if (me.ok) { await replAdopt(rec); return rec.key; }
+    if (me.status === 401) REPL.clear();          // it never happened: the old key is still the one
+  } catch (e) {}
+  return "";
+}
+function showNewKey(nk, note) {
+  $("#key-new-value").textContent = nk;
+  $("#key-new-note").textContent = note;
+  $("#key-new").hidden = false;
+}
 var CLASS_NAMES = ["unrestricted", "testing", "restricted"];
 function makeKey() {
   // like the host's own keys: mtr_ and 32 URL-safe characters (24 random bytes)
@@ -2526,8 +2571,9 @@ function makeKey() {
   return "mtr_" + btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function checkCode(keyHash) {
-  var d = (await sha256hex("mtplx-check:" + keyHash)).slice(0, 6).toUpperCase();
-  return d.slice(0, 3) + "-" + d.slice(3);
+  // 12 hex characters, as the host shows (mtplx_keys.check_code)
+  var d = (await sha256hex("mtplx-check:" + keyHash)).slice(0, 12).toUpperCase();
+  return d.slice(0, 4) + "-" + d.slice(4, 8) + "-" + d.slice(8);
 }
 function copyText(t) {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
@@ -2540,14 +2586,21 @@ function classLabel(c) {
 }
 // this device's own data for a key lives under its tag: move it when the key changes
 function moveLocal(from, to) {
+  // the old copy goes only once it is under the new tag: copied, merged (chats, by id) or the same
   if (!from || !to || from === to) return;
   ["mtplx.chat.convs.", "mtplx.memory.", "mtplx.home."].forEach(function (pre) {
     ["", ".moved"].forEach(function (suf) {
       try {
-        var v = localStorage.getItem(pre + from + suf);
+        var a = pre + from + suf, b = pre + to + suf, v = localStorage.getItem(a), w = localStorage.getItem(b);
         if (v === null) return;
-        if (localStorage.getItem(pre + to + suf) === null) localStorage.setItem(pre + to + suf, v);
-        localStorage.removeItem(pre + from + suf);
+        if (w === null) localStorage.setItem(b, v);
+        else if (pre === "mtplx.chat.convs." && !suf) {
+          var have = JSON.parse(w), more = JSON.parse(v), ids = {};
+          if (!Array.isArray(have) || !Array.isArray(more)) return;      // leave both as they are
+          have.forEach(function (c) { if (c && c.id) ids[c.id] = 1; });
+          localStorage.setItem(b, JSON.stringify(have.concat(more.filter(function (c) { return c && !ids[c.id]; }))));
+        } else if (w !== v) return;           // something else under both: keep the old copy too
+        localStorage.removeItem(a);
       } catch (e) {}
     });
   });
@@ -2567,6 +2620,11 @@ async function signOutGone() {
   var en = "Your key was not accepted any more. Sign in again.", zh = "密钥已不再被接受。请重新登录。";
   try {
     if (await keyReplaced(await fetch(API + "/v1/key", {headers: authHeaders(), cache: "no-store"}))) {
+      // replaced in another tab of this browser, which saved the new key: start again with it
+      var other = "";
+      try { other = localStorage.getItem(KEY_NAME) || ""; } catch (e) {}
+      if (S.replacing) return;            // this tab is replacing it right now
+      if ((other && other !== S.key) || REPL.get()) return location.reload();
       en = "This key was replaced with a new one. Sign in with your new key."; zh = "这个密钥已被换成新的。请用新密钥登录。";
     }
   } catch (e) {}
@@ -2601,6 +2659,14 @@ function reqShow(which) {               // null (sign in), "form" or "wait"
 function reqRender() {
   var r = reqGet();
   if (!r) return reqShow(null);
+  if (r.state === "sending") {            // sent, but its answer never came: send it again
+    reqShow("form");
+    $("#req-name").value = r.name || ""; $("#req-note").value = r.note || "";
+    $("#req-error").textContent = L("Your request may not have reached the host. Press Send request to try again.",
+                                    "你的申请可能没有送到主机。请按“发送申请”再试一次。");
+    $("#req-error").hidden = false;
+    return;
+  }
   reqShow("wait");
   $("#req-key").textContent = r.key;
   $("#req-check").textContent = r.check;
@@ -2610,8 +2676,11 @@ function reqRender() {
 function reqState(st) {
   $("#req-retry").hidden = st === "pending";
   $("#req-forget").hidden = st !== "pending";
-  $("#req-wait-title").textContent = st === "declined" ? L("Request declined", "申请被拒绝")
-    : st === "gone" ? L("Request no longer waiting", "申请已不在等待中") : L("Waiting for approval", "等待批准");
+  var t = st === "declined" ? ["Request declined", "申请被拒绝"]
+    : st === "gone" ? ["Request no longer waiting", "申请已不在等待中"] : ["Waiting for approval", "等待批准"];
+  var title = $("#req-wait-title");            // the attributes too, so switching language keeps it
+  title.setAttribute("data-en", t[0]); title.setAttribute("data-zh", t[1]);
+  title.textContent = L(t[0], t[1]);
   $("#req-state").textContent = st === "pending"
     ? L("Checking every 10 seconds. You can close this page: come back later and it picks up here.",
         "每 10 秒检查一次。你可以关掉这个页面，之后回来会从这里继续。")
@@ -2629,8 +2698,13 @@ async function reqPoll() {
       var resp = await fetch(API + "/v1/key-requests/" + encodeURIComponent(r.id),
                              {headers: {"Authorization": "Bearer " + r.key}, cache: "no-store"});
       var d = await resp.json().catch(function () { return {}; });
-      if (resp.status === 404 || (resp.ok && d.status === "declined")) {
-        r.state = resp.status === 404 ? "gone" : "declined"; reqSave(r); return reqState(r.state);
+      if (resp.status === 404) {
+        // the host forgets a decided request after 7 days: the key itself says if it was approved
+        var me = await fetch(API + "/v1/key", {headers: {"Authorization": "Bearer " + r.key}, cache: "no-store"});
+        if (me.ok) return reqApproved(r, await me.json().catch(function () { return {}; }));
+        if (me.status === 401) { r.state = "gone"; reqSave(r); return reqState(r.state); }
+      } else if (resp.ok && d.status === "declined") {
+        r.state = "declined"; reqSave(r); return reqState(r.state);
       }
       if (resp.ok && d.status === "approved") return reqApproved(r, d);
     } catch (e) {}
@@ -2638,10 +2712,17 @@ async function reqPoll() {
   REQ.timer = setTimeout(reqPoll, 10000);
 }
 async function reqApproved(r, d) {
-  try { localStorage.setItem(KEY_NAME, r.key); localStorage.removeItem(REQ_NAME); } catch (e) {}
-  reqShow(null);
+  try { localStorage.setItem(KEY_NAME, r.key); } catch (e) {}
   try { await start(r.key); }
-  catch (e) { var m = signinFailure(e); return showSignin(m[0], m[1]); }
+  catch (e) {                             // the request (and its key) stays until signing in works
+    S.key = "";
+    var m = signinFailure(e);
+    toast(L(m[0], m[1]));
+    REQ.timer = setTimeout(reqPoll, 10000);
+    return;
+  }
+  try { localStorage.removeItem(REQ_NAME); } catch (e) {}
+  reqShow(null);
   toast(L("Approved. Welcome, " + (d.name || r.name) + "! Your key is saved in this browser; keep your own copy too.",
           "已批准。欢迎，" + (d.name || r.name) + "！你的密钥已保存在这个浏览器里，也请自己另存一份。"));
 }
@@ -2653,13 +2734,25 @@ $("#req-form").addEventListener("submit", async function (ev) {
   if (!name) return;
   btn.disabled = true; err.hidden = true;
   try {
-    var key = makeKey(), h = await sha256hex(key), check = await checkCode(h);
+    // the key is saved before it is sent: if the answer is lost, the same request is sent again
+    var r = reqGet();
+    if (!(r && r.state === "sending" && r.name === name)) {
+      var key = makeKey(), h0 = await sha256hex(key);
+      r = {id: "", key: key, check: await checkCode(h0), name: name, note: note, at: Date.now(), state: "sending"};
+    }
+    r.note = note;
+    reqSave(r);
+    var h = await sha256hex(r.key);
     var resp = await fetch(API + "/v1/key-requests", {method: "POST", headers: {"Content-Type": "application/json"},
                                                        body: JSON.stringify({name: name, note: note, hash: h})});
     var d = await resp.json().catch(function () { return {}; });
-    if (!resp.ok) throw new Error((d.error && d.error.message) || L("the host answered " + resp.status, "主机返回了 " + resp.status));
-    if (d.check !== check) throw new Error(L("the host's check code does not match", "主机返回的核对码不一致"));
-    reqSave({id: d.id, key: key, check: check, name: d.name || name, at: Date.now(), state: "pending"});
+    if (!resp.ok) {
+      try { localStorage.removeItem(REQ_NAME); } catch (e2) {}     // refused: this key was never asked for
+      throw new Error((d.error && d.error.message) || L("the host answered " + resp.status, "主机返回了 " + resp.status));
+    }
+    if (d.check !== r.check) throw new Error(L("the host's check code does not match", "主机返回的核对码不一致"));
+    r.id = d.id; r.name = d.name || name; r.state = "pending";
+    reqSave(r);
     $("#req-name").value = ""; $("#req-note").value = "";
     reqRender();
   } catch (e) {
@@ -2703,43 +2796,70 @@ $("#key-replace").addEventListener("click", async function () {
   var homeUp = homeOn();
   if (S.home.url && !homeUp && !confirm(L("Your home base is not connected right now, so it would not learn the new key and would need setting up again. Replace anyway?",
                                           "你的家庭基地现在没有连接，它不会知道新密钥，需要重新设置。仍然更换吗？"))) return;
-  var btn = this, oldKey = S.key, oldTag = S.tag;
-  btn.disabled = true;
+  var btn = this, oldKey = S.key, follow = false;
+  btn.disabled = true; S.replacing = true;
   try {
     var nk = makeKey();
-    if (homeUp) await hbFetch("POST", "/api/rekey", {key: nk});        // it accepts both until the swap ends
-    var r = await fetch(API + "/v1/keys/replace", {method: "POST", headers: authHeaders({"Content-Type": "application/json"}),
-                                                    body: JSON.stringify({key: nk})});
-    if (!r.ok) {
-      if (homeUp) hbFetch("POST", "/api/rekey/cancel").catch(function () {});
-      throw new Error((await errText(r)) || L("the host answered " + r.status, "主机返回了 " + r.status));
+    if (homeUp) {
+      try { await hbFetch("POST", "/api/rekey", {key: nk}); follow = true; }   // it accepts both until the swap ends
+      catch (e) {
+        if (!confirm(L("Your home base cannot switch to the new key by itself (" + homeErrText(e) + "). Replace anyway? " +
+                       "Then run the home base installer on it again with the new key.",
+                       "你的家庭基地无法自己切换到新密钥（" + homeErrText(e) + "）。仍然更换吗？之后请在那台电脑上用新密钥再运行一次家庭基地安装脚本。"))) return;
+      }
     }
-    var res = await r.json();
-    // this browser: the new key, and its data under the new key's tag
-    var h = await sha256hex(nk);
-    moveLocal(oldTag, h.slice(0, 16));
+    var session = false;
+    try { session = sessionStorage.getItem(KEY_NAME) === oldKey; } catch (e) {}
+    var rec = {key: nk, oldTag: S.tag, session: session, at: Date.now()};
+    REPL.set(rec);
+    var res = null, failure = null;
     try {
-      if (sessionStorage.getItem(KEY_NAME) === oldKey) sessionStorage.setItem(KEY_NAME, nk);
-      else localStorage.setItem(KEY_NAME, nk);
-    } catch (e) {}
+      var r = await fetch(API + "/v1/keys/replace", {method: "POST", headers: authHeaders({"Content-Type": "application/json"}),
+                                                     body: JSON.stringify({key: nk})});
+      if (r.ok) res = await r.json().catch(function () { return {}; });
+      else failure = new Error((await errText(r)) || L("the host answered " + r.status, "主机返回了 " + r.status));
+    } catch (e) { failure = e; }
+    if (!res) {
+      // no answer (the connection dropped, the phone slept), or a refusal (a resent request is refused once
+      // the first one worked): the new key itself says whether the host has it
+      var me = null;
+      try { me = await fetch(API + "/v1/key", {headers: {"Authorization": "Bearer " + nk}, cache: "no-store"}); } catch (e) {}
+      if (me && me.ok) res = {};
+      else if (me && me.status === 401) {
+        REPL.clear();
+        if (follow) hbFetch("POST", "/api/rekey/cancel").catch(function () {});
+        throw isNetworkFailure(failure) ? new Error(L("the host could not be reached", "无法连接主机")) : failure;
+      } else {
+        showNewKey(nk, L("The host did not answer, so it is not clear yet whether your key was replaced. Save this new key " +
+                         "as well as the old one. When you are back online, reload this page: it checks and keeps the key that works.",
+                         "主机没有回应，所以还不确定密钥是否已更换。请把这个新密钥和旧密钥都保存好。恢复联网后刷新这个页面：它会检查并保留能用的那个密钥。"));
+        return;
+      }
+    }
+    // this browser: the new key, and its data under the new key's tag
+    var h = await replAdopt(rec);
     S.key = nk; S.hash = h; S.tag = h.slice(0, 16);
     S.homeToken = await sha256hex("mtplx-home:" + nk);
     var homeNote = "";
-    if (homeUp) {
+    if (follow) {
       try { await hbFetch("POST", "/api/rekey/confirm"); homeNote = L(" Your home base has it too.", "你的家庭基地也已更新。"); }
       catch (e) { homeNote = L(" Your home base switches to it within a minute.", "你的家庭基地会在一分钟内切换。"); }
+    } else if (S.home.url) {
+      homeNote = L(" Run the home base installer on your home base again with the new key.", "请在你的家庭基地上用新密钥再运行一次家庭基地安装脚本。");
     }
-    $("#key-new-value").textContent = nk;
-    $("#key-new-note").textContent = L("Done: this browser now uses it.", "完成：这个浏览器已经在用新密钥。") + homeNote +
+    var lost = (res.not_moved || []).length;
+    showNewKey(nk, L("Done: this browser now uses it.", "完成：这个浏览器已经在用新密钥。") + homeNote +
       (res.connections ? L(" Your connected MCP servers moved to it.", "你连接的 MCP 服务器已转到新密钥。") : "") +
+      (lost ? L(" " + lost + " connected MCP server(s) could not be moved (damaged): connect them again.",
+                "有 " + lost + " 个连接的 MCP 服务器无法转移（已损坏）：请重新连接。") : "") +
       L(" Sign in with it on your other devices, and paste it into the installer on your other computers.",
-        "在你的其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。");
-    $("#key-new").hidden = false;
+        "在你的其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。"));
     keyWhoami();
   } catch (e) {
     toast(L("Your key was not replaced: ", "密钥没有更换：") + (e.en ? homeErrText(e) : e.message));
+  } finally {
+    btn.disabled = false; S.replacing = false;
   }
-  btn.disabled = false;
 });
 $("#key-new-copy").addEventListener("click", function () { copyText($("#key-new-value").textContent); });
 
@@ -2782,6 +2902,9 @@ function krRow(x) {
     esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString()) + "</span></div>" +
     (x.note ? '<div class="kr-note small">' + esc(x.note) + "</div>" : "") +
     '<div class="small">' + esc(L("Check code: ", "核对码：")) + '<b class="kr-check">' + esc(x.check) + "</b></div>" +
+    (x.same_code ? '<div class="small kr-warn">' + esc(L("Another request shows this same code: one of them may be copying " +
+      "the other. Ask each person for their code directly, not in a group chat.",
+      "另一个申请显示了相同的核对码：其中一个可能在冒充另一个。请分别私下询问每个人的核对码，不要在群聊里问。")) + "</div>" : "") +
     "<label>" + esc(L("Name of the key", "密钥名称")) + '</label><input type="text" class="kr-final" maxlength="40" value="' + esc(x.name) + '">' +
     '<div class="kr-classes">' + CLASS_NAMES.map(function (c) {
       return '<label class="check"><input type="checkbox" class="kr-class" value="' + c + '"' + (KR.def.indexOf(c) >= 0 ? " checked" : "") +
@@ -3404,10 +3527,18 @@ MtplxI18n.onChange(function () {
 });
 
 (async function boot() {
-  var key = "";
+  var key = "", replaced = await replResume();
   try { key = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; } catch (e) {}
   if (!key) return showSignin();
-  try { await start(key); if (location.hash === "#key-requests") openKeyRequests(); }
+  try {
+    await start(key);
+    if (replaced && replaced === key) {
+      openKeyRequests();
+      showNewKey(key, L("Your key was replaced, and this browser now uses the new one. Save it now: sign in with it on your " +
+                        "other devices, and paste it into the installer on your other computers.",
+                        "你的密钥已更换，这个浏览器已经在用新密钥。请现在保存它：在其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。"));
+    } else if (location.hash === "#key-requests") openKeyRequests();
+  }
   catch (e) {
     console.error("sign-in failed:", e);
     S.key = "";
