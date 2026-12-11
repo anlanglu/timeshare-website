@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261211a">
+<link rel="stylesheet" href="chat.css?v=20261211b">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -90,6 +90,9 @@
           <input type="file" id="file" accept="image/*" multiple hidden>
           <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
           <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
+          <button type="button" id="browser-chip" class="tools-btn" hidden title="Watch or take over the browser on your home base"
+                  data-en-title="Watch or take over the browser on your home base" data-zh-title="查看或接管家庭基地上的浏览器"
+                  data-en="Browser" data-zh="浏览器">Browser</button>
         </div>
         <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"
                   data-en-ph="Message the models" data-zh-ph="给模型发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
@@ -99,6 +102,52 @@
     </form>
   </section>
 </div>
+
+<dialog id="browser-view" class="settings bview" aria-labelledby="bv-title">
+  <div class="bview-body">
+    <div class="bv-head">
+      <h2 id="bv-title" data-en="Browser on your home base" data-zh="家庭基地上的浏览器">Browser on your home base</h2>
+      <button type="button" id="bv-close" class="icon-btn" aria-label="Close" data-en-aria="Close" data-zh-aria="关闭">×</button>
+    </div>
+    <p id="bv-state" class="small muted" aria-live="polite"></p>
+    <div id="bv-tabs" class="bv-tabs" hidden></div>
+    <form id="bv-go-form" class="bv-row">
+      <button type="button" id="bv-back" class="btn small" aria-label="Back" data-en-aria="Back" data-zh-aria="后退">‹</button>
+      <input id="bv-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+             aria-label="Address" data-en-aria="Address" data-zh-aria="地址" readonly>
+      <button type="submit" id="bv-go" class="btn small" data-en="Go" data-zh="前往">Go</button>
+    </form>
+    <div id="bv-screen" class="bv-screen">
+      <img id="bv-img" alt="" aria-label="The page in the browser on your home base" data-en-aria="The page in the browser on your home base"
+           data-zh-aria="家庭基地浏览器中的页面" draggable="false">
+      <span id="bv-dot" class="bv-dot" hidden></span>
+    </div>
+    <div class="bv-row bv-tools">
+      <button type="button" class="btn small" data-bv-scroll="-1" aria-label="Scroll up" data-en-aria="Scroll up" data-zh-aria="向上滚动">▲</button>
+      <button type="button" class="btn small" data-bv-scroll="1" aria-label="Scroll down" data-en-aria="Scroll down" data-zh-aria="向下滚动">▼</button>
+      <button type="button" id="bv-zoom" class="btn small" aria-pressed="false" data-en="Zoom" data-zh="放大">Zoom</button>
+      <span class="bv-spacer"></span>
+      <button type="button" class="btn small" data-bv-key="Tab">Tab</button>
+      <button type="button" class="btn small" data-bv-key="Backspace" aria-label="Delete" data-en-aria="Delete" data-zh-aria="删除">⌫</button>
+      <button type="button" class="btn small" data-bv-key="Enter" aria-label="Enter" data-en-aria="Enter" data-zh-aria="回车">⏎</button>
+    </div>
+    <form id="bv-type-form" class="bv-row">
+      <input id="bv-text" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"
+             placeholder="Tap a box on the page, then type here" data-en-ph="Tap a box on the page, then type here"
+             data-zh-ph="先点一下页面上的输入框，再在这里输入" aria-label="Text to type" data-en-aria="Text to type" data-zh-aria="要输入的文字">
+      <button type="submit" id="bv-type" class="btn small" data-en="Type" data-zh="输入">Type</button>
+    </form>
+    <div class="bv-row bv-opts">
+      <label class="check"><input type="checkbox" id="bv-enter"><span data-lang="en">Press Enter after</span><span data-lang="zh">输入后按回车</span></label>
+      <label class="check"><input type="checkbox" id="bv-hide"><span data-lang="en">Hide what I type (passwords)</span><span data-lang="zh">隐藏输入内容（密码）</span></label>
+    </div>
+    <div class="bv-row bv-main">
+      <button type="button" id="bv-take" class="btn primary" data-en="Take over" data-zh="接管">Take over</button>
+      <button type="button" id="bv-release" class="btn primary" hidden data-en="Hand back to the agent" data-zh="交还给智能体">Hand back to the agent</button>
+    </div>
+    <p class="muted small" data-en="While you have control, the agent is told to wait. What you type goes straight to your home base and is not kept." data-zh="你接管期间，智能体会被告知等待。你输入的内容直接发送到你的家庭基地，不会被保存。">While you have control, the agent is told to wait. What you type goes straight to your home base and is not kept.</p>
+  </div>
+</dialog>
 
 <dialog id="settings" class="settings">
   <form method="dialog" class="settings-body">
@@ -185,10 +234,11 @@
         <div id="browser-more" hidden>
           <button type="button" id="browser-connect" class="btn small" data-en="Add to Tools" data-zh="添加到工具">Add to Tools</button>
           <label for="browser-open-site" data-en="Sign in to a site" data-zh="登录网站">Sign in to a site</label>
-          <p class="muted small" data-en="The browser stays signed in. Open a site in it, then sign in on your home base's own screen (in person or with screen sharing)." data-zh="浏览器会保持登录状态。先在里面打开一个网站，然后在家庭基地本机的屏幕上登录（当面操作或用屏幕共享）。">The browser stays signed in. Open a site in it, then sign in on your home
-          base's own screen (in person or with screen sharing).</p>
+          <p class="muted small" data-en="The browser stays signed in. Open a site in it, then sign in with Watch or take over (from here, even on your phone) or on your home base's own screen." data-zh="浏览器会保持登录状态。先在里面打开一个网站，然后用“查看或接管”登录（在这里就行，手机也可以），或者在家庭基地本机的屏幕上登录。">The browser stays signed in. Open a site in it, then sign in with
+          Watch or take over (from here, even on your phone) or on your home base's own screen.</p>
           <div class="home-row"><select id="browser-open-site"></select>
             <button type="button" id="browser-open" class="btn small" data-en="Open on home base" data-zh="在家庭基地上打开">Open on home base</button></div>
+          <div class="home-row"><button type="button" id="browser-watch" class="btn small" data-en="Watch or take over" data-zh="查看或接管">Watch or take over</button></div>
           <label for="browser-sites" data-en="Allowed sites (one per line)" data-zh="允许的网站（每行一个）">Allowed sites (one per line)</label>
           <textarea id="browser-sites" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
           <div class="home-row">
@@ -251,6 +301,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261211a"></script>
+<script src="chat.js?v=20261211b"></script>
 </body>
 </html>

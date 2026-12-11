@@ -78,6 +78,11 @@
              books, pays or cancels until the person approves it: S.browser.pending shows as a
              bar above the message box (and in Settings), polled from /api/browser, and a
              notification asks too. "Approve and continue" says so in the chat.
+             Watch or take over (#browser-view, the Browser chip, "See the page" on the bar):
+             a picture of the page from /api/browser/view about once a second; Take over
+             (/api/browser/take) makes taps and typing go to the page (/api/browser/act) and
+             tells the agent to wait; Hand back (/api/browser/release) puts "carry on" in the
+             message box. The takeover ends by itself 90 s after the panel stops asking.
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -2218,7 +2223,8 @@ function approveHTML(p) {
           "智能体在这一步前停下了：这个操作会预订、付款或取消。请先看看它在对话里告诉你的内容。")) +
     '</div><div class="btns"><button type="button" class="btn small primary" data-browser-ok="1">' +
     esc(L("Approve and continue", "同意并继续")) + '</button><button type="button" class="btn small" data-browser-ok="0">' +
-    esc(L("Decline", "拒绝")) + "</button></div>";
+    esc(L("Decline", "拒绝")) + '</button><button type="button" class="btn small" data-browser-view>' +
+    esc(L("See the page", "查看页面")) + "</button></div>";
 }
 function renderBrowser() {
   var box = $("#browser-box"), b = S.browser;
@@ -2226,6 +2232,8 @@ function renderBrowser() {
   box.hidden = !browserOK() || !b || !b.installed;
   var p = b && b.on && b.pending, bar = $("#approve-bar");
   bar.hidden = !p; bar.innerHTML = p ? approveHTML(p) : "";
+  $("#browser-chip").hidden = box.hidden || !b.on;
+  $("#browser-chip").setAttribute("aria-pressed", b && b.on && b.taken ? "true" : "false");
   if (box.hidden) return;
   $("#browser-on").checked = !!b.on;
   $("#browser-more").hidden = !b.on;
@@ -2237,7 +2245,8 @@ function renderBrowser() {
                                      "已开启，但你的密钥不能使用工具模式，所以智能体用不到它。")
     : conn ? L("On, and in Tools as “", "已开启，并已作为“") + conn.name + L("”.", "”加入工具。") +
              (b.running ? L(" Chrome is open on your home base", " Chrome 正在家庭基地上运行") +
-                          (b.page ? L(" (", "（") + b.page + L(")", "）") : "") + L(".", "。") : "")
+                          (b.page ? L(" (", "（") + b.page + L(")", "）") : "") + L(".", "。") : "") +
+             (b.taken ? L(" You have taken it over: the agent waits.", " 你已接管：智能体在等待。") : "")
     : L("On, but not in Tools yet: Add to Tools.", "已开启，但还没有加入工具：请点“添加到工具”。");
   $("#browser-connect").textContent = conn ? L("Reconnect to Tools (new key)", "重新连接到工具（新密钥）") : L("Add to Tools", "添加到工具");
   if (document.activeElement !== $("#browser-sites")) $("#browser-sites").value = (b.sites || []).join("\n");
@@ -2276,6 +2285,7 @@ async function browserDecide(ok) {
 document.addEventListener("click", function (ev) {
   var t = ev.target.closest && ev.target.closest("[data-browser-ok]");
   if (t) browserDecide(t.dataset.browserOk === "1");
+  if (ev.target.closest && ev.target.closest("[data-browser-view]")) bvOpen();
 });
 $("#browser-on").addEventListener("change", async function () {
   var on = this.checked;
@@ -2308,7 +2318,12 @@ $("#browser-open").addEventListener("click", async function () {
   this.disabled = true;
   try {
     S.browser = (await hbFetch("POST", "/api/browser/open", {url: "https://www." + site})).data;
-    toast(L("Opened on your home base. Sign in there, on its own screen.", "已在家庭基地上打开。请在那台电脑的屏幕上登录。"));
+    toast(L("Opened on your home base. To sign in from here, press Take over.",
+            "已在家庭基地上打开。要在这里登录，请点“接管”。"));
+    this.disabled = false;
+    renderBrowser();
+    bvOpen();
+    return;
   } catch (e) { toast(homeErrText(e)); }
   this.disabled = false;
   renderBrowser();
@@ -2319,6 +2334,169 @@ setInterval(function () {
 }, 5000);
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && browserOK()) browserLoad();
+});
+
+// ---------------------------------------------------------------- watch or take over the browser
+// A picture of the page (JPEG at the page's CSS size) about once a second, only sent again when it
+// changed. Taken over, a tap on the picture clicks the same spot on the page.
+
+var BV = {open: false, hash: "", timer: null, acting: false, data: null, polling: false};
+function bvOpen() {
+  if (!browserOK() || !S.browser || !S.browser.on) { toast(L("Turn the browser on first (Settings → Home base).", "请先打开浏览器（设置 → 家庭基地）。")); return; }
+  if ($("#settings").open) $("#settings").close();
+  var d = $("#browser-view");
+  if (!d.open) d.showModal();
+  BV.open = true; BV.hash = "";
+  bvRender();
+  bvPoll();
+}
+function bvTaken() { return !!(BV.data && BV.data.taken); }
+function bvRender() {
+  var d = BV.data || {}, taken = !!d.taken;
+  $("#browser-view").classList.toggle("taken", taken);
+  $("#bv-take").hidden = taken; $("#bv-release").hidden = !taken;
+  $("#bv-url").readOnly = !taken;
+  if (document.activeElement !== $("#bv-url")) $("#bv-url").value = d.url && d.url !== "about:blank" ? d.url : "";
+  $("#bv-state").textContent = !BV.data ? L("Loading…", "正在加载…")
+    : d.running === false ? L("Chrome is not open on your home base. Press Take over to open it.",
+                              "家庭基地上的 Chrome 没有打开。点“接管”即可打开它。")
+    : d.busy ? L("The agent is in the middle of a step…", "智能体正在执行一个步骤…")
+    : taken ? L("You have control. Tap the page to click; type below. The agent waits until you hand it back.",
+                "你已接管。点击图片即可点击页面；在下面输入文字。交还之前，智能体会一直等待。")
+    : L("Watching. The agent can keep working. Take over to use the page yourself.",
+        "正在查看，智能体可以继续工作。要自己操作页面，请点“接管”。");
+  var tabs = d.tabs || [], box = $("#bv-tabs");
+  box.hidden = tabs.length < 2;
+  box.innerHTML = tabs.length < 2 ? "" : tabs.map(function (t, i) {
+    return '<button type="button" class="btn small" data-bv-tab="' + i + '" aria-current="' + (t.current ? "true" : "false") +
+      '" title="' + esc(t.url) + '">' + esc(t.title || t.url || L("New tab", "新标签页")) + "</button>";
+  }).join("");
+  if (S.browser && S.browser.taken !== taken) { S.browser.taken = taken; renderBrowser(); }
+}
+function bvShow(d) {
+  if (!d) return;
+  if (d.img) { $("#bv-img").src = "data:image/jpeg;base64," + d.img; BV.hash = d.hash || ""; }
+  if (d.running === false) { $("#bv-img").removeAttribute("src"); BV.hash = ""; }
+  if (d.busy && BV.data) { BV.data.busy = true; d = Object.assign({}, BV.data, {busy: true}); }
+  BV.data = d;
+  bvRender();
+}
+async function bvPoll() {
+  clearTimeout(BV.timer);
+  if (!BV.open) return;
+  if (document.visibilityState === "visible" && !BV.acting && !BV.polling) {
+    BV.polling = true;
+    try {
+      var r = await hbFetch("GET", "/api/browser/view?since=" + encodeURIComponent(BV.hash));
+      if (r.status === 409) { toast(L("The browser is off.", "浏览器已关闭。")); bvClose(); return; }
+      if (!BV.acting) bvShow(r.data);
+    } catch (e) { $("#bv-state").textContent = homeErrText(e); }
+    BV.polling = false;
+  }
+  if (BV.open) BV.timer = setTimeout(bvPoll, bvTaken() ? 1000 : 1500);
+}
+async function bvTake() {
+  $("#bv-take").disabled = true;
+  $("#bv-state").textContent = L("Taking over…", "正在接管…");
+  try { bvShow((await hbFetch("POST", "/api/browser/take")).data); }
+  catch (e) { toast(homeErrText(e)); }
+  $("#bv-take").disabled = false;
+}
+async function bvRelease(quiet) {
+  if (!bvTaken()) return;
+  try { S.browser = (await hbFetch("POST", "/api/browser/release")).data; } catch (e) {}
+  if (BV.data) BV.data.taken = false;
+  renderBrowser();
+  if (quiet) return;
+  // the agent carries on once it is told to: leave that message ready in the box
+  if (S.cur && toolsOn()) {
+    $("#input").value = L("I've handed the browser back. Take a look at where it is now and carry on.",
+                          "我已经把浏览器交还给你了。看看它现在的状态，然后继续。");
+    toast(L("Handed back. Send the message to let the agent carry on.", "已交还。发送这条消息，智能体就会继续。"));
+  } else {
+    toast(L("Handed back to the agent.", "已交还给智能体。"));
+  }
+}
+function bvClose() {
+  var d = $("#browser-view");
+  if (d.open) d.close();
+}
+$("#browser-view").addEventListener("close", function () {
+  BV.open = false;
+  clearTimeout(BV.timer);
+  if (bvTaken()) bvRelease(false);
+});
+// Actions run one after another, in the order the person did them (a tap, then typing at once).
+BV.queue = Promise.resolve(); BV.waiting = 0;
+function bvAct(body) {
+  if (!bvTaken()) return Promise.resolve(false);
+  BV.waiting++;
+  var run = BV.queue.then(async function () {
+    BV.acting = true;
+    try {
+      if (!bvTaken()) return false;
+      var r = await hbFetch("POST", "/api/browser/act", body);
+      if (r.status === 409) { toast((r.data && r.data.error) || L("Take over first.", "请先接管。")); if (BV.data) BV.data.taken = false; bvRender(); }
+      else bvShow(r.data);
+      return r.status === 200;
+    } catch (e) { toast(homeErrText(e)); return false; }
+    finally { BV.acting = --BV.waiting > 0; }
+  });
+  BV.queue = run.catch(function () {});
+  return run;
+}
+$("#bv-close").addEventListener("click", bvClose);
+$("#bv-take").addEventListener("click", bvTake);
+$("#bv-release").addEventListener("click", async function () { await bvRelease(false); bvClose(); });
+$("#browser-chip").addEventListener("click", bvOpen);
+$("#browser-watch").addEventListener("click", bvOpen);
+$("#bv-img").addEventListener("click", function (ev) {
+  var img = this, rect = img.getBoundingClientRect();
+  if (!img.naturalWidth || !rect.width) return;
+  if (!bvTaken()) { toast(L("Press Take over first to use the page.", "请先点“接管”再操作页面。")); return; }
+  var x = (ev.clientX - rect.left) * img.naturalWidth / rect.width,
+      y = (ev.clientY - rect.top) * img.naturalHeight / rect.height;
+  var scr = $("#bv-screen"), sr = scr.getBoundingClientRect(), dot = $("#bv-dot");
+  dot.style.left = (ev.clientX - sr.left + scr.scrollLeft) + "px";
+  dot.style.top = (ev.clientY - sr.top + scr.scrollTop) + "px";
+  dot.hidden = false;
+  setTimeout(function () { dot.hidden = true; }, 700);
+  bvAct({do: "tap", x: Math.round(x), y: Math.round(y)});
+});
+$("#bv-screen").addEventListener("wheel", function (ev) {
+  if (!bvTaken() || this.classList.contains("zoom")) return;
+  ev.preventDefault();
+  if (BV.waiting) return;                 // a wheel fires many times: one scroll at a time
+  var img = $("#bv-img"), rect = img.getBoundingClientRect();
+  bvAct({do: "scroll", dy: Math.round(ev.deltaY * 2),
+         x: Math.round((ev.clientX - rect.left) * (img.naturalWidth || 1) / (rect.width || 1)),
+         y: Math.round((ev.clientY - rect.top) * (img.naturalHeight || 1) / (rect.height || 1))});
+}, {passive: false});
+document.addEventListener("click", function (ev) {
+  var t = ev.target.closest && ev.target.closest("[data-bv-scroll],[data-bv-key],[data-bv-tab]");
+  if (!t || !$("#browser-view").contains(t)) return;
+  var img = $("#bv-img"), w = img.naturalWidth || 1280, h = img.naturalHeight || 900;
+  if (t.dataset.bvScroll) bvAct({do: "scroll", dy: Math.round(Number(t.dataset.bvScroll) * h * 0.7), x: Math.round(w / 2), y: Math.round(h / 2)});
+  else if (t.dataset.bvKey) bvAct({do: "key", key: t.dataset.bvKey});
+  else if (!bvTaken()) toast(L("Press Take over first to switch tabs.", "请先点“接管”再切换标签页。"));
+  else bvAct({do: "tab", index: Number(t.dataset.bvTab)});
+});
+$("#bv-back").addEventListener("click", function () { bvAct({do: "back"}); });
+$("#bv-go-form").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var u = $("#bv-url").value.trim();
+  if (u && bvTaken()) { $("#bv-url").blur(); bvAct({do: "go", url: u}); }
+});
+$("#bv-type-form").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  var box = $("#bv-text"), text = box.value;
+  if (!text) { if ($("#bv-enter").checked) bvAct({do: "key", key: "Enter"}); return; }
+  if (await bvAct({do: "type", text: text, enter: $("#bv-enter").checked})) box.value = "";
+});
+$("#bv-hide").addEventListener("change", function () { $("#bv-text").classList.toggle("hide", this.checked); });
+$("#bv-zoom").addEventListener("click", function () {
+  var on = $("#bv-screen").classList.toggle("zoom");
+  this.setAttribute("aria-pressed", on ? "true" : "false");
 });
 async function renderSchedules() {
   var list = $("#sched-list");

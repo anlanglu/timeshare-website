@@ -57,7 +57,9 @@ lives in `~/repos/mtplx-host`.
   A Mac home base can also run a browser for the agent (Settings → Home base → Browser):
   `/browser/mcp` on the home base, added to Tools with a browser key. It stays on the allowed
   sites, and a click that books, pays or cancels waits for the person's OK, shown as a bar
-  above the message box (see "Browser" in the header of `chat.js`).
+  above the message box. The Browser button next to Tools opens Watch or take over: a picture
+  of the page about once a second from the home base, and with Take over, taps and typing go to
+  the page while the agent waits (see "Browser" in the header of `chat.js`).
   With a home base, a device can also get a notification when a schedule finishes (Web
   Push): `chat-sw.js` is the service worker that shows it (no fetch handler, so the site
   loads as before) and `chat.webmanifest` lets an iPhone add the page to its Home Screen,
