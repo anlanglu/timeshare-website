@@ -113,7 +113,7 @@ var TOOLS = {
       ["Your key needs restricted access.", "你的密钥需要有受限权限。"]
     ],
     variants: [
-      { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds if anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
+      { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds when a chat starts or anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有聊天开始或有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
       { v: "video", label: ["Video workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
     ]
   },
@@ -197,9 +197,9 @@ function initTools(root) {
     var r = $("#mt-r", root);
     r.addEventListener("input", function () { ahead = +r.value; $("#mt-n", root).textContent = ahead; redrawWait(); });
   }
-  function waitSub() { // chats in progress go first while a job waits (router LEASE_YIELD_S)
+  function waitSub() { // media is background work: a job waits while chats are going (router lease_promote_s)
     return (ahead === 0 ? L("the running job finishes, then yours", "等正在运行的任务完成，就轮到你") : L("each person ahead gets one job before you; your own earlier jobs go first", "排在你前面的每个人先各跑一个任务；你自己更早提交的任务也会先跑")) +
-      L(". Chats in progress go first and can add up to 3 minutes.", "。正在进行的聊天会先走，最多再多等 3 分钟。");
+      L(". Chats go first: while people are chatting, a job can wait up to 15 minutes.", "。聊天优先：有人在聊天时，任务最多可能等 15 分钟。");
   }
   function redrawWait() { // update the estimate without rebuilding (keeps slider focus)
     var t = TOOLS[tool];
@@ -541,7 +541,7 @@ function initPipes(root) {
 var JOBSTEPS = [
   [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
   [["Job joins the line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs cannot block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
-  [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Waiting chats still go first, for up to 3 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。排队中的聊天仍然优先，最多 3 分钟。"]],
+  [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
   [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
   [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];
