@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261211b">
+<link rel="stylesheet" href="chat.css?v=20261211c">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -42,8 +42,39 @@
       <p id="signin-error" class="chat-error" role="alert" hidden></p>
       <button class="btn primary" id="signin-btn" type="submit" data-en="Sign in" data-zh="登录">Sign in</button>
     </form>
-    <p class="muted small" data-en="No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent only to the host. Your chats are saved in this browser, or on your own home base if you add one." data-zh="没有密钥？找 Lucky 或 Sourdough 申请。密钥只保存在这个浏览器里，也只会发送给主机。聊天记录保存在这个浏览器里；如果你添加了自己的家庭基地，也会保存在那里。">No key? Ask Lucky or Sourdough. Your key is kept in this browser and sent
-    only to the host. Your chats are saved in this browser, or on your own home base if you add one.</p>
+    <p class="small" id="req-intro"><span data-lang="en">No key yet?</span><span data-lang="zh">还没有密钥？</span>
+      <button type="button" class="linkish" id="req-open" data-en="Request one" data-zh="申请一个">Request one</button></p>
+    <div id="req-box" class="req-box" hidden>
+      <h3 data-en="Request a key" data-zh="申请密钥">Request a key</h3>
+      <p class="muted small" data-en="This browser makes your key. Lucky and Sourdough see your name and note, and approve the request; they never see the key." data-zh="密钥由这个浏览器生成。Lucky 和 Sourdough 只看到你的名字和备注并批准申请，永远看不到密钥本身。">This browser makes your key. Lucky and Sourdough see your name and note, and
+      approve the request; they never see the key.</p>
+      <form id="req-form">
+        <label for="req-name" data-en="Your name" data-zh="你的名字">Your name</label>
+        <input id="req-name" maxlength="40" required autocomplete="name" placeholder="for example: Grace" data-en-ph="for example: Grace" data-zh-ph="例如：Grace">
+        <label for="req-note"><span data-lang="en">How do we know you?</span><span data-lang="zh">我们怎么认识你？</span> <span class="muted" data-lang="en">(optional)</span><span class="muted" data-lang="zh">（可选）</span></label>
+        <textarea id="req-note" maxlength="300" rows="2" placeholder="for example: Phil's sister" data-en-ph="for example: Phil's sister" data-zh-ph="例如：Phil 的妹妹"></textarea>
+        <p id="req-error" class="chat-error" role="alert" hidden></p>
+        <div class="req-row">
+          <button class="btn primary" type="submit" id="req-send" data-en="Request a key" data-zh="申请密钥">Request a key</button>
+          <button type="button" class="linkish" id="req-back" data-en="Back to sign in" data-zh="返回登录">Back to sign in</button>
+        </div>
+      </form>
+    </div>
+    <div id="req-wait" class="req-box" hidden>
+      <h3 id="req-wait-title" data-en="Waiting for approval" data-zh="等待批准">Waiting for approval</h3>
+      <p class="small"><b data-en="Your key. Save it now (in a password manager, say): it is the only copy." data-zh="你的密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your key. Save it now (in a password manager, say): it is the only copy.</b></p>
+      <div class="key-show"><code id="req-key"></code><button type="button" class="btn small" id="req-copy" data-en="Copy" data-zh="复制">Copy</button></div>
+      <p class="small"><span data-lang="en">Check code:</span><span data-lang="zh">核对码：</span> <b class="check-code" id="req-check"></b></p>
+      <p class="muted small" data-en="Send this check code to Lucky or Sourdough (whoever you asked), so they know the request is yours." data-zh="把这个核对码发给 Lucky 或 Sourdough（你找的那位），这样他们就知道申请是你本人提交的。">Send this check code to Lucky or Sourdough (whoever you asked), so they know the
+      request is yours.</p>
+      <p class="small" id="req-state" aria-live="polite"></p>
+      <div class="req-row">
+        <button type="button" class="btn primary" id="req-retry" hidden data-en="Start over" data-zh="重新开始">Start over</button>
+        <button type="button" class="linkish" id="req-forget" data-en="Cancel this request" data-zh="取消这个申请">Cancel this request</button>
+      </div>
+    </div>
+    <p class="muted small" data-en="Your key is kept in this browser and sent only to the host. Your chats are saved in this browser, or on your own home base if you add one." data-zh="密钥只保存在这个浏览器里，也只会发送给主机。聊天记录保存在这个浏览器里；如果你添加了自己的家庭基地，也会保存在那里。">Your key is kept in this browser and sent only to the host. Your chats are saved
+    in this browser, or on your own home base if you add one.</p>
     <p class="muted small"><a href="index.html"><span data-lang="en">← Server status</span><span data-lang="zh">← 服务器状态</span></a> <span class="lang-slot"></span></p>
   </div>
 </main>
@@ -157,6 +188,7 @@
       <button type="button" role="tab" data-tab="memory" aria-selected="false" data-en="Memory" data-zh="记忆">Memory</button>
       <button type="button" role="tab" data-tab="home" aria-selected="false" data-en="Home base" data-zh="家庭基地">Home base</button>
       <button type="button" role="tab" data-tab="tools" aria-selected="false" hidden data-en="Tools" data-zh="工具">Tools</button>
+      <button type="button" role="tab" data-tab="key" aria-selected="false" id="key-tab"><span data-lang="en">Key</span><span data-lang="zh">密钥</span><span id="key-tab-count" class="tab-count" hidden></span></button>
     </div>
     <section class="tab-panel active" data-panel="chat" role="tabpanel">
     <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
@@ -293,6 +325,35 @@
       </details>
     </div>
     </section>
+    <section class="tab-panel" data-panel="key" role="tabpanel">
+      <div id="keyreq-box" class="sched-box" hidden>
+        <h3 data-en="Key requests" data-zh="密钥申请">Key requests</h3>
+        <p class="muted small" data-en="People asking for a key. Before approving, ask them for the check code on their screen: it must match the one here. Their key is made in their own browser, so you never see it." data-zh="正在申请密钥的人。同意之前，请对方告诉你他们屏幕上的核对码，必须和这里显示的一致。密钥是在对方自己的浏览器里生成的，所以你永远看不到它。">People asking for a key. Before approving, ask them for the check code on their
+        screen: it must match the one here. Their key is made in their own browser, so you never see it.</p>
+        <div id="keyreq-list"></div>
+      </div>
+      <div class="sched-box">
+        <h3 data-en="Your key" data-zh="你的密钥">Your key</h3>
+        <p class="small" id="key-who"></p>
+        <h3 data-en="Replace your key" data-zh="更换密钥">Replace your key</h3>
+        <p class="muted small" data-en="Makes a new key in this browser and swaps it in for your current one, with the same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you before keys could be requested here." data-zh="在这个浏览器里生成一个新密钥，替换你现在的密钥，名字、权限和使用记录都不变。如果别人可能看到过你的密钥（比如它是在可以在这里申请密钥之前由别人替你生成的），就换一个。">Makes a new key in this browser and swaps it in for your current one, with the
+        same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you
+        before keys could be requested here.</p>
+        <ul class="muted small key-after">
+          <li data-en="This browser and your home base switch to the new key by themselves (do it from a device connected to your home base)." data-zh="这个浏览器和你的家庭基地会自动换成新密钥（请在已连接家庭基地的设备上操作）。">This browser and your home base switch to the new key by themselves (do it from a device connected to your home base).</li>
+          <li data-en="Your other devices: sign in again with the new key." data-zh="你的其他设备：用新密钥重新登录。">Your other devices: sign in again with the new key.</li>
+          <li data-en="OpenCode on your other computers: run the installer again and paste the new key." data-zh="其他电脑上的 OpenCode：重新运行安装脚本并粘贴新密钥。">OpenCode on your other computers: run the installer again and paste the new key.</li>
+          <li data-en="An AI app connected to the task server (like claude.ai): connect it again." data-zh="连接到任务服务器的 AI 应用（比如 claude.ai）：重新连接一次。">An AI app connected to the task server (like claude.ai): connect it again.</li>
+          <li data-en="Results from the last 48 hours that were locked to the old key can no longer be opened. Your connected MCP servers move to the new key." data-zh="过去 48 小时内锁定在旧密钥上的结果将无法再打开。你连接的 MCP 服务器会转到新密钥。">Results from the last 48 hours that were locked to the old key can no longer be opened. Your connected MCP servers move to the new key.</li>
+        </ul>
+        <button type="button" id="key-replace" class="btn small" data-en="Replace my key" data-zh="更换我的密钥">Replace my key</button>
+        <div id="key-new" class="key-new" hidden>
+          <p class="small"><b data-en="Your new key. Save it now (in a password manager, say): it is the only copy." data-zh="你的新密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your new key. Save it now (in a password manager, say): it is the only copy.</b></p>
+          <div class="key-show"><code id="key-new-value"></code><button type="button" class="btn small" id="key-new-copy" data-en="Copy" data-zh="复制">Copy</button></div>
+          <p class="muted small" id="key-new-note"></p>
+        </div>
+      </div>
+    </section>
     <div class="settings-actions">
       <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats" data-zh="删除全部对话">Delete all chats</button>
       <button class="btn primary small" value="close" data-en="Done" data-zh="完成">Done</button>
@@ -301,6 +362,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261211b"></script>
+<script src="chat.js?v=20261211c"></script>
 </body>
 </html>

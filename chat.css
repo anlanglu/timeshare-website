@@ -320,3 +320,36 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 /* watching: only the picture, the address and Take over */
 .bview:not(.taken) #bv-back, .bview:not(.taken) #bv-go, .bview:not(.taken) [data-bv-scroll],
 .bview:not(.taken) [data-bv-key], .bview:not(.taken) #bv-type-form, .bview:not(.taken) .bv-opts { display: none; }
+/* keys: request one (sign-in card), replace yours, approve requests (Settings → Key) */
+.req-box { margin-top: 0.8rem; text-align: left; }
+.req-box h3 { font-size: 1rem; margin: 0 0 0.3rem; }
+.req-box label:not(.check) { display: block; font-weight: 600; font-size: 0.85rem; margin: 0.6rem 0 0.25rem; }
+.req-box input, .req-box textarea, .keyreq input[type="text"] { width: 100%; font: inherit; font-size: 16px;
+  padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.req-box textarea { resize: vertical; }
+.req-row { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-top: 0.7rem; }
+.key-show { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+.key-show code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem; padding: 0.45rem 0.6rem; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg);
+  user-select: all; -webkit-user-select: all; }
+.check-code, .keyreq .kr-check { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.1rem; letter-spacing: 0.08em; }
+.key-after { margin: 0.3rem 0 0.7rem 1.1rem; padding: 0; }
+.key-after li { margin: 0.15rem 0; }
+.key-new { margin-top: 0.7rem; border: 1px solid var(--good); border-radius: 10px; padding: 0.6rem 0.75rem; background: rgba(52, 211, 153, .08); }
+.tab-count { display: inline-block; min-width: 1.3em; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 0.72rem; line-height: 1.4; text-align: center; }
+.keyreq { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; margin: 0.6rem 0; }
+.keyreq .kr-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+.keyreq .kr-name { font-weight: 600; overflow-wrap: anywhere; }
+.keyreq .kr-note { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.keyreq label:not(.check) { display: block; font-weight: 600; font-size: 0.82rem; margin: 0.5rem 0 0.2rem; }
+.keyreq .kr-classes .check { margin-top: 0.3rem !important; }
+.keyreq .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.keyreq.done { opacity: 0.7; padding: 0.4rem 0.75rem; }
+#menu.badge, #open-settings.badge { position: relative; }
+#menu.badge::after, #open-settings.badge::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+/* the sign-in card makes its buttons full width; not these */
+.signin-card .key-show .btn, .signin-card .req-row .btn { width: auto; margin: 0; flex: none; }
+.key-show code { flex: 1 1 10rem; }
+.keyreq .kr-classes label.check, .bv-opts label.check { margin: 0.3rem 0 0 !important; min-height: 0; }

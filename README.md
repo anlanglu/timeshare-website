@@ -32,7 +32,13 @@ lives in `~/repos/mtplx-host`.
   work). It only wires `app.css` and `usage.js` together.
 - `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with an mtplx key,
   talk to the models your key allows, chats saved in that browser (and on the person's
-  own home base, if they connect one). Replies
+  own home base, if they connect one).
+  No key yet: "Request one" makes the key in the browser and sends the host only its
+  SHA-256, a name and a note; an approver (a key marked so on the host) approves it in
+  Settings → Key after comparing a check code, and the page signs in. Settings → Key also
+  replaces a key (a new one made in the browser; the host swaps the hash, the home base and
+  this browser's own data follow). See "Keys" in the header of `chat.js` and
+  `mtplx-host/mtplx_keys.py`. Replies
   stream straight from the router (which allows this site's origin through CORS,
   `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
   survives a phone going to sleep. Model output is rendered by a small Markdown

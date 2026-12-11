@@ -83,6 +83,16 @@
              (/api/browser/take) makes taps and typing go to the page (/api/browser/act) and
              tells the agent to wait; Hand back (/api/browser/release) puts "carry on" in the
              message box. The takeover ends by itself 90 s after the panel stops asking.
+   Keys      Made in the person's own browser (makeKey), never on the host. "Request one" on
+             the sign-in card sends the host only the key's SHA-256 with a name and a note
+             (POST /v1/key-requests) and keeps {id, key, check} in localStorage (mtplx.keyreq)
+             while it polls GET /v1/key-requests/<id> with the new key; approved, it signs in.
+             Settings → Key: "Replace my key" (POST /v1/keys/replace with the old key; the home
+             base takes the new key first, /api/rekey, then /api/rekey/confirm; this browser's
+             per-key storage moves to the new key's tag) and, for approvers (GET /v1/key), the
+             key requests with their check codes. A device whose key was replaced elsewhere is
+             told so (401 key_replaced), remembers the old tag (mtplx.chat.prev), and moves its
+             data across when it signs in with the new key (GET /v1/key?prev=).
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -766,6 +776,8 @@ function post(path, body, keepalive) {
 
 async function loadModels() {
   var r = await fetch(API + "/v1/models", {headers: authHeaders()});
+  if (r.status === 401 && await keyReplaced(r)) throw bErr("This key was replaced with a new one. Sign in with your new key.",
+                                                          "这个密钥已被换成新的。请用新密钥登录。");
   if (r.status === 401 || r.status === 403) throw bErr("That key was not accepted.", "密钥没有被接受。");
   if (!r.ok) throw bErr("The host answered " + r.status + ". Try again in a moment.",
                        "主机返回了 " + r.status + "。稍后再试。");
@@ -1521,7 +1533,7 @@ async function runReply(conv, msg) {
       }
       if (resp.status === 401) {
         endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。"));
-        return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。");
+        return signOutGone();
       }
       if ((resp.status === 503 || resp.status === 429) && busyWaits++ < 8) {
         msg.note = (await errText(resp)) || L("The host is busy or loading the model; waiting…", "主机正忙或正在加载模型，请稍候…");
@@ -1609,7 +1621,7 @@ async function runAgent(conv, msg) {
     return endReply(conv, msg, ctrl.signal.aborted ? "stopped" : "error",
                     ctrl.signal.aborted ? "" : L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
   }
-  if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
+  if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOutGone(); }
   if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
   var v = await r.json();
   msg.agent.id = v.id; msg.agent.recent = v.recent || [];
@@ -1630,7 +1642,7 @@ async function pollAgent(conv, msg, ctrl) {
       try {
         r = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(msg.agent.id) + "?wait=20",
                         {headers: authHeaders(), signal: ctrl.signal});
-        if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOut("Your key was not accepted any more. Sign in again.", "密钥已不再被接受。请重新登录。"); }
+        if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOutGone(); }
         if (r.status === 404) return endReply(conv, msg, "error", L("The host no longer has this task (results are kept 48 hours).", "主机上已经没有这个任务了（结果只保留 48 小时）。"));
         if (!r.ok) throw new Error("status " + r.status);
         v = await r.json(); fails = 0;
@@ -1766,6 +1778,7 @@ function showSignin(en, zh) {
   $("#app").hidden = true; $("#signin").hidden = false;
   S.signinErr = en ? {en: en, zh: zh || en} : null;   // kept as a pair so a language switch re-renders it
   paintSigninErr();
+  reqRender();
   setTimeout(function () { $("#key").focus(); }, 50);
 }
 function paintSigninErr() {
@@ -1781,6 +1794,7 @@ async function start(key) {
   // the home base's own code: not S.hash, which the host stores for every key
   S.homeToken = await sha256hex("mtplx-home:" + key);
   S.tag = S.hash.slice(0, 16);
+  await keyWhoami();                     // also moves this device's data across after a replaced key
   S.convs = loadJSON(localStorage, convKey(), []);
   S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false},
                              loadJSON(localStorage, SETTINGS_NAME, {}));
@@ -1809,7 +1823,8 @@ function resumeAgent() {
 function signOut(en, zh) {
   if (S.busy) stop();
   clearTimeout(S.home.timer);
-  S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null;
+  S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null; S.me = null;
+  KR.list = []; KR.known = null; krBadge(0);
   S.mem = {profile: "", notes: [], ok: false, error: ""};
   S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e) {}
@@ -2498,6 +2513,313 @@ $("#bv-zoom").addEventListener("click", function () {
   var on = $("#bv-screen").classList.toggle("zoom");
   this.setAttribute("aria-pressed", on ? "true" : "false");
 });
+
+// ---------------------------------------------------------------- keys made in this browser
+// The host and the people who approve keys only ever see a key's SHA-256 (see the header).
+
+var REQ_NAME = "mtplx.keyreq", PREV_NAME = "mtplx.chat.prev";
+var CLASS_NAMES = ["unrestricted", "testing", "restricted"];
+function makeKey() {
+  // like the host's own keys: mtr_ and 32 URL-safe characters (24 random bytes)
+  var b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return "mtr_" + btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function checkCode(keyHash) {
+  var d = (await sha256hex("mtplx-check:" + keyHash)).slice(0, 6).toUpperCase();
+  return d.slice(0, 3) + "-" + d.slice(3);
+}
+function copyText(t) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(function () { toast(L("Copied.", "已复制。")); },
+          function () { toast(L("Select the key and copy it yourself.", "请手动选中密钥并复制。")); });
+}
+function classLabel(c) {
+  return {unrestricted: L("standard models", "标准模型"), testing: L("models in testing", "测试中的模型"),
+          restricted: L("uncensored models, images, video, 3D", "无审查模型、图像、视频、3D")}[c] || c;
+}
+// this device's own data for a key lives under its tag: move it when the key changes
+function moveLocal(from, to) {
+  if (!from || !to || from === to) return;
+  ["mtplx.chat.convs.", "mtplx.memory.", "mtplx.home."].forEach(function (pre) {
+    ["", ".moved"].forEach(function (suf) {
+      try {
+        var v = localStorage.getItem(pre + from + suf);
+        if (v === null) return;
+        if (localStorage.getItem(pre + to + suf) === null) localStorage.setItem(pre + to + suf, v);
+        localStorage.removeItem(pre + from + suf);
+      } catch (e) {}
+    });
+  });
+}
+async function keyReplaced(resp) {
+  // a 401 because the key was replaced (on another device): remember its tag to move the data later
+  var d = null;
+  try { d = await resp.clone().json(); } catch (e) {}
+  if (!(d && d.error && d.error.type === "key_replaced")) return false;
+  try {
+    var h = await sha256hex(S.key);
+    localStorage.setItem(PREV_NAME, JSON.stringify({hash: h, tag: h.slice(0, 16), at: Date.now()}));
+  } catch (e) {}
+  return true;
+}
+async function signOutGone() {
+  var en = "Your key was not accepted any more. Sign in again.", zh = "密钥已不再被接受。请重新登录。";
+  try {
+    if (await keyReplaced(await fetch(API + "/v1/key", {headers: authHeaders(), cache: "no-store"}))) {
+      en = "This key was replaced with a new one. Sign in with your new key."; zh = "这个密钥已被换成新的。请用新密钥登录。";
+    }
+  } catch (e) {}
+  return signOut(en, zh);
+}
+async function keyWhoami() {
+  var prev = loadJSON(localStorage, PREV_NAME, null);
+  if (prev && Date.now() - (prev.at || 0) > 30 * 86400000) { try { localStorage.removeItem(PREV_NAME); } catch (e) {} prev = null; }
+  var q = prev && prev.hash && prev.tag !== S.tag ? "?prev=" + encodeURIComponent(prev.hash) : "";
+  try {
+    var r = await fetch(API + "/v1/key" + q, {headers: authHeaders(), cache: "no-store"});
+    S.me = r.ok ? await r.json() : null;
+  } catch (e) { S.me = null; }
+  if (S.me && prev && S.me.prev_replaced) {
+    moveLocal(prev.tag, S.tag);
+    try { localStorage.removeItem(PREV_NAME); } catch (e) {}
+  }
+  renderKey();
+  if (S.me && S.me.approver) krLoad();
+}
+
+// -- asking for a key (the sign-in card)
+var REQ = {timer: 0};
+function reqGet() { return loadJSON(localStorage, REQ_NAME, null); }
+function reqSave(r) { try { localStorage.setItem(REQ_NAME, JSON.stringify(r)); } catch (e) {} }
+function reqShow(which) {               // null (sign in), "form" or "wait"
+  $("#signin-form").hidden = which !== null;
+  $("#req-intro").hidden = which !== null;
+  $("#req-box").hidden = which !== "form";
+  $("#req-wait").hidden = which !== "wait";
+}
+function reqRender() {
+  var r = reqGet();
+  if (!r) return reqShow(null);
+  reqShow("wait");
+  $("#req-key").textContent = r.key;
+  $("#req-check").textContent = r.check;
+  reqState(r.state || "pending");
+  if (!r.state || r.state === "pending") reqPoll();
+}
+function reqState(st) {
+  $("#req-retry").hidden = st === "pending";
+  $("#req-forget").hidden = st !== "pending";
+  $("#req-wait-title").textContent = st === "declined" ? L("Request declined", "申请被拒绝")
+    : st === "gone" ? L("Request no longer waiting", "申请已不在等待中") : L("Waiting for approval", "等待批准");
+  $("#req-state").textContent = st === "pending"
+    ? L("Checking every 10 seconds. You can close this page: come back later and it picks up here.",
+        "每 10 秒检查一次。你可以关掉这个页面，之后回来会从这里继续。")
+    : st === "declined" ? L("Your request was declined. Talk to Lucky or Sourdough, then start over.",
+                            "你的申请被拒绝了。先和 Lucky 或 Sourdough 聊聊，再重新开始。")
+    : L("This request was cancelled or dropped (a request waits up to 7 days). Start over to ask again.",
+        "这个申请已被取消或移除（申请最多等待 7 天）。重新开始即可再次申请。");
+}
+async function reqPoll() {
+  clearTimeout(REQ.timer);
+  var r = reqGet();
+  if (!r || (r.state && r.state !== "pending") || S.key) return;
+  if (document.visibilityState === "visible") {
+    try {
+      var resp = await fetch(API + "/v1/key-requests/" + encodeURIComponent(r.id),
+                             {headers: {"Authorization": "Bearer " + r.key}, cache: "no-store"});
+      var d = await resp.json().catch(function () { return {}; });
+      if (resp.status === 404 || (resp.ok && d.status === "declined")) {
+        r.state = resp.status === 404 ? "gone" : "declined"; reqSave(r); return reqState(r.state);
+      }
+      if (resp.ok && d.status === "approved") return reqApproved(r, d);
+    } catch (e) {}
+  }
+  REQ.timer = setTimeout(reqPoll, 10000);
+}
+async function reqApproved(r, d) {
+  try { localStorage.setItem(KEY_NAME, r.key); localStorage.removeItem(REQ_NAME); } catch (e) {}
+  reqShow(null);
+  try { await start(r.key); }
+  catch (e) { var m = signinFailure(e); return showSignin(m[0], m[1]); }
+  toast(L("Approved. Welcome, " + (d.name || r.name) + "! Your key is saved in this browser; keep your own copy too.",
+          "已批准。欢迎，" + (d.name || r.name) + "！你的密钥已保存在这个浏览器里，也请自己另存一份。"));
+}
+$("#req-open").addEventListener("click", function () { reqShow("form"); $("#req-error").hidden = true; $("#req-name").focus(); });
+$("#req-back").addEventListener("click", function () { reqShow(null); });
+$("#req-form").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  var name = $("#req-name").value.trim(), note = $("#req-note").value.trim(), btn = $("#req-send"), err = $("#req-error");
+  if (!name) return;
+  btn.disabled = true; err.hidden = true;
+  try {
+    var key = makeKey(), h = await sha256hex(key), check = await checkCode(h);
+    var resp = await fetch(API + "/v1/key-requests", {method: "POST", headers: {"Content-Type": "application/json"},
+                                                       body: JSON.stringify({name: name, note: note, hash: h})});
+    var d = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) throw new Error((d.error && d.error.message) || L("the host answered " + resp.status, "主机返回了 " + resp.status));
+    if (d.check !== check) throw new Error(L("the host's check code does not match", "主机返回的核对码不一致"));
+    reqSave({id: d.id, key: key, check: check, name: d.name || name, at: Date.now(), state: "pending"});
+    $("#req-name").value = ""; $("#req-note").value = "";
+    reqRender();
+  } catch (e) {
+    err.textContent = L("Could not send the request: ", "无法发送申请：") + (isNetworkFailure(e) ? L("the host could not be reached", "无法连接主机") : e.message);
+    err.hidden = false;
+  }
+  btn.disabled = false;
+});
+$("#req-copy").addEventListener("click", function () { var r = reqGet(); if (r) copyText(r.key); });
+$("#req-forget").addEventListener("click", function () {
+  var r = reqGet();
+  if (!r || !confirm(L("Cancel this request? Its key is thrown away.", "取消这个申请吗？它的密钥会被丢弃。"))) return;
+  fetch(API + "/v1/key-requests/" + encodeURIComponent(r.id), {method: "DELETE", headers: {"Authorization": "Bearer " + r.key}})
+    .catch(function () {});
+  try { localStorage.removeItem(REQ_NAME); } catch (e) {}
+  clearTimeout(REQ.timer);
+  reqShow(null);
+});
+$("#req-retry").addEventListener("click", function () {
+  try { localStorage.removeItem(REQ_NAME); } catch (e) {}
+  reqShow("form");
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible" && !S.key && reqGet()) reqPoll();
+});
+
+// -- Settings → Key: who you are, replacing your key
+function renderKey() {
+  var me = S.me;
+  $("#key-who").textContent = !me ? L("Signed in.", "已登录。")
+    : L("Signed in as ", "当前身份：") + me.name + (me.classes ? L(". Access: ", "。权限：") + me.classes.map(classLabel).join(L(", ", "、")) : "") +
+      (me.approver ? L(". You approve key requests.", "。你可以批准密钥申请。") : L(".", "。"));
+  $("#key-replace").disabled = !me || me.name === "admin" || me.name === "no-auth";
+  $("#keyreq-box").hidden = !(me && me.approver);
+  if (!(me && me.approver)) krBadge(0);
+}
+$("#key-replace").addEventListener("click", async function () {
+  if (S.busy) return toast(L("Wait until the reply has finished.", "请等回复结束后再操作。"));
+  if (!confirm(L("Replace your key now? This browser gets a new key for you to save, and your old key stops working everywhere.",
+                 "现在更换密钥吗？这个浏览器会生成一个新密钥给你保存，旧密钥会在所有地方失效。"))) return;
+  var homeUp = homeOn();
+  if (S.home.url && !homeUp && !confirm(L("Your home base is not connected right now, so it would not learn the new key and would need setting up again. Replace anyway?",
+                                          "你的家庭基地现在没有连接，它不会知道新密钥，需要重新设置。仍然更换吗？"))) return;
+  var btn = this, oldKey = S.key, oldTag = S.tag;
+  btn.disabled = true;
+  try {
+    var nk = makeKey();
+    if (homeUp) await hbFetch("POST", "/api/rekey", {key: nk});        // it accepts both until the swap ends
+    var r = await fetch(API + "/v1/keys/replace", {method: "POST", headers: authHeaders({"Content-Type": "application/json"}),
+                                                    body: JSON.stringify({key: nk})});
+    if (!r.ok) {
+      if (homeUp) hbFetch("POST", "/api/rekey/cancel").catch(function () {});
+      throw new Error((await errText(r)) || L("the host answered " + r.status, "主机返回了 " + r.status));
+    }
+    var res = await r.json();
+    // this browser: the new key, and its data under the new key's tag
+    var h = await sha256hex(nk);
+    moveLocal(oldTag, h.slice(0, 16));
+    try {
+      if (sessionStorage.getItem(KEY_NAME) === oldKey) sessionStorage.setItem(KEY_NAME, nk);
+      else localStorage.setItem(KEY_NAME, nk);
+    } catch (e) {}
+    S.key = nk; S.hash = h; S.tag = h.slice(0, 16);
+    S.homeToken = await sha256hex("mtplx-home:" + nk);
+    var homeNote = "";
+    if (homeUp) {
+      try { await hbFetch("POST", "/api/rekey/confirm"); homeNote = L(" Your home base has it too.", "你的家庭基地也已更新。"); }
+      catch (e) { homeNote = L(" Your home base switches to it within a minute.", "你的家庭基地会在一分钟内切换。"); }
+    }
+    $("#key-new-value").textContent = nk;
+    $("#key-new-note").textContent = L("Done: this browser now uses it.", "完成：这个浏览器已经在用新密钥。") + homeNote +
+      (res.connections ? L(" Your connected MCP servers moved to it.", "你连接的 MCP 服务器已转到新密钥。") : "") +
+      L(" Sign in with it on your other devices, and paste it into the installer on your other computers.",
+        "在你的其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。");
+    $("#key-new").hidden = false;
+    keyWhoami();
+  } catch (e) {
+    toast(L("Your key was not replaced: ", "密钥没有更换：") + (e.en ? homeErrText(e) : e.message));
+  }
+  btn.disabled = false;
+});
+$("#key-new-copy").addEventListener("click", function () { copyText($("#key-new-value").textContent); });
+
+// -- key requests (approvers only)
+var KR = {list: [], def: CLASS_NAMES.slice(), known: null};
+function krBadge(n) {
+  $("#key-tab-count").hidden = !n; $("#key-tab-count").textContent = n ? String(n) : "";
+  $("#menu").classList.toggle("badge", !!n); $("#open-settings").classList.toggle("badge", !!n);
+}
+async function krLoad() {
+  if (!S.me || !S.me.approver) return;
+  try {
+    var r = await fetch(API + "/v1/key-requests", {headers: authHeaders(), cache: "no-store"});
+    if (!r.ok) return;
+    var d = await r.json();
+    KR.list = d.requests || []; KR.def = d.default || KR.def;
+  } catch (e) { return; }
+  var waiting = KR.list.filter(function (x) { return x.status === "pending"; });
+  if (KR.known) waiting.forEach(function (x) {
+    if (KR.known.indexOf(x.id) < 0) toast(L("Key request from ", "收到密钥申请：") + x.name);
+  });
+  KR.known = waiting.map(function (x) { return x.id; });
+  krBadge(waiting.length);
+  renderKeyRequests();
+}
+function renderKeyRequests() {
+  var box = $("#keyreq-list");
+  if (box.contains(document.activeElement)) return;     // not while someone is typing a name
+  var waiting = KR.list.filter(function (x) { return x.status === "pending"; });
+  var done = KR.list.filter(function (x) { return x.status !== "pending"; }).slice(0, 5);
+  box.innerHTML = (waiting.length ? waiting.map(krRow).join("")
+                   : '<p class="muted small">' + esc(L("No one is waiting.", "目前没有人在等待。")) + "</p>") +
+    (done.length ? '<p class="muted small">' + esc(L("Recently decided", "最近处理的")) + "</p>" + done.map(function (x) {
+      return '<div class="keyreq done small">' + esc(x.name) + " · " + esc(x.status === "approved"
+        ? L("approved as ", "已同意，名称：") + (x.final || x.name) : L("declined", "已拒绝")) + (x.by ? " · " + esc(x.by) : "") + "</div>";
+    }).join("") : "");
+}
+function krRow(x) {
+  return '<div class="keyreq" data-kr="' + esc(x.id) + '" data-check="' + esc(x.check) + '"><div class="kr-head"><span class="kr-name">' +
+    esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString()) + "</span></div>" +
+    (x.note ? '<div class="kr-note small">' + esc(x.note) + "</div>" : "") +
+    '<div class="small">' + esc(L("Check code: ", "核对码：")) + '<b class="kr-check">' + esc(x.check) + "</b></div>" +
+    "<label>" + esc(L("Name of the key", "密钥名称")) + '</label><input type="text" class="kr-final" maxlength="40" value="' + esc(x.name) + '">' +
+    '<div class="kr-classes">' + CLASS_NAMES.map(function (c) {
+      return '<label class="check"><input type="checkbox" class="kr-class" value="' + c + '"' + (KR.def.indexOf(c) >= 0 ? " checked" : "") +
+        "><span>" + esc(classLabel(c)) + "</span></label>";
+    }).join("") + "</div>" +
+    '<div class="btns"><button type="button" class="btn small primary" data-kr-do="approve">' + esc(L("Approve", "同意")) +
+    '</button><button type="button" class="btn small" data-kr-do="decline">' + esc(L("Decline", "拒绝")) + "</button></div></div>";
+}
+document.addEventListener("click", async function (ev) {
+  var b = ev.target.closest && ev.target.closest("[data-kr-do]");
+  if (!b) return;
+  var row = b.closest(".keyreq"), id = row.dataset.kr, approve = b.dataset.krDo === "approve";
+  var name = row.querySelector(".kr-final").value.trim();
+  var classes = Array.prototype.slice.call(row.querySelectorAll(".kr-class:checked")).map(function (c) { return c.value; });
+  if (approve && !classes.length) return toast(L("Give the key access to at least one group of models.", "请至少给这个密钥一组模型的权限。"));
+  if (!confirm(approve ? L("Approve a key for " + name + "? Only if their check code is " + row.dataset.check + ".",
+                           "为 " + name + " 批准密钥吗？请先确认对方的核对码是 " + row.dataset.check + "。")
+                       : L("Decline this request?", "拒绝这个申请吗？"))) return;
+  b.disabled = true;
+  try {
+    var r = await fetch(API + "/v1/key-requests/" + encodeURIComponent(id) + "/" + (approve ? "approve" : "decline"),
+                        {method: "POST", headers: authHeaders({"Content-Type": "application/json"}),
+                         body: JSON.stringify(approve ? {name: name, classes: classes} : {})});
+    if (!r.ok) throw new Error((await errText(r)) || ("HTTP " + r.status));
+    toast(approve ? L("Approved: " + name + " can sign in now.", "已同意：" + name + " 现在可以登录了。") : L("Declined.", "已拒绝。"));
+  } catch (e) { toast(L("Could not do it: ", "操作失败：") + e.message); }
+  if (document.activeElement) document.activeElement.blur();
+  krLoad();
+});
+function openKeyRequests() {
+  if (!S.key) return;
+  if (!$("#settings").open) $("#open-settings").click();
+  settingsTab("key");
+}
+setInterval(function () {
+  if (S.key && S.me && S.me.approver && document.visibilityState === "visible") krLoad();
+}, 60000);
+
 async function renderSchedules() {
   var list = $("#sched-list");
   try {
@@ -2908,6 +3230,7 @@ function pushOpenChat(id) {
     var d = ev.data || {}, h = d.type === "open-chat" && /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(d.hash || "");
     if (h) pushOpenChat(h[1]);
     if (d.type === "open-chat" && d.hash === "#browser-ok") browserLoad();
+    if (d.type === "open-chat" && d.hash === "#key-requests") openKeyRequests();
   });
 })();
 
@@ -2994,9 +3317,12 @@ function settingsTab(name) {
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".settings-tabs [data-tab]"));
   var want = tabs.find(function (b) { return b.dataset.tab === name && !b.hidden; }) ? name : "chat";
   tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === want ? "true" : "false"); });
+  var sel = tabs.find(function (b) { return b.dataset.tab === want; });
+  if (sel && sel.scrollIntoView) try { sel.scrollIntoView({block: "nearest", inline: "nearest"}); } catch (e) {}   // phones: the row scrolls
   document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.dataset.panel === want); });
   try { sessionStorage.setItem("mtplx.chat.tab", want); } catch (e) {}
   if (want === "home" && homeOn() && $("#settings").open) { renderSchedules(); pushLoad(true); }   // fresh each time it is shown
+  if (want === "key") { renderKey(); krLoad(); }
 }
 document.querySelector(".settings-tabs").addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-tab]");
@@ -3081,7 +3407,7 @@ MtplxI18n.onChange(function () {
   var key = "";
   try { key = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; } catch (e) {}
   if (!key) return showSignin();
-  try { await start(key); }
+  try { await start(key); if (location.hash === "#key-requests") openKeyRequests(); }
   catch (e) {
     console.error("sign-in failed:", e);
     S.key = "";
