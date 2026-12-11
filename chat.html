@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261210f">
+<link rel="stylesheet" href="chat.css?v=20261211a">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -81,6 +81,7 @@
     </div>
 
     <form id="composer" class="composer">
+      <div id="approve-bar" class="approve-box approve-bar" hidden></div>
       <div id="previews" class="previews" hidden></div>
       <div class="row">
         <div class="tool-row">
@@ -173,6 +174,29 @@
           <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
         </details>
       </div>
+      <div id="browser-box" class="sched-box browser-box" hidden>
+        <h3 data-en="Browser" data-zh="浏览器">Browser</h3>
+        <p class="muted small" data-en="Lets the agent (Tools) use Google Chrome on your home base, for things like booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that books, pays or cancels waits for your OK here." data-zh="让智能体（工具模式）使用你家庭基地上的 Google Chrome，比如帮你订餐厅。它只会打开下面列出的网站，从不输入密码或银行卡号；任何预订、付款或取消操作都要先在这里得到你的同意。">Lets the agent (Tools) use Google Chrome on your home base, for things like
+        booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that
+        books, pays or cancels waits for your OK here.</p>
+        <label class="check"><input type="checkbox" id="browser-on"><span data-lang="en">Let the agent use the browser on my home base</span><span data-lang="zh">允许智能体使用我家庭基地上的浏览器</span></label>
+        <p class="small" id="browser-state"></p>
+        <div id="browser-ok" class="approve-box" hidden></div>
+        <div id="browser-more" hidden>
+          <button type="button" id="browser-connect" class="btn small" data-en="Add to Tools" data-zh="添加到工具">Add to Tools</button>
+          <label for="browser-open-site" data-en="Sign in to a site" data-zh="登录网站">Sign in to a site</label>
+          <p class="muted small" data-en="The browser stays signed in. Open a site in it, then sign in on your home base's own screen (in person or with screen sharing)." data-zh="浏览器会保持登录状态。先在里面打开一个网站，然后在家庭基地本机的屏幕上登录（当面操作或用屏幕共享）。">The browser stays signed in. Open a site in it, then sign in on your home
+          base's own screen (in person or with screen sharing).</p>
+          <div class="home-row"><select id="browser-open-site"></select>
+            <button type="button" id="browser-open" class="btn small" data-en="Open on home base" data-zh="在家庭基地上打开">Open on home base</button></div>
+          <label for="browser-sites" data-en="Allowed sites (one per line)" data-zh="允许的网站（每行一个）">Allowed sites (one per line)</label>
+          <textarea id="browser-sites" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="home-row">
+            <button type="button" id="browser-sites-save" class="btn small" data-en="Save sites" data-zh="保存网站">Save sites</button>
+            <button type="button" id="browser-sites-reset" class="linkish small" data-en="Back to the default list" data-zh="恢复默认列表">Back to the default list</button>
+          </div>
+        </div>
+      </div>
     </div>
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
@@ -227,6 +251,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261210l"></script>
+<script src="chat.js?v=20261211a"></script>
 </body>
 </html>

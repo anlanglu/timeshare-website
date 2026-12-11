@@ -279,3 +279,12 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   .tool-row .tools-btn { height: 32px; padding: 0 0.65rem; font-size: 0.8rem; }
   .msg.user .bubble { max-width: 90%; }
 }
+
+/* the browser on the home base: what waits for the person's OK */
+.browser-box textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+.browser-box label:not(.check) { display: block; font-weight: 600; font-size: 0.85rem; margin: 0.8rem 0 0.25rem; }
+.browser-box .home-row { margin-top: 0.4rem; }
+.approve-box { border: 1px solid var(--warn, #fbbf24); background: rgba(251, 191, 36, .1); border-radius: 10px;
+  padding: 0.6rem 0.75rem; margin: 0.5rem 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.approve-box .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.45rem; }
+.approve-bar { margin: 0 0 0.5rem; }

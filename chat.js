@@ -69,6 +69,15 @@
              access read-only or full, changeable later. Everything is sealed to the key on the
              host (mtplx_connect.py); the task gateway adds the credentials, and for read-only
              connections refuses tools that change things.
+   Browser   With a home base that has it (info feature "browser"), Settings → Home base →
+             Browser lets the agent use Google Chrome there (mtplx-assist's /browser/mcp, a
+             connected MCP server opened with a browser key, mtb_…, that opens nothing else).
+             Turning it on adds that server to Tools; the host lets a key reach its own home
+             base on the tailnet only after the home base proves it is that key's. The home
+             base keeps the browser on the allowed sites and stops any click on a button that
+             books, pays or cancels until the person approves it: S.browser.pending shows as a
+             bar above the message box (and in Settings), polled from /api/browser, and a
+             notification asks too. "Approve and continue" says so in the chat.
    Compaction When a conversation gets long (half the model's window in plain chat, 45,000
              characters once tools are in use) the page starts a background chat job on the
              host (POST /v1/chat/jobs) that summarises the older part, and moves on. The job
@@ -552,6 +561,7 @@ async function homeConnect(url) {
   await memLoad();
   renderHome(); renderModels();
   if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); }
+  browserLoad();
 }
 async function memMoveUp() {
   // When this browser connects: the memory kept in it is added to the home base (lines the
@@ -1968,6 +1978,8 @@ async function renderConnections() {
     return '<button type="button" class="linkish" data-preset="' + i + '">' + esc(p.name) + "</button>";
   }).join(" ") : "";
   var conns = d.connections || [];
+  S.conns = conns;
+  renderBrowser();
   list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">' + L("No servers yet.", "还没有添加服务器。") + "</p>";
   if (S.pasting && !conns.some(function (c) { return c.id === S.pasting; })) {
     list.innerHTML += pasteBox(S.pasting, S.pastingName || S.pasting);   // a new one, not stored yet
@@ -2183,7 +2195,131 @@ function renderHome() {
   $("#sched-box").hidden = !homeOn();
   if (homeOn() && $("#settings").open) renderSchedules();
   renderPush();
+  renderBrowser();
 }
+
+// ---------------------------------------------------------------- the browser on the home base
+
+function browserOK() { return homeOn() && (S.home.features || []).indexOf("browser") >= 0; }
+function browserUrl() { return S.home.url + "/browser/mcp"; }
+function browserConn() {
+  return (S.conns || []).find(function (c) { return c.url === browserUrl(); }) || null;
+}
+async function browserLoad() {
+  if (!browserOK()) { S.browser = null; renderBrowser(); return; }
+  try { S.browser = (await hbFetch("GET", "/api/browser")).data; }
+  catch (e) { S.browser = S.browser || null; }
+  renderBrowser();
+}
+function approveHTML(p) {
+  return "<div>🔒 " + esc(L("Waiting for your OK: ", "等待你确认：")) + "<b>“" + esc(p.button) + "”</b> " +
+    esc(L("on ", "，网站 ")) + esc(p.host) + "</div><div class=\"muted small\">" +
+    esc(L("The agent stopped before this click: it books, pays or cancels. Check what it told you in the chat first.",
+          "智能体在这一步前停下了：这个操作会预订、付款或取消。请先看看它在对话里告诉你的内容。")) +
+    '</div><div class="btns"><button type="button" class="btn small primary" data-browser-ok="1">' +
+    esc(L("Approve and continue", "同意并继续")) + '</button><button type="button" class="btn small" data-browser-ok="0">' +
+    esc(L("Decline", "拒绝")) + "</button></div>";
+}
+function renderBrowser() {
+  var box = $("#browser-box"), b = S.browser;
+  if (!box) return;
+  box.hidden = !browserOK() || !b || !b.installed;
+  var p = b && b.on && b.pending, bar = $("#approve-bar");
+  bar.hidden = !p; bar.innerHTML = p ? approveHTML(p) : "";
+  if (box.hidden) return;
+  $("#browser-on").checked = !!b.on;
+  $("#browser-more").hidden = !b.on;
+  $("#browser-ok").hidden = !p; $("#browser-ok").innerHTML = p ? approveHTML(p) : "";
+  var conn = browserConn(), st = $("#browser-state");
+  st.className = "small" + (b.on && conn ? " ok" : "");
+  st.textContent = !b.on ? L("Off.", "已关闭。")
+    : !S.agent || !S.agent.agent ? L("On, but your key cannot use Tools, so the agent cannot reach it.",
+                                     "已开启，但你的密钥不能使用工具模式，所以智能体用不到它。")
+    : conn ? L("On, and in Tools as “", "已开启，并已作为“") + conn.name + L("”.", "”加入工具。") +
+             (b.running ? L(" Chrome is open on your home base", " Chrome 正在家庭基地上运行") +
+                          (b.page ? L(" (", "（") + b.page + L(")", "）") : "") + L(".", "。") : "")
+    : L("On, but not in Tools yet: Add to Tools.", "已开启，但还没有加入工具：请点“添加到工具”。");
+  $("#browser-connect").textContent = conn ? L("Reconnect to Tools (new key)", "重新连接到工具（新密钥）") : L("Add to Tools", "添加到工具");
+  if (document.activeElement !== $("#browser-sites")) $("#browser-sites").value = (b.sites || []).join("\n");
+  var sel = $("#browser-open-site"), cur = sel.value;
+  sel.innerHTML = (b.sites || []).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
+  if (cur && (b.sites || []).indexOf(cur) >= 0) sel.value = cur;
+}
+async function browserConnect() {
+  // a new browser key, then the server in Tools with that key (an old one is replaced)
+  var key = (await hbFetch("POST", "/api/browser/key")).data.new_key, old = browserConn();
+  if (old) await connCall("DELETE", "/" + encodeURIComponent(old.id));
+  var res = await connCall("POST", "", {url: browserUrl(), name: L("Home browser", "家庭浏览器"), auth: "header",
+    header_name: "Authorization", header_value: "Bearer " + key, access: "full"});
+  if (!res.ok) throw new Error((res.data && res.data.message) || L("the host refused it", "主机拒绝了"));
+  await connectionsChanged();
+  await browserLoad();
+  toast(L("The browser is in Tools. Turn Tools on in a chat and ask, for example, for a table on OpenTable.",
+          "浏览器已加入工具。在对话里打开“工具”，然后提要求，比如在 OpenTable 上订位。"));
+}
+async function browserDecide(ok) {
+  var p = S.browser && S.browser.pending;
+  if (!p) return;
+  try { S.browser = (await hbFetch("POST", "/api/browser/decide", {id: p.id, ok: ok})).data; }
+  catch (e) { toast(homeErrText(e)); await browserLoad(); return; }
+  renderBrowser();
+  if (!ok) { toast(L("Declined. The agent will not click it.", "已拒绝。智能体不会点击它。")); return; }
+  // tell the agent in the chat it was approved, if that chat can take a message now
+  if (S.cur && !S.busy && toolsOn()) {
+    $("#input").value = L("I approved “" + p.button + "” on " + p.host + ". Go ahead.",
+                          "我已同意在 " + p.host + " 上点击“" + p.button + "”。请继续。");
+    send();
+  } else {
+    toast(L("Approved for the next 10 minutes. Tell the agent to go ahead.", "已同意（10 分钟内有效）。告诉智能体继续即可。"));
+  }
+}
+document.addEventListener("click", function (ev) {
+  var t = ev.target.closest && ev.target.closest("[data-browser-ok]");
+  if (t) browserDecide(t.dataset.browserOk === "1");
+});
+$("#browser-on").addEventListener("change", async function () {
+  var on = this.checked;
+  try {
+    S.browser = (await hbFetch("PUT", "/api/browser", {on: on})).data;
+    renderBrowser();
+    if (on && !browserConn() && S.agent && S.agent.agent) await browserConnect();
+  } catch (e) { toast(L("Could not change it: ", "无法修改：") + (e.en ? homeErrText(e) : e.message)); await browserLoad(); }
+});
+$("#browser-connect").addEventListener("click", async function () {
+  this.disabled = true;
+  try { await browserConnect(); }
+  catch (e) { toast(L("Could not add it: ", "无法添加：") + (e.en ? homeErrText(e) : e.message)); }
+  this.disabled = false;
+});
+$("#browser-sites-save").addEventListener("click", async function () {
+  var sites = $("#browser-sites").value.split(/[\s,]+/).filter(Boolean);
+  try { S.browser = (await hbFetch("PUT", "/api/browser", {sites: sites})).data; toast(L("Sites saved.", "网站已保存。")); }
+  catch (e) { toast(homeErrText(e)); }
+  renderBrowser();
+});
+$("#browser-sites-reset").addEventListener("click", async function () {
+  if (!S.browser) return;
+  try { S.browser = (await hbFetch("PUT", "/api/browser", {sites: S.browser.default_sites})).data; } catch (e) { toast(homeErrText(e)); }
+  renderBrowser();
+});
+$("#browser-open").addEventListener("click", async function () {
+  var site = $("#browser-open-site").value;
+  if (!site) return;
+  this.disabled = true;
+  try {
+    S.browser = (await hbFetch("POST", "/api/browser/open", {url: "https://www." + site})).data;
+    toast(L("Opened on your home base. Sign in there, on its own screen.", "已在家庭基地上打开。请在那台电脑的屏幕上登录。"));
+  } catch (e) { toast(homeErrText(e)); }
+  this.disabled = false;
+  renderBrowser();
+});
+// while the browser is on, check now and then for a click waiting for the person's OK
+setInterval(function () {
+  if (browserOK() && S.browser && S.browser.on && document.visibilityState === "visible") browserLoad();
+}, 5000);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible" && browserOK()) browserLoad();
+});
 async function renderSchedules() {
   var list = $("#sched-list");
   try {
@@ -2593,6 +2729,7 @@ function pushOpenChat(id) {
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (ev) {
     var d = ev.data || {}, h = d.type === "open-chat" && /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(d.hash || "");
     if (h) pushOpenChat(h[1]);
+    if (d.type === "open-chat" && d.hash === "#browser-ok") browserLoad();
   });
 })();
 

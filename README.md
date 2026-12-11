@@ -54,6 +54,10 @@ lives in `~/repos/mtplx-host`.
   base and shows with Undo (see "Schedules" in the header of `chat.js`). Without one it is
   told it cannot schedule. Each schedule's results go to a chat the person picks in Settings
   (one made from a chat picks that chat), or a new chat each run.
+  A Mac home base can also run a browser for the agent (Settings → Home base → Browser):
+  `/browser/mcp` on the home base, added to Tools with a browser key. It stays on the allowed
+  sites, and a click that books, pays or cancels waits for the person's OK, shown as a bar
+  above the message box (see "Browser" in the header of `chat.js`).
   With a home base, a device can also get a notification when a schedule finishes (Web
   Push): `chat-sw.js` is the service worker that shows it (no fetch handler, so the site
   loads as before) and `chat.webmanifest` lets an iPhone add the page to its Home Screen,
