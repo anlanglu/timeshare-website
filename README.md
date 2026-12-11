@@ -58,10 +58,12 @@ lives in `~/repos/mtplx-host`.
   starts (`conv.memory`), so the host's prompt cache keeps working. With a home base, chats
   sync to it, schedules can be added there, and a reply being written on one device can be
   followed on another. The CSP's `connect-src` allows `https://*.ts.net` for home bases.
-  With a home base, the model can also add and remove schedules from a chat: it ends its
-  reply with a `<schedule …>` or `<unschedule>` tag, which the page hides, applies on the home
-  base and shows with Undo (see "Schedules" in the header of `chat.js`). Without one it is
-  told it cannot schedule. Each schedule's results go to a chat the person picks in Settings
+  With a home base and Tools on, the agent can suggest schedules: the host gives it
+  schedule tools and returns what it asked for, and the page shows each suggestion with its
+  task and Add / Skip; nothing is set up until the person presses Add, then Undo (see
+  "Schedules" in the header of `chat.js`). With Tools off, or no home base, the model is told
+  it cannot schedule and how to. Old replies' `<schedule>` tags are only hidden.
+  Each schedule's results go to a chat the person picks in Settings
   (one made from a chat picks that chat), or a new chat each run.
   A Mac home base can also run a browser for the agent (Settings → Home base → Browser):
   `/browser/mcp` on the home base, added to Tools with a browser key. It stays on the allowed

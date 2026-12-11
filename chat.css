@@ -354,3 +354,8 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .signin-card .key-show .btn, .signin-card .req-row .btn { width: auto; margin: 0; flex: none; }
 .key-show code { flex: 1 1 10rem; }
 .keyreq .kr-classes label.check, .bv-opts label.check { margin: 0.3rem 0 0 !important; min-height: 0; }
+.sched-ask .sched-task { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 2px solid var(--line); padding: 0.15rem 0.5rem;
+  margin: 0.3rem 0; max-height: 8rem; overflow-y: auto; font-size: 0.85rem; }
+.sched-ask .btns { display: flex; gap: 0.5rem; margin-top: 0.35rem; }
+.sched-task-snip { display: block; }
+.sched-ask .btns .btn { width: auto; flex: none; margin: 0; min-width: 5.5rem; }
