@@ -3003,7 +3003,9 @@ function fmtNext(sec) {
 }
 async function schedList() {
   var items = (await hbFetch("GET", "/api/schedules")).data.schedules || [];
-  S.home.scheds = items.map(function (s) { return {name: s.name, when: s.when, tools: !!s.tools, chat: s.chat || ""}; });
+  S.home.scheds = items.map(function (s) {
+    return {name: s.name, when: s.when, tools: !!s.tools, chat: s.chat || "", task: String(s.task || "").slice(0, 150)};
+  });
   return items;
 }
 function schedChatOK() {
@@ -3064,7 +3066,8 @@ function schedInfo(conv) {
   var tz = homeTz(), chats = schedChatOK();
   return {tz: tz.name, utc: tz.utc, here: tz.same ? "" : browserTz(), chats: chats,
           list: (S.home.scheds || []).map(function (x) {
-            return {name: x.name, when: x.when, tools: !!x.tools, here: chats && !!conv && x.chat === conv.id};
+            return {name: x.name, when: x.when, tools: !!x.tools, here: chats && !!conv && x.chat === conv.id,
+                    task: x.task || ""};   // so the agent can tell a duplicate under another name
           })};
 }
 function schedPropose(conv, msg) {
