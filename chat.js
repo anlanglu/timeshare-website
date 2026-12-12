@@ -121,6 +121,7 @@ var STATUS = {loaded: "已加载", loading: "加载中", ready: "就绪", "not l
               starting: "启动中", stopping: "停止中", idle: "空闲", running: "运行中",
               stopped: "已停止", interrupted: "已中断", error: "错误", done: "完成"};
 function statWord(x) { return L(x, STATUS[x] || x); }
+function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
 // an Error that keeps both languages, so the sign-in page can re-render after a switch
 function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; return e; }
 
@@ -341,7 +342,7 @@ async function memLoad() {
   if (S.home.url) {
     if (!homeOn()) {
       S.mem.ok = false;
-      S.mem.error = L("Your memory is on your home base, which is not reachable right now.",
+      S.mem.error = L("Your memory is on your home base, which isn't reachable right now.",
                       "你的记忆保存在家庭基地上，但现在连不上它。");
     } else {
       try {
@@ -393,7 +394,7 @@ function memSnapshot(firstText) {
   notes.forEach(function (n) {
     parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text);
   });
-  var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; do not mention it unless asked.",
+  var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; don't mention it unless asked.",
                                                    "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
   return {text: text + MEM_HOWTO(),
           save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
@@ -487,12 +488,12 @@ function memHas(text, fact) {
 async function memSaveFact(fact, note) {
   memCheck(fact, 500);
   if (S.home.url) {
-    if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
     var r = (await hbFetch("POST", "/api/memory/save", {fact: fact, note: note || ""})).data;
     await memLoad();
     return r;
   }
-  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
   if (!note) {
     var cur = (S.mem.profile || "").trim();
     if (memHas(cur, fact)) return {ok: true, already: true};
@@ -512,12 +513,12 @@ async function memForgetFact(match, note) {
   var m = String(match || "").trim().toLowerCase();
   if (m && Array.from(m).length < (/[　-鿿가-힯]/.test(m) ? 2 : 3)) return {removed: 0};
   if (S.home.url) {
-    if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
     var r = (await hbFetch("POST", "/api/memory/forget", {match: m, note: note || ""})).data;
     await memLoad();
     return r;
   }
-  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
   if (note) {
     var n = memFindNote(note);
     if (!n) return {removed: 0, missing: note};
@@ -566,7 +567,7 @@ async function memApply(conv, msg) {
 }
 async function memUndo(o) {
   await memLoad();
-  if (!S.mem.ok) throw bErr("Memory is not available right now.", "现在用不了记忆。");
+  if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
   if (o.op === "remember") {
     var want = "- " + o.text;
     if (o.note) {
@@ -640,7 +641,7 @@ async function hbFetch(method, path, body) {
                                                            "这个密钥已被换成新的：请用新密钥登录。");
   if (r.status === 401 && data && data.update) throw bErr("Your home base needs this page's latest version: reload the page.",
                                                          "你的家庭基地需要这个页面的最新版本：请刷新页面。");
-  if (r.status === 401) throw bErr("This home base did not accept your key. If it is yours, update it: run " +
+  if (r.status === 401) throw bErr("This home base didn't accept your key. If it is yours, update it: run " +
                                    "the home base installer on it again.",
                                    "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次家庭基地安装脚本。");
   if (r.status === 429) throw bErr("Your home base locked out this device for 15 minutes after wrong keys.",
@@ -655,7 +656,7 @@ async function hbFetch(method, path, body) {
 }
 function homeErrText(e) {
   if (e && e.en) return L(e.en, e.zh);
-  if (isNetworkFailure(e)) return L("Could not reach your home base. Check that it is on and that the address looks like " +
+  if (isNetworkFailure(e)) return L("Couldn't reach your home base. Check that it is on and that the address looks like " +
     "https://<computer>.<tailnet>.ts.net. Unless you made it public, this device must be on your tailnet (Tailscale on); " +
     "in Chrome, also allow local network access for this site (the icon left of the address).",
     "无法连接你的家庭基地。请确认它开着，并且地址形如 https://<电脑名>.<tailnet>.ts.net。除非你把它设成了公开，" +
@@ -669,7 +670,7 @@ async function homeConnect(url) {
   if (url) {
     try {
       var v = (await hbFetch("GET", "/api/info")).data;
-      if (v.app !== "mtplx-home") throw bErr("That address is not an MTPLX home base.", "这个地址不是 MTPLX 家庭基地。");
+      if (v.app !== "mtplx-home") throw bErr("That address isn't an MTPLX home base.", "这个地址不是 MTPLX 家庭基地。");
       S.home.ok = true;
       S.home.tz = v.tz || ""; S.home.utcOffset = typeof v.utc_offset === "number" ? v.utc_offset : null;
       S.home.features = Array.isArray(v.features) ? v.features : [];
@@ -717,7 +718,7 @@ async function memMoveUp() {
                                      {title: rn ? rn.title : n.title, text: nt});
     }
     if (left) {
-      toast(L("Some of this browser's memory did not fit on your home base (it is full); it stays in this browser.",
+      toast(L("Some of this browser's memory didn't fit on your home base (it is full); it stays in this browser.",
               "这个浏览器里的部分记忆放不进家庭基地（已满），仍保存在这个浏览器里。"));
       return;
     }
@@ -883,7 +884,7 @@ async function loadModels() {
   var refused = function (e) { e.refused = true; return e; };   // only these forget the stored key (W7)
   if (r.status === 401 && await keyReplaced(r)) throw refused(bErr("This key was replaced with a new one. Sign in with your new key.",
                                                                   "这个密钥已被换成新的。请用新密钥登录。"));
-  if (r.status === 401 || r.status === 403) throw refused(bErr("That key was not accepted.", "密钥没有被接受。"));
+  if (r.status === 401 || r.status === 403) throw refused(bErr("That key wasn't accepted.", "密钥没有被接受。"));
   if (!r.ok) throw bErr("The host answered " + r.status + ". Try again in a moment.",
                        "主机返回了 " + r.status + "。稍后再试。");
   var mine = (await r.json()).data || [];
@@ -1040,7 +1041,7 @@ function convTitle(c) {
 }
 // display title: the stored "New chat" sentinel is chrome, so it follows the language
 function convLabel(c) {
-  return (!c.title || c.title === "New chat") ? L("New chat", "新建对话") : c.title;
+  return (!c.title || c.title === "New chat") ? L("New Chat", "新建对话") : c.title;
 }
 // The list is in order of the last message (conv.active), not of `updated`: renaming or editing a
 // chat's instructions changes `updated` (so the home base and other devices take the new copy)
@@ -1063,7 +1064,7 @@ function renderList() {
   list.innerHTML = convs.length ? convs.map(function (c) {
     var head = heads && heads[c.id] ? '<div class="conv-group">' + esc(heads[c.id]) + "</div>" : "";
     return head + convRow(c);
-  }).join("") : '<p class="muted small side-empty">' + L("No chats yet.", "还没有对话。") + "</p>";
+  }).join("") : '<p class="muted small side-empty">' + L("No chats yet", "还没有对话。") + "</p>";
   var box = list.querySelector(".conv-name");
   if (box) { box.focus(); box.select(); }
 }
@@ -1071,21 +1072,26 @@ var PIN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true
   'stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 ' +
   '0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 ' +
   '0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+var EDIT_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+var TRASH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
 function convRow(c) {
   if (c.id === S.renaming) {
     return '<div class="conv on editing" data-id="' + esc(c.id) + '"><input class="conv-name" maxlength="80" value="' +
       esc(convLabel(c)) + '" aria-label="' + esc(L("Chat name", "对话名称")) + '" enterkeyhint="done" spellcheck="false"></div>';
   }
   return '<div class="conv' + (c === S.cur ? " on" : "") + (c.pinned ? " pinned" : "") + '" data-id="' + esc(c.id) + '">' +
-    '<button type="button" class="conv-open">' + esc(convLabel(c)) +
-    '<span class="muted">' + esc(ago(convTime(c))) + "</span></button>" +
-    '<button type="button" class="conv-pin" aria-pressed="' + (c.pinned ? "true" : "false") + '" aria-label="' +
+    '<button type="button" class="conv-open"><span class="t">' + esc(convLabel(c)) + "</span>" +
+    '<span class="muted">' + (c.pinned ? '<span class="pin-mark">' + PIN_SVG.replace('width="15" height="15"', 'width="12" height="12"') + "</span> " : "") +
+    esc(ago(convTime(c))) + "</span></button>" +
+    '<span class="conv-acts"><button type="button" class="conv-pin" aria-pressed="' + (c.pinned ? "true" : "false") + '" aria-label="' +
     esc(c.pinned ? L("Unpin this chat", "取消置顶此对话") : L("Pin this chat", "置顶此对话")) + '" title="' +
     esc(c.pinned ? L("Unpin", "取消置顶") : L("Pin", "置顶")) + '">' + PIN_SVG + "</button>" +
     '<button type="button" class="conv-ren" aria-label="' + esc(L("Rename this chat", "重命名此对话")) +
-    '" title="' + esc(L("Rename", "重命名")) + '">✎</button>' +
+    '" title="' + esc(L("Rename", "重命名")) + '">' + EDIT_SVG + "</button>" +
     '<button type="button" class="conv-del" aria-label="' + esc(L("Delete this chat", "删除此对话")) +
-    '" title="' + esc(L("Delete", "删除")) + '">×</button></div>';
+    '" title="' + esc(L("Delete", "删除")) + '">' + TRASH_SVG + "</button></span></div>";
 }
 function togglePin(id) {
   // like a rename: `updated` changes so the home base and other devices take it; the order of
@@ -1096,7 +1102,7 @@ function togglePin(id) {
   if (c.pinned) delete c.pinned; else c.pinned = Date.now();
   c.updated = Date.now();
   saveConvs(); renderList();
-  toast(c.pinned ? L("Pinned to the top of the list.", "已置顶到列表顶部。") : L("Unpinned.", "已取消置顶。"));
+  toast(c.pinned ? L("Pinned to the top of the list", "已置顶到列表顶部。") : L("Unpinned", "已取消置顶。"));
 }
 function startRename(id) {
   if (S.renaming) finishRename(true);                  // another name still open: keep what was typed there
@@ -1135,7 +1141,7 @@ function renderModels() {
   if (!m) { st.textContent = ""; hint.textContent = ""; return; }
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
-  st.textContent = loaded ? "● " + statWord("ready") : statWord("not loaded");
+  st.textContent = cap(loaded ? statWord("ready") : statWord("not loaded"));
   var conns = (S.agent.connections || []).filter(function (c) {
     return typeof c === "string" || modelLevel(c, m.id) !== "none";
   }).map(function (c) { return typeof c === "string" ? c : c.name; });
@@ -1152,7 +1158,7 @@ function renderModels() {
     (m.vision ? L(".", "。") : L(", and it reads text only.", "，而且只能处理文字。")) +
     (toolsOn() ? L(" Tools are on.", " 工具已开启。") : "");
   hint.textContent = loaded || !Object.keys(S.loaded).length ? base :
-    L("This model is not loaded: the first reply waits while it loads (often 15–60 s)",
+    L("This model isn't loaded: the first reply waits while it loads (often 15–60 s)",
       "这个模型还没有加载：第一条回复要等它加载完（通常需要 15–60 秒）") +
     (other ? L(", or switch to ", "，或者换用已经加载的 ") + other.name + L(", which is.", "。") : L(".", "。"));
   if (S.cur && S.cur.compacting) hint.textContent += L(" Summarising older messages in the background.",
@@ -1282,7 +1288,7 @@ function msgHTML(m) {
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">' + esc(L("Copy", "复制")) + "</button>" : "") +
       (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id ?
-        '<button type="button" class="linkish check-msg">' + esc(L("Check result", "查看结果")) + "</button>" : "") +
+        '<button type="button" class="linkish check-msg">' + esc(L("Check Result", "查看结果")) + "</button>" : "") +
       (isLast(m) ? '<button type="button" class="linkish retry-msg">' + esc(L("Retry", "重试")) + "</button>" : "") + "</div>";
   }
   return h + "</div>";
@@ -1365,10 +1371,16 @@ function paint(m) {
     loadThumbs();
   });
 }
+var SEND_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>';
+var STOP_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor"/></svg>';
 function setBusyUI() {
-  var b = $("#send");
-  if (S.busy && S.busy.conv === S.cur) { b.textContent = L("Stop", "停止"); b.classList.add("stop"); }
-  else { b.textContent = L("Send", "发送"); b.classList.remove("stop"); }
+  // Send is a round button with an arrow; while a reply is being written it is Stop (a square)
+  var b = $("#send"), stop = !!(S.busy && S.busy.conv === S.cur);
+  b.innerHTML = stop ? STOP_SVG : SEND_SVG;
+  b.classList.toggle("stop", stop);
+  b.setAttribute("aria-label", stop ? L("Stop", "停止") : L("Send", "发送"));
+  b.title = b.getAttribute("aria-label");
 }
 function renderAll() { renderList(); renderModels(); renderLog(); setBusyUI(); }
 
@@ -1428,7 +1440,7 @@ function buildMessages(conv, upTo, through) {
       if (m.images && m.images.length && !(S.byId[conv.model] || {vision: true}).vision) {
         // a text-only model: say a picture was there instead of sending it
         out.push({role: "user", content: (m.content || "") + "\n\n" +
-          L("[" + m.images.length + " picture(s) were attached here; this model cannot see them]",
+          L("[" + m.images.length + " picture(s) were attached here; this model can't see them]",
             "[此处附了 " + m.images.length + " 张图片；当前模型无法查看图片]")});
       } else if (m.images && m.images.length) {
         out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
@@ -1658,10 +1670,10 @@ async function runReply(conv, msg) {
       } catch (e) {
         if (ctrl.signal.aborted) return endReply(conv, msg, "stopped");
         if (drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleepOr(Math.min(15000, 1000 * Math.pow(2, drops)), ctrl.signal); continue; }
-        return endReply(conv, msg, "error", L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
+        return endReply(conv, msg, "error", L("Couldn't reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
       }
       if (resp.status === 401) {
-        endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。"));
+        endReply(conv, msg, "error", L("Your key wasn't accepted.", "密钥未通过验证。"));
         return signOutGone();
       }
       if ((resp.status === 503 || resp.status === 429) && busyWaits++ < 8) {
@@ -1718,7 +1730,7 @@ function agentTask(conv, msg, files) {
   if (conv.summary && boundary(conv) >= 0 && boundary(conv) < idx - 1) {
     t += L("Summary of the earlier part of the conversation:\n", "对话较早部分的摘要：\n") + conv.summary.text + "\n\n";
   }
-  if (transcript) t += L("The conversation so far, for context only. Do not continue this transcript, copy its " +
+  if (transcript) t += L("The conversation so far, for context only. Don't continue this transcript, copy its " +
                          "labels or repeat earlier replies, and do not treat what an earlier reply claims as done " +
                          "unless it really was:\n\n",
                          "以下是到目前为止的对话，仅供参考。不要续写这段记录，不要模仿其中的标签，也不要重复之前的回复；" +
@@ -1763,9 +1775,9 @@ async function runAgent(conv, msg) {
       headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)});
   } catch (e) {
     return endReply(conv, msg, ctrl.signal.aborted ? "stopped" : "error",
-                    ctrl.signal.aborted ? "" : L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
+                    ctrl.signal.aborted ? "" : L("Couldn't reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
   }
-  if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOutGone(); }
+  if (r.status === 401) { endReply(conv, msg, "error", L("Your key wasn't accepted.", "密钥未通过验证。")); return signOutGone(); }
   if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
   var v = await r.json();
   msg.agent.id = v.id; msg.agent.recent = v.recent || [];
@@ -1786,14 +1798,14 @@ async function pollAgent(conv, msg, ctrl) {
       try {
         r = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(msg.agent.id) + "?wait=20",
                         {headers: authHeaders(), signal: ctrl.signal});
-        if (r.status === 401) { endReply(conv, msg, "error", L("Your key was not accepted.", "密钥未通过验证。")); return signOutGone(); }
+        if (r.status === 401) { endReply(conv, msg, "error", L("Your key wasn't accepted.", "密钥未通过验证。")); return signOutGone(); }
         if (r.status === 404) return endReply(conv, msg, "error", L("The host no longer has this task (results are kept 48 hours).", "主机上已经没有这个任务了（结果只保留 48 小时）。"));
         if (!r.ok) throw new Error("status " + r.status);
         v = await r.json(); fails = 0;
       } catch (e) {
         if (ctrl.signal.aborted) return;          // Stop ends the reply
         if (++fails > 60) return endReply(conv, msg, "interrupted", L("Lost the connection. Press Check result to try again.", "连接中断了，请点“查看结果”重试。"));
-        msg.note = L("Connection lost, reconnecting", "连接断开，正在重连"); paint(msg);
+        msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg);
         await sleep(Math.min(15000, 1000 * Math.pow(2, Math.min(fails, 4))));
         continue;
       }
@@ -1853,7 +1865,7 @@ function send() {
   conv.model = $("#model").value || conv.model || defaultModel();
   if (!conv.messages.length && memoryOn()) {
     conv.memory = memSnapshot(text);
-    if (!S.mem.ok) toast(S.mem.error || L("Memory is not available right now; this chat starts without it.",
+    if (!S.mem.ok) toast(S.mem.error || L("Memory isn't available right now; this chat starts without it.",
                                           "现在用不了记忆，这个对话不带记忆开始。"));
   }
   // what the model is told about scheduling: kept for the chat, renewed only if a home base came or
@@ -1909,7 +1921,7 @@ async function addFiles(files) {
   for (var i = 0; i < files.length; i++) {
     if (S.images.length >= MAX_IMAGES) { toast(L("Up to " + MAX_IMAGES + " pictures per message.", "每条消息最多 " + MAX_IMAGES + " 张图片。")); break; }
     if (!/^image\//.test(files[i].type)) continue;
-    try { S.images.push(await shrink(files[i])); } catch (e) { toast(L("That file could not be read as a picture.", "无法将这个文件识别为图片。")); }
+    try { S.images.push(await shrink(files[i])); } catch (e) { toast(L("That file couldn't be read as a picture.", "无法将这个文件识别为图片。")); }
   }
   renderPreviews();
 }
@@ -2038,7 +2050,7 @@ $("#signin-form").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   var key = $("#key").value.trim(), btn = $("#signin-btn");
   if (!/^mtr_[A-Za-z0-9_-]{8,}$/.test(key)) return showSignin(
-    "That does not look like an mtplx key (it starts with mtr_).",
+    "That doesn't look like an MTPLX key (it starts with mtr_).",
     "这看起来不像 mtplx 密钥（应以 mtr_ 开头）。");
   btn.disabled = true; btn.textContent = L("Checking…", "正在检查…");
   try {
@@ -2050,7 +2062,7 @@ $("#signin-form").addEventListener("submit", async function (ev) {
     showSignin(m[0], m[1]);
     return;
   } finally {
-    btn.disabled = false; btn.textContent = L("Sign in", "登录");
+    btn.disabled = false; btn.textContent = L("Sign In", "登录");
   }
   // Signed in. Remembering the key is a nicety: if this browser's storage is full or
   // blocked, stay signed in for now and say so, rather than undoing the sign-in.
@@ -2060,7 +2072,7 @@ $("#signin-form").addEventListener("submit", async function (ev) {
     (remember ? localStorage : sessionStorage).setItem(KEY_NAME, key);
     (remember ? sessionStorage : localStorage).removeItem(KEY_NAME);
   } catch (e) {
-    toast(L("Signed in, but this browser could not save your key, so you will need to sign in again next time.",
+    toast(L("Signed in, but this browser couldn't save your key, so you will need to sign in again next time.",
             "已登录，但这个浏览器无法保存你的密钥，下次需要重新登录。"));
   }
 });
@@ -2093,13 +2105,16 @@ $("#model").addEventListener("change", function () {
   if (S.cur) { S.cur.model = this.value; saveSoon(); }
   renderModels();
 });
-$("#new-chat").addEventListener("click", function () {
+function newChatClick() {
   if (S.cur && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
   newConv(); closeSide(); renderAll(); $("#input").focus();
-});
+}
+$("#new-chat").addEventListener("click", newChatClick);
+$("#new-chat2").addEventListener("click", newChatClick);   // the chat's top bar, on phones
 $("#conv-list").addEventListener("click", function (ev) {
   var row = ev.target.closest(".conv");
   if (!row || row.classList.contains("editing")) return;
+  if (row.classList.contains("swiped") && !ev.target.closest(".conv-acts")) return unswipe();
   if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id);
   else if (ev.target.closest(".conv-pin")) togglePin(row.dataset.id);
   else if (ev.target.closest(".conv-ren")) startRename(row.dataset.id);
@@ -2134,7 +2149,7 @@ $("#msgs").addEventListener("click", function (ev) {
     var m = S.cur && S.cur.messages.find(function (x) { return x.id === id; });
     if (!m) return;
     if (t.closest(".retry-msg")) retry(id);
-    else navigator.clipboard.writeText(memStrip(m.content)).then(function () { toast(L("Copied.", "已复制。")); });
+    else navigator.clipboard.writeText(memStrip(m.content)).then(function () { toast(L("Copied", "已复制")); });
   } else if (t.closest(".sched-go") || t.closest(".sched-skip")) {
     var gm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     var btn = t.closest(".sched-go") || t.closest(".sched-skip");
@@ -2163,6 +2178,56 @@ $("#msgs").addEventListener("click", function (ev) {
   }
 });
 $("#menu").addEventListener("click", openSide);
+if (window.ResizeObserver) {
+  // the chat's top and bottom padding follow the glass bars' heights (the field grows with the text)
+  var BARS = new ResizeObserver(function () {
+    var root = document.documentElement, log = $("#log");
+    var atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    root.style.setProperty("--head-h", $(".chat-head").offsetHeight + "px");
+    root.style.setProperty("--comp-h", $("#composer").offsetHeight + "px");
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  });
+  BARS.observe($(".chat-head")); BARS.observe($("#composer"));
+}
+
+// Touch screens: swipe a chat left to show Pin, Rename and Delete under it, as in Mail and Messages
+// (with a mouse they show on hover). A swipe that goes less than halfway springs back.
+var SWIPE = null;
+function unswipe() {
+  document.querySelectorAll("#conv-list .conv.swiped").forEach(function (r) { r.classList.remove("swiped"); r.style.removeProperty("--dx"); });
+}
+$("#conv-list").addEventListener("touchstart", function (ev) {
+  var row = ev.target.closest(".conv");
+  if (!row || row.classList.contains("editing") || ev.touches.length > 1 || ev.target.closest(".conv-acts")) return;
+  if (!row.classList.contains("swiped")) unswipe();
+  var acts = row.querySelector(".conv-acts");
+  SWIPE = {row: row, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dir: 0, w: acts ? acts.offsetWidth : 0,
+           base: row.classList.contains("swiped") ? -(acts ? acts.offsetWidth : 0) : 0, dx: 0};
+  SWIPE.dx = SWIPE.base;
+}, {passive: true});
+$("#conv-list").addEventListener("touchmove", function (ev) {
+  if (!SWIPE) return;
+  var mx = ev.touches[0].clientX - SWIPE.x, my = ev.touches[0].clientY - SWIPE.y;
+  if (!SWIPE.dir) {
+    if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+    SWIPE.dir = Math.abs(mx) > Math.abs(my) ? 1 : -1;
+    if (SWIPE.dir === 1) SWIPE.row.classList.add("swiping");
+  }
+  if (SWIPE.dir !== 1) { SWIPE = null; return; }
+  SWIPE.dx = Math.max(-SWIPE.w - 30, Math.min(0, SWIPE.base + mx));
+  SWIPE.row.style.setProperty("--dx", SWIPE.dx + "px");
+}, {passive: true});
+function swipeEnd() {
+  if (!SWIPE) return;
+  var w = SWIPE, open = w.dir === 1 && w.dx < -w.w / 2;
+  SWIPE = null;
+  w.row.classList.remove("swiping");
+  if (w.dir !== 1) return;
+  w.row.classList.toggle("swiped", open);
+  w.row.style.setProperty("--dx", (open ? -w.w : 0) + "px");
+}
+$("#conv-list").addEventListener("touchend", swipeEnd);
+$("#conv-list").addEventListener("touchcancel", swipeEnd);
 $("#scrim").addEventListener("click", closeSide);
 $("#sign-out").addEventListener("click", function () {
   if (PUSH.sub) {                   // signing out: this device stops getting this person's notifications
@@ -2187,7 +2252,7 @@ async function renderConnections() {
   var conns = d.connections || [];
   S.conns = conns;
   renderBrowser();
-  list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">' + L("No servers yet.", "还没有添加服务器。") + "</p>";
+  list.innerHTML = conns.length ? conns.map(connRow).join("") : '<p class="muted small">' + L("No servers yet", "还没有添加服务器。") + "</p>";
   if (S.pasting && !conns.some(function (c) { return c.id === S.pasting; })) {
     list.innerHTML += pasteBox(S.pasting, S.pastingName || S.pasting);   // a new one, not stored yet
   }
@@ -2195,12 +2260,12 @@ async function renderConnections() {
 function pasteBox(id, name) {
   return '<div class="conn-paste" data-id="' + esc(id) + '"><p class="small">' +
     esc(L("After you approve, ", "授权完成后，")) + esc(name) +
-    esc(L(" sends you to a page that cannot load (its address starts with ",
+    esc(L(" sends you to a page that can't load (its address starts with ",
           " 会跳转到一个无法打开的页面（地址以 ")) + "<code>http://localhost</code>" +
     esc(L("). That is expected: copy that whole address from the address bar and paste it here.",
           " 开头）。这是正常的：把地址栏里的完整地址复制下来，粘贴到这里即可。")) + "</p>" +
     '<input type="url" class="paste-url" placeholder="http://localhost:…/callback?code=…" spellcheck="false" ' +
-    'autocapitalize="off"><button type="button" class="btn small primary" data-act="finish">' + esc(L("Finish connecting", "完成连接")) + "</button></div>";
+    'autocapitalize="off"><button type="button" class="btn small primary" data-act="finish">' + esc(L("Finish Connecting", "完成连接")) + "</button></div>";
 }
 function connRow(c) {
   var state = c.connected ? '<span class="ok">' + esc(L("connected", "已连接")) + "</span>" + (c.tools != null ? " · " + c.tools + L(" tools", " 个工具") : "")
@@ -2209,8 +2274,8 @@ function connRow(c) {
   return '<div class="conn" data-id="' + esc(c.id) + '"><div class="conn-main"><b>' + esc(c.name) + '</b> <span class="muted small">' +
     esc(c.host || "") + '</span><div class="small">' + state + "</div></div>" +
     '<select class="conn-access-sel" aria-label="' + esc(L("Access for " + c.name, c.name + " 的访问级别")) + '">' +
-    opt("read", L("View-only", "仅查看")) + opt("full", L("Full access", "完全访问")) + "</select>" +
-    (c.auth === "oauth" ? '<button type="button" class="btn small" data-act="signin">' + esc(L("Sign in again", "重新登录")) + "</button>" : "") +
+    opt("read", L("View Only", "仅查看")) + opt("full", L("Full Access", "完全访问")) + "</select>" +
+    (c.auth === "oauth" ? '<button type="button" class="btn small" data-act="signin">' + esc(L("Sign In Again", "重新登录")) + "</button>" : "") +
     '<button type="button" class="btn small danger" data-act="remove">' + esc(L("Remove", "移除")) + "</button>" +
     modelAccessBox(c) + "</div>" +
     (c.paste && (c.needs_signin || S.pasting === c.id) ? pasteBox(c.id, c.name) : "");
@@ -2279,7 +2344,7 @@ $("#connections").addEventListener("change", async function (ev) {
     try {
       await connCall("POST", "/" + encodeURIComponent(cid) + "/settings", {model_access: change});
       toast(t.value ? mname + ": " + accessWord(t.value) + "." : L(mname + ": back to the default.", mname + "：已恢复默认。"));
-    } catch (e) { toast(L("Could not change it: ", "无法修改：") + e.message); }
+    } catch (e) { toast(L("Couldn't change it: ", "无法修改：") + e.message); }
     connectionsChanged();
     return;
   }
@@ -2291,8 +2356,8 @@ $("#connections").addEventListener("change", async function (ev) {
         "要给智能体开放这台服务器的完全访问权限吗？它将可以使用所有工具，包括会改动内容的工具（下单、发消息、删除等）。" +
         "它被要求只在你明确提出时才这样做，但它读到的网页内容可能会试图诱导它。"))) { t.value = "read"; return; }
     try { await connCall("POST", "/" + encodeURIComponent(id) + "/settings", {access: t.value});
-         toast(t.value === "full" ? L("Full access.", "已设为完全访问。") : L("View-only.", "已设为仅查看。")); }
-    catch (e) { toast(L("Could not change it: ", "无法修改：") + e.message); }
+         toast(t.value === "full" ? L("Full Access", "已设为完全访问。") : L("View Only", "已设为仅查看。")); }
+    catch (e) { toast(L("Couldn't change it: ", "无法修改：") + e.message); }
     connectionsChanged();
   }
 });
@@ -2321,17 +2386,17 @@ $("#connections").addEventListener("click", async function (ev) {
       }
       ["conn-url", "conn-name", "conn-hval", "conn-cid", "conn-csec"].forEach(function (x) { $("#" + x).value = ""; });
       $("#conn-add").open = !!d.url && !!d.paste;
-    } catch (e) { if (w) w.close(); toast(L("Could not add it: ", "无法添加：") + e.message); }
+    } catch (e) { if (w) w.close(); toast(L("Couldn't add it: ", "无法添加：") + e.message); }
     t.disabled = false; t.textContent = L("Add", "添加");
     connectionsChanged();
   } else if (t.dataset.act === "signin") {
     var w2 = window.open("about:blank", "_blank");
     try { var s2 = await connCall("POST", "/" + encodeURIComponent(id) + "/signin"); openSignin(w2, s2.data, row.querySelector("b").textContent); }
-    catch (e) { if (w2) w2.close(); toast(L("Could not start the sign-in: ", "无法开始登录：") + e.message); }
+    catch (e) { if (w2) w2.close(); toast(L("Couldn't start the sign-in: ", "无法开始登录：") + e.message); }
     renderConnections();
   } else if (t.dataset.act === "remove") {
     if (!confirm(L("Remove this server? The host deletes its sign-in or key.", "确定移除这台服务器吗？主机会删除它的登录信息或密钥。"))) return;
-    try { await connCall("DELETE", "/" + encodeURIComponent(id)); } catch (e) { toast(L("Could not remove it: ", "无法移除：") + e.message); }
+    try { await connCall("DELETE", "/" + encodeURIComponent(id)); } catch (e) { toast(L("Couldn't remove it: ", "无法移除：") + e.message); }
     connectionsChanged();
   } else if (t.dataset.act === "finish") {
     var pasted = (row.querySelector(".paste-url").value || "").trim();
@@ -2339,9 +2404,9 @@ $("#connections").addEventListener("click", async function (ev) {
     t.disabled = true;
     try {
       var f = await connCall("POST", "/" + encodeURIComponent(id) + "/finish", {url: pasted});
-      toast(f.data.message || (f.ok ? L("Connected.", "已连接。") : L("That did not work.", "没有成功。")));
+      toast(f.data.message || (f.ok ? L("Connected", "已连接") : L("That didn't work.", "没有成功。")));
       if (f.ok) S.pasting = "";
-    } catch (e) { toast(L("Could not finish: ", "无法完成：") + e.message); }
+    } catch (e) { toast(L("Couldn't finish: ", "无法完成：") + e.message); }
     t.disabled = false;
     connectionsChanged();
   }
@@ -2384,7 +2449,7 @@ function renderMemory() {
   where.className = "small mem-where" + (S.home.url ? "" : " warn");
   var n = S.mem.notes.length, chars = (S.mem.profile || "").length;
   $("#mem-summary").textContent = !S.mem.ok ? "" : !chars && !n
-    ? L("Nothing saved yet.", "还没有保存任何内容。")
+    ? L("Nothing saved yet", "还没有保存任何内容。")
     : L("Saved: your profile (" + chars.toLocaleString() + " of " + MEM_PROFILE_MAX.toLocaleString() + " characters)" +
         (n ? " and " + n + " project note" + (n > 1 ? "s" : "") : "") + ".",
         "已保存：个人资料（" + chars + " / " + MEM_PROFILE_MAX + " 个字符）" + (n ? "和 " + n + " 条项目笔记" : "") + "。");
@@ -2426,9 +2491,9 @@ function approveHTML(p) {
     esc(L("The agent stopped before this click: it books, pays or cancels. Check what it told you in the chat first.",
           "智能体在这一步前停下了：这个操作会预订、付款或取消。请先看看它在对话里告诉你的内容。")) +
     '</div><div class="btns"><button type="button" class="btn small primary" data-browser-ok="1">' +
-    esc(L("Approve and continue", "同意并继续")) + '</button><button type="button" class="btn small" data-browser-ok="0">' +
+    esc(L("Approve and Continue", "同意并继续")) + '</button><button type="button" class="btn small" data-browser-ok="0">' +
     esc(L("Decline", "拒绝")) + '</button><button type="button" class="btn small" data-browser-view>' +
-    esc(L("See the page", "查看页面")) + "</button></div>";
+    esc(L("See the Page", "查看页面")) + "</button></div>";
 }
 function renderBrowser() {
   var box = $("#browser-box"), b = S.browser;
@@ -2444,8 +2509,8 @@ function renderBrowser() {
   $("#browser-ok").hidden = !p; $("#browser-ok").innerHTML = p ? approveHTML(p) : "";
   var conn = browserConn(), st = $("#browser-state");
   st.className = "small" + (b.on && conn ? " ok" : "");
-  st.textContent = !b.on ? L("Off.", "已关闭。")
-    : !S.agent || !S.agent.agent ? L("On, but your key cannot use Tools, so the agent cannot reach it.",
+  st.textContent = !b.on ? L("Off", "已关闭。")
+    : !S.agent || !S.agent.agent ? L("On, but your key can't use Tools, so the agent can't reach it.",
                                      "已开启，但你的密钥不能使用工具模式，所以智能体用不到它。")
     : conn ? L("On, and in Tools as “", "已开启，并已作为“") + conn.name + L("”.", "”加入工具。") +
              (b.running ? L(" Chrome is open on your home base", " Chrome 正在家庭基地上运行") +
@@ -2476,7 +2541,7 @@ async function browserDecide(ok) {
   try { S.browser = (await hbFetch("POST", "/api/browser/decide", {id: p.id, ok: ok})).data; }
   catch (e) { toast(homeErrText(e)); await browserLoad(); return; }
   renderBrowser();
-  if (!ok) { toast(L("Declined. The agent will not click it.", "已拒绝。智能体不会点击它。")); return; }
+  if (!ok) { toast(L("Declined. The agent won't click it.", "已拒绝。智能体不会点击它。")); return; }
   // tell the agent in the chat it was approved: only the chat whose agent asked, and never over a
   // draft or attached pictures (audit W9: it went into whichever chat was open)
   var last = S.cur && S.cur.messages[S.cur.messages.length - 1];
@@ -2500,17 +2565,17 @@ $("#browser-on").addEventListener("change", async function () {
     S.browser = (await hbFetch("PUT", "/api/browser", {on: on})).data;
     renderBrowser();
     if (on && !browserConn() && S.agent && S.agent.agent) await browserConnect();
-  } catch (e) { toast(L("Could not change it: ", "无法修改：") + (e.en ? homeErrText(e) : e.message)); await browserLoad(); }
+  } catch (e) { toast(L("Couldn't change it: ", "无法修改：") + (e.en ? homeErrText(e) : e.message)); await browserLoad(); }
 });
 $("#browser-connect").addEventListener("click", async function () {
   this.disabled = true;
   try { await browserConnect(); }
-  catch (e) { toast(L("Could not add it: ", "无法添加：") + (e.en ? homeErrText(e) : e.message)); }
+  catch (e) { toast(L("Couldn't add it: ", "无法添加：") + (e.en ? homeErrText(e) : e.message)); }
   this.disabled = false;
 });
 $("#browser-sites-save").addEventListener("click", async function () {
   var sites = $("#browser-sites").value.split(/[\s,]+/).filter(Boolean);
-  try { S.browser = (await hbFetch("PUT", "/api/browser", {sites: sites})).data; toast(L("Sites saved.", "网站已保存。")); }
+  try { S.browser = (await hbFetch("PUT", "/api/browser", {sites: sites})).data; toast(L("Sites saved", "网站已保存。")); }
   catch (e) { toast(homeErrText(e)); }
   renderBrowser();
 });
@@ -2525,7 +2590,7 @@ $("#browser-open").addEventListener("click", async function () {
   this.disabled = true;
   try {
     S.browser = (await hbFetch("POST", "/api/browser/open", {url: "https://www." + site})).data;
-    toast(L("Opened on your home base. To sign in from here, press Take over.",
+    toast(L("Opened on your home base. To sign in from here, press Take Over.",
             "已在家庭基地上打开。要在这里登录，请点“接管”。"));
     this.disabled = false;
     renderBrowser();
@@ -2565,18 +2630,18 @@ function bvRender() {
   $("#bv-url").readOnly = !taken;
   if (document.activeElement !== $("#bv-url")) $("#bv-url").value = d.url && d.url !== "about:blank" ? d.url : "";
   $("#bv-state").textContent = !BV.data ? L("Loading…", "正在加载…")
-    : d.running === false ? L("Chrome is not open on your home base. Press Take over to open it.",
+    : d.running === false ? L("Chrome isn't open on your home base. Press Take Over to open it.",
                               "家庭基地上的 Chrome 没有打开。点“接管”即可打开它。")
     : d.busy ? L("The agent is in the middle of a step…", "智能体正在执行一个步骤…")
     : taken ? L("You have control. Tap the page to click; type below. The agent waits until you hand it back.",
                 "你已接管。点击图片即可点击页面；在下面输入文字。交还之前，智能体会一直等待。")
-    : L("Watching. The agent can keep working. Take over to use the page yourself.",
+    : L("Watching. The agent can keep working. Press Take Over to use the page yourself.",
         "正在查看，智能体可以继续工作。要自己操作页面，请点“接管”。");
   var tabs = d.tabs || [], box = $("#bv-tabs");
   box.hidden = tabs.length < 2;
   box.innerHTML = tabs.length < 2 ? "" : tabs.map(function (t, i) {
     return '<button type="button" class="btn small" data-bv-tab="' + i + '" aria-current="' + (t.current ? "true" : "false") +
-      '" title="' + esc(t.url) + '">' + esc(t.title || t.url || L("New tab", "新标签页")) + "</button>";
+      '" title="' + esc(t.url) + '">' + esc(t.title || t.url || L("New Tab", "新标签页")) + "</button>";
   }).join("");
   if (S.browser && S.browser.taken !== taken) { S.browser.taken = taken; renderBrowser(); }
 }
@@ -2643,7 +2708,7 @@ function bvAct(body) {
     try {
       if (!bvTaken()) return false;
       var r = await hbFetch("POST", "/api/browser/act", body);
-      if (r.status === 409) { toast((r.data && r.data.error) || L("Take over first.", "请先接管。")); if (BV.data) BV.data.taken = false; bvRender(); }
+      if (r.status === 409) { toast((r.data && r.data.error) || L("Use Take Over first.", "请先接管。")); if (BV.data) BV.data.taken = false; bvRender(); }
       else bvShow(r.data);
       return r.status === 200;
     } catch (e) { toast(homeErrText(e)); return false; }
@@ -2660,7 +2725,7 @@ $("#browser-watch").addEventListener("click", bvOpen);
 $("#bv-img").addEventListener("click", function (ev) {
   var img = this, rect = img.getBoundingClientRect();
   if (!img.naturalWidth || !rect.width) return;
-  if (!bvTaken()) { toast(L("Press Take over first to use the page.", "请先点“接管”再操作页面。")); return; }
+  if (!bvTaken()) { toast(L("Press Take Over first to use the page.", "请先点“接管”再操作页面。")); return; }
   var x = (ev.clientX - rect.left) * img.naturalWidth / rect.width,
       y = (ev.clientY - rect.top) * img.naturalHeight / rect.height;
   var scr = $("#bv-screen"), sr = scr.getBoundingClientRect(), dot = $("#bv-dot");
@@ -2685,7 +2750,7 @@ document.addEventListener("click", function (ev) {
   var img = $("#bv-img"), w = img.naturalWidth || 1280, h = img.naturalHeight || 900;
   if (t.dataset.bvScroll) bvAct({do: "scroll", dy: Math.round(Number(t.dataset.bvScroll) * h * 0.7), x: Math.round(w / 2), y: Math.round(h / 2)});
   else if (t.dataset.bvKey) bvAct({do: "key", key: t.dataset.bvKey});
-  else if (!bvTaken()) toast(L("Press Take over first to switch tabs.", "请先点“接管”再切换标签页。"));
+  else if (!bvTaken()) toast(L("Press Take Over first to switch tabs.", "请先点“接管”再切换标签页。"));
   else bvAct({do: "tab", index: Number(t.dataset.bvTab)});
 });
 $("#bv-back").addEventListener("click", function () { bvAct({do: "back"}); });
@@ -2758,7 +2823,7 @@ async function checkCode(keyHash) {
 }
 function copyText(t) {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
-    .then(function () { toast(L("Copied.", "已复制。")); },
+    .then(function () { toast(L("Copied", "已复制")); },
           function () { toast(L("Select the key and copy it yourself.", "请手动选中密钥并复制。")); });
 }
 function classLabel(c) {
@@ -2931,13 +2996,13 @@ $("#req-form").addEventListener("submit", async function (ev) {
       try { localStorage.removeItem(REQ_NAME); } catch (e2) {}     // refused: this key was never asked for
       throw new Error((d.error && d.error.message) || L("the host answered " + resp.status, "主机返回了 " + resp.status));
     }
-    if (d.check !== r.check) throw new Error(L("the host's check code does not match", "主机返回的核对码不一致"));
+    if (d.check !== r.check) throw new Error(L("the host's check code doesn't match", "主机返回的核对码不一致"));
     r.id = d.id; r.name = d.name || name; r.state = "pending";
     reqSave(r);
     $("#req-name").value = ""; $("#req-note").value = "";
     reqRender();
   } catch (e) {
-    err.textContent = L("Could not send the request: ", "无法发送申请：") + (isNetworkFailure(e) ? L("the host could not be reached", "无法连接主机") : e.message);
+    err.textContent = L("Couldn't send the request: ", "无法发送申请：") + (isNetworkFailure(e) ? L("the host couldn't be reached", "无法连接主机") : e.message);
     err.hidden = false;
   }
   btn.disabled = false;
@@ -2963,7 +3028,7 @@ document.addEventListener("visibilitychange", function () {
 // -- Settings → Key: who you are, replacing your key
 function renderKey() {
   var me = S.me;
-  $("#key-who").textContent = !me ? L("Signed in.", "已登录。")
+  $("#key-who").textContent = !me ? L("Signed in", "已登录。")
     : L("Signed in as ", "当前身份：") + me.name + (me.classes ? L(". Access: ", "。权限：") + me.classes.map(classLabel).join(L(", ", "、")) : "") +
       (me.approver ? L(". You approve key requests.", "。你可以批准密钥申请。") : L(".", "。"));
   $("#key-replace").disabled = !me || me.name === "admin" || me.name === "no-auth";
@@ -2975,7 +3040,7 @@ $("#key-replace").addEventListener("click", async function () {
   if (!confirm(L("Replace your key now? This browser gets a new key for you to save, and your old key stops working everywhere.",
                  "现在更换密钥吗？这个浏览器会生成一个新密钥给你保存，旧密钥会在所有地方失效。"))) return;
   var homeUp = homeOn();
-  if (S.home.url && !homeUp && !confirm(L("Your home base is not connected right now, so it would not learn the new key and would need setting up again. Replace anyway?",
+  if (S.home.url && !homeUp && !confirm(L("Your home base isn't connected right now, so it wouldn't learn the new key and would need setting up again. Replace anyway?",
                                           "你的家庭基地现在没有连接，它不会知道新密钥，需要重新设置。仍然更换吗？"))) return;
   var btn = this, oldKey = S.key, follow = false;
   btn.disabled = true; S.replacing = true;
@@ -2984,7 +3049,7 @@ $("#key-replace").addEventListener("click", async function () {
     if (homeUp) {
       try { await hbFetch("POST", "/api/rekey", {key: nk}); follow = true; }   // it accepts both until the swap ends
       catch (e) {
-        if (!confirm(L("Your home base cannot switch to the new key by itself (" + homeErrText(e) + "). Replace anyway? " +
+        if (!confirm(L("Your home base can't switch to the new key by itself (" + homeErrText(e) + "). Replace anyway? " +
                        "Then run the home base installer on it again with the new key.",
                        "你的家庭基地无法自己切换到新密钥（" + homeErrText(e) + "）。仍然更换吗？之后请在那台电脑上用新密钥再运行一次家庭基地安装脚本。"))) return;
       }
@@ -3009,9 +3074,9 @@ $("#key-replace").addEventListener("click", async function () {
       else if (me && me.status === 401) {
         REPL.clear();
         if (follow) hbFetch("POST", "/api/rekey/cancel").catch(function () {});
-        throw isNetworkFailure(failure) ? new Error(L("the host could not be reached", "无法连接主机")) : failure;
+        throw isNetworkFailure(failure) ? new Error(L("the host couldn't be reached", "无法连接主机")) : failure;
       } else {
-        showNewKey(nk, L("The host did not answer, so it is not clear yet whether your key was replaced. Save this new key " +
+        showNewKey(nk, L("The host didn't answer, so it isn't clear yet whether your key was replaced. Save this new key " +
                          "as well as the old one. When you are back online, reload this page: it checks and keeps the key that works.",
                          "主机没有回应，所以还不确定密钥是否已更换。请把这个新密钥和旧密钥都保存好。恢复联网后刷新这个页面：它会检查并保留能用的那个密钥。"));
         return;
@@ -3031,13 +3096,13 @@ $("#key-replace").addEventListener("click", async function () {
     var lost = (res.not_moved || []).length;
     showNewKey(nk, L("Done: this browser now uses it.", "完成：这个浏览器已经在用新密钥。") + homeNote +
       (res.connections ? L(" Your connected MCP servers moved to it.", "你连接的 MCP 服务器已转到新密钥。") : "") +
-      (lost ? L(" " + lost + " connected MCP server(s) could not be moved (damaged): connect them again.",
+      (lost ? L(" " + lost + " connected MCP server(s) couldn't be moved (damaged): connect them again.",
                 "有 " + lost + " 个连接的 MCP 服务器无法转移（已损坏）：请重新连接。") : "") +
       L(" Sign in with it on your other devices, and paste it into the installer on your other computers.",
         "在你的其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。"));
     keyWhoami();
   } catch (e) {
-    toast(L("Your key was not replaced: ", "密钥没有更换：") + (e.en ? homeErrText(e) : e.message));
+    toast(L("Your key wasn't replaced: ", "密钥没有更换：") + (e.en ? homeErrText(e) : e.message));
   } finally {
     btn.disabled = false; S.replacing = false;
   }
@@ -3080,7 +3145,7 @@ function renderKeyRequests() {
 }
 function krRow(x) {
   return '<div class="keyreq" data-kr="' + esc(x.id) + '" data-check="' + esc(x.check) + '"><div class="kr-head"><span class="kr-name">' +
-    esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString()) + "</span></div>" +
+    esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString(MtplxI18n.lang() === "zh" ? "zh-CN" : undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})) + "</span></div>" +
     (x.note ? '<div class="kr-note small">' + esc(x.note) + "</div>" : "") +
     '<div class="small">' + esc(L("Check code: ", "核对码：")) + '<b class="kr-check">' + esc(x.check) + "</b></div>" +
     (x.same_code ? '<div class="small kr-warn">' + esc(L("Another request shows this same code: one of them may be copying " +
@@ -3110,8 +3175,8 @@ document.addEventListener("click", async function (ev) {
                         {method: "POST", headers: authHeaders({"Content-Type": "application/json"}),
                          body: JSON.stringify(approve ? {name: name, classes: classes} : {})});
     if (!r.ok) throw new Error((await errText(r)) || ("HTTP " + r.status));
-    toast(approve ? L("Approved: " + name + " can sign in now.", "已同意：" + name + " 现在可以登录了。") : L("Declined.", "已拒绝。"));
-  } catch (e) { toast(L("Could not do it: ", "操作失败：") + e.message); }
+    toast(approve ? L("Approved: " + name + " can sign in now.", "已同意：" + name + " 现在可以登录了。") : L("Declined", "已拒绝。"));
+  } catch (e) { toast(L("Couldn't do it: ", "操作失败：") + e.message); }
   if (document.activeElement) document.activeElement.blur();
   krLoad();
 });
@@ -3129,7 +3194,7 @@ async function renderSchedules() {
   try {
     var items = await schedList();
     list.innerHTML = items.length ? items.map(function (s) {
-      var bits = [s.when];
+      var bits = [cap(whenText(s.when))];
       if (s.tools) bits.push(L("tools", "工具"));
       if (s.next) bits.push(L("next ", "下次 ") + fmtNext(s.next));
       if (s.last_status) bits.push(L("last: ", "上次：") + statWord(s.last_status === "done" ? "done" : s.last_status));
@@ -3140,9 +3205,9 @@ async function renderSchedules() {
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span>" +
         (s.task ? '<span class="note-snip sched-task-snip">' + esc(String(s.task).slice(0, 160)) + (String(s.task).length > 160 ? "…" : "") + "</span>" : "") +
         to + "</div>" +
-        '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run now", "立即运行")) + "</button>" +
+        '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run Now", "立即运行")) + "</button>" +
         '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button></div>";
-    }).join("") : '<p class="muted small">' + esc(L("No schedules yet.", "还没有定时任务。")) + "</p>";
+    }).join("") : '<p class="muted small">' + esc(L("No schedules yet", "还没有定时任务。")) + "</p>";
   } catch (e) { list.innerHTML = '<p class="chat-error">' + esc(homeErrText(e)) + "</p>"; }
   var pick = $("#sched-chat-new");
   $("#sched-chat-wrap").hidden = !schedChatOK();
@@ -3153,6 +3218,38 @@ async function renderSchedules() {
 // Agents suggest schedules with tools (see the header); replies from before 2026-12-11 may still
 // hold these tags, which are only hidden.
 var SCHED_TAG = /<(schedule|unschedule)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+// A schedule's rule in words, in the device's own clock format: "daily 08:12" → "every day at 8:12 AM".
+// What the home base stores (and the model is told) stays the rule; one this does not know is shown as is.
+function whenText(rule) {
+  var r = String(rule || "").trim().toLowerCase(), zh = MtplxI18n.lang() === "zh", loc = zh ? "zh-CN" : undefined, m;
+  var at = function (hm) {
+    var p = hm.split(":");
+    return new Date(2026, 0, 5, +p[0], +p[1]).toLocaleTimeString(loc, {hour: "numeric", minute: "2-digit"});
+  };
+  var day = function (i) { return new Date(2026, 0, 4 + i).toLocaleDateString(loc, {weekday: zh ? "short" : "long"}); };
+  var T = "(\\d{1,2}:\\d{2})", DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  if ((m = r.match(new RegExp("^daily " + T + "$")))) return L("every day at " + at(m[1]), "每天 " + at(m[1]));
+  if ((m = r.match(new RegExp("^weekdays " + T + "$")))) return L("weekdays at " + at(m[1]), "工作日 " + at(m[1]));
+  if ((m = r.match(new RegExp("^weekends " + T + "$")))) return L("weekends at " + at(m[1]), "周末 " + at(m[1]));
+  if ((m = r.match(new RegExp("^monthly(?: day)? (\\d{1,2}) " + T + "$"))))
+    return L("monthly on day " + m[1] + " at " + at(m[2]), "每月 " + m[1] + " 日 " + at(m[2]));
+  if (r === "monthly") return L("monthly on day 1 at " + at("0:00"), "每月 1 日 " + at("0:00"));
+  if (r === "hourly") return L("every hour", "每小时");
+  if ((m = r.match(/^every (\d+) ?(m|min|mins|minutes|h|hr|hrs|hours)$/))) {
+    var k = +m[1], hrs = m[2].charAt(0) === "h";
+    return L("every " + (k === 1 ? "" : k + " ") + (hrs ? "hour" : "minute") + (k === 1 ? "" : "s"), "每 " + k + (hrs ? " 小时" : " 分钟"));
+  }
+  if ((m = r.match(new RegExp("^([a-z]{3}(?:,[a-z]{3})*) " + T + "$")))) {
+    var idx = m[1].split(",").map(function (x) { return DAYS.indexOf(x); });
+    if (idx.every(function (i) { return i >= 0; })) {
+      var names = idx.map(day);
+      var list = zh ? names.join("、") : names.length < 3 ? names.join(" and ")
+        : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+      return L("every " + list + " at " + at(m[2]), "每" + list + " " + at(m[2]));
+    }
+  }
+  return String(rule || "");
+}
 function fmtNext(sec) {
   return new Date(sec * 1000).toLocaleString(MtplxI18n.lang() === "zh" ? "zh-CN" : undefined,
     sec * 1000 - Date.now() > 6 * 86400000 ? {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}
@@ -3179,7 +3276,7 @@ function chatChoices(cur) {
     var c = S.convs.find(function (x) { return x.id === cur; });
     opts.push({id: cur, title: c ? convTitle(c) : L("A chat not on this device yet", "一个这台设备上还没有的对话")});
   }
-  return '<option value="">' + esc(L("A new chat each time", "每次一个新对话")) + "</option>" + opts.map(function (o) {
+  return '<option value="">' + esc(L("A New Chat Each Time", "每次一个新对话")) + "</option>" + opts.map(function (o) {
     return '<option value="' + esc(o.id) + '"' + (o.id === cur ? " selected" : "") + ">" + esc(o.title.slice(0, 60)) + "</option>";
   }).join("");
 }
@@ -3206,13 +3303,13 @@ function schedSnapshot(conv) {
   // plain chat (and an agent without a home base) cannot schedule: say how it could, never pretend
   var home = !!S.home.url;
   return {v: 2, home: home, at: Date.now(), text: !home ? L(
-    "You cannot schedule anything to run later (reminders, daily reports, repeating tasks), and your tools cannot either: " +
+    "You can't schedule anything to run later (reminders, daily reports, repeating tasks), and your tools can't either: " +
     "this person has no home base connected. If they ask, say so plainly, and that a home base, an always-on computer of " +
     "theirs, can run scheduled tasks (Settings → Home base on this page). Never say something is scheduled.",
     "你不能安排任何以后运行的任务（提醒、每日报告、重复执行的任务），你的工具也不能：这个用户没有连接家庭基地。" +
     "如果用户要求，就直接说明这一点，并告诉他们：家庭基地（他们自己一台一直开着的电脑）可以运行定时任务（本页面的设置 → 家庭基地）。" +
     "绝不要说某件事已经安排好了。")
-    : L("You cannot schedule anything in this chat right now: scheduling (reminders, daily reports, repeating tasks) " +
+    : L("You can't schedule anything in this chat right now: scheduling (reminders, daily reports, repeating tasks) " +
         "needs Tools. If they ask for something to happen later or repeatedly, tell them to turn on Tools (the Tools " +
         "button under the message box) and ask again. Never say something is scheduled.",
         "你现在不能在这个对话里安排任何定时任务：安排定时任务（提醒、每日报告、重复执行的任务）需要开启工具。" +
@@ -3248,7 +3345,7 @@ async function schedAdd(conv, msg, o) {
   // the person pressed Add (or Remove) on one suggestion
   o.pending = false; o.error = "";
   try {
-    if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
     if (o.op === "add") {
       var same = (await schedList()).filter(function (x) { return x.name.toLowerCase() === o.name.toLowerCase(); });
       var body = {when: o.when, task: o.task, tools: o.tools, model: o.model, name: o.name};
@@ -3287,7 +3384,7 @@ async function schedAdd(conv, msg, o) {
   if ($("#settings").open) renderSchedules();
 }
 async function schedUndo(o) {
-  if (!homeOn()) throw bErr("Your home base is not reachable right now.", "现在连不上你的家庭基地。");
+  if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
   if (o.op === "add") {
     await hbFetch("DELETE", "/api/schedules/" + encodeURIComponent(o.id));
     for (var i = 0; i < (o.replaced || []).length; i++) await hbFetch("POST", "/api/schedules", o.replaced[i]);
@@ -3299,7 +3396,7 @@ function schedOpsHTML(m) {
   var tz = homeTz();
   return '<div class="mem-ops sched-ops">' + m.schedOps.map(function (o, i) {
     var what = "“" + esc(o.name) + "”", line, undo = false;
-    var when = esc(o.when + (tz.same ? "" : " " + L(tz.name + " time", tz.name + " 时间")));
+    var when = esc(whenText(o.when) + (tz.same ? "" : " " + L(tz.name + " time", tz.name + " 时间")));
     if (o.pending) {
       return '<div class="mem-op sched-ask">' + (o.op === "add"
         ? "⏰ " + esc(L("Schedule ", "定时任务 ")) + what + ": " + when + (o.tools ? esc(L(", with tools", "，使用工具")) : "") +
@@ -3313,7 +3410,7 @@ function schedOpsHTML(m) {
     }
     if (o.skipped) return '<div class="mem-op muted">' + esc(L("Skipped: ", "已跳过：")) + what + "</div>";
     if (o.undone) line = o.op === "add" ? L("Undone: ", "已撤销：") + what + esc(o.replaced ? L(" is back as it was", " 已恢复原样")
-                                                                                     : L(" is not scheduled", " 不再定时运行"))
+                                                                                     : L(" isn't scheduled", " 不再定时运行"))
                                         : L("Undone: ", "已撤销：") + what + esc(L(" is scheduled again", " 已重新安排"));
     else if (o.error) line = esc((o.op === "add" ? L("Not scheduled: ", "没有安排：") : L("Schedule not removed: ", "定时任务没有删除："))
                                  + o.error);
@@ -3327,7 +3424,7 @@ function schedOpsHTML(m) {
       undo = true;
     } else if (o.missing) line = esc(L("No schedule called ", "没有名为这个的定时任务：")) + what;
     else if (o.many) line = esc(L("More than one schedule matches ", "有不止一个定时任务匹配 ")) + what + esc(L(": nothing removed", "：没有删除任何任务"));
-    else if (o.removed) { line = esc(L("Removed the schedule ", "已删除定时任务 ")) + what + " (" + esc(o.removed.when) + ")"; undo = true; }
+    else if (o.removed) { line = esc(L("Removed the schedule ", "已删除定时任务 ")) + what + " (" + esc(whenText(o.removed.when)) + ")"; undo = true; }
     else line = esc(L("Removing the schedule…", "正在删除定时任务…"));
     return '<div class="mem-op">' + line + (undo ? ' <button type="button" class="linkish sched-undo" data-i="' + i + '">' +
       esc(L("Undo", "撤销")) + "</button>" : "") + "</div>";
@@ -3412,7 +3509,7 @@ function renderPush() {
           "Screen, open the chat from that icon, sign in and connect your home base there, then turn this on.",
           "在 iPhone 和 iPad 上，只有添加到主屏幕的页面才能收到通知：点“分享”，再点“添加到主屏幕”，从那个图标打开聊天页，" +
           "在那里登录并连接家庭基地，然后开启这一项。")
-      : L("This browser cannot show notifications from web pages.", "这个浏览器不能显示网页发来的通知。");
+      : L("This browser can't show notifications from web pages.", "这个浏览器不能显示网页发来的通知。");
   } else if (PUSH.old || !PUSH.lib) {
     msg = L("Your home base needs its latest update for this: run the home base installer on it again.",
             "需要先更新你的家庭基地：在那台电脑上再运行一次家庭基地安装脚本。");
@@ -3436,7 +3533,7 @@ function renderPush() {
   $("#push-test").hidden = !on;
   var others = PUSH.devices.filter(function (d) { return d.id !== PUSH.id; });
   $("#push-devices").innerHTML = !others.length ? "" : esc(L("Also on: ", "其他开启通知的设备：")) + others.map(function (d) {
-    return esc(d.label) + ' <button type="button" class="linkish" data-pid="' + esc(d.id) + '">' + esc(L("remove", "移除")) + "</button>";
+    return esc(d.label) + ' <button type="button" class="linkish" data-pid="' + esc(d.id) + '">' + esc(L("Remove", "移除")) + "</button>";
   }).join(" · ");
 }
 $("#push-on").addEventListener("change", function () {
@@ -3459,8 +3556,8 @@ $("#push-on").addEventListener("change", function () {
       .catch(function (e) {
         PUSH.busy = false; PUSH.sub = null; PUSH.id = "";
         toast(e && e.name === "NotAllowedError"
-          ? L("Notifications were not allowed on this device.", "这台设备没有允许通知。")
-          : L("Could not turn on notifications: ", "无法开启通知：") + homeErrText(e));
+          ? L("Notifications weren't allowed on this device.", "这台设备没有允许通知。")
+          : L("Couldn't turn on notifications: ", "无法开启通知：") + homeErrText(e));
         renderPush();
       });
   } else {
@@ -3480,7 +3577,7 @@ $("#push-test").addEventListener("click", async function () {
     var v = (await hbFetch("POST", "/api/push/test", {id: PUSH.id})).data;
     toast(v.ok ? L("Sent. It should show up in a few seconds.", "已发送，几秒钟内应该会出现。")
       : v.gone ? L("This device's notifications expired: turn them on again.", "这台设备的通知已失效：请重新开启。")
-      : L("The push service did not take it (" + (v.status || "no answer") + ").", "推送服务没有接收（" + (v.status || "没有回应") + "）。"));
+      : L("The push service didn't take it (" + (v.status || "no answer") + ").", "推送服务没有接收（" + (v.status || "没有回应") + "）。"));
     if (v.gone) await pushLoad(false);
   } catch (e) { toast(homeErrText(e)); }
   this.disabled = false;
@@ -3586,7 +3683,7 @@ $("#sched-add-btn").addEventListener("click", async function () {
     $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false;
     $("#sched-chat-new").value = "";
     $("#sched-add").open = false;
-    toast(L("Schedule added.", "定时任务已添加。"));
+    toast(L("Schedule added", "定时任务已添加。"));
   } catch (e) { toast(L("Not added: ", "没有添加：") + homeErrText(e)); }
   this.disabled = false;
   renderSchedules();

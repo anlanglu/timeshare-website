@@ -33,6 +33,16 @@ lives in `~/repos/mtplx-host`.
 - `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with an mtplx key,
   talk to the models your key allows, chats saved in that browser (and on the person's
   own home base, if they connect one).
+  Look (2026-12-12): Apple's Human Interface Guidelines and Style Guide. `chat.css` sets its
+  own colours (Apple's neutral system colours, light and dark by the device's setting; the
+  other tabs keep `app.css`'s navy), glass only on the top bar and message field (the chat
+  scrolls under them: `chat.js` keeps `--head-h`/`--comp-h` set to their heights), capsule
+  controls, switches, and Settings as a sheet of grouped rows. On phones the chat list is its
+  own screen and a chat slides in over it (Back); swipe a chat left for Pin, Rename and
+  Delete. Wording: title case for buttons, tabs, titles and switch rows; sentence case for
+  everything else; contractions; no period after a fragment ("Copied"); schedules in words
+  ("every day at 6:27 AM", `whenText`). app.css already has a `.sw` class (chart swatches),
+  so the switches are `label.check.toggle`.
   No key yet: "Request one" makes the key in the browser and sends the host only its
   SHA-256, a name and a note; an approver (a key marked so on the host) approves it in
   Settings → Key after comparing a check code, and the page signs in. Settings → Key also

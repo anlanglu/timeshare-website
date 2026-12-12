@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b1020">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title data-en="Chat · Lucky &amp; Sourdough" data-zh="聊天 · Lucky 与 Sourdough">Chat · Lucky &amp; Sourdough</title>
@@ -12,6 +13,8 @@
   Chat with the host's models in the browser. Logic: chat.js (read its header for how
   sign-in, storage, streaming and resumable replies work). Look: app.css + chat.css.
   The page talks to the router directly; mtplx-router.py allows this origin (CORS_ORIGINS).
+  Look follows Apple's Human Interface Guidelines (2026-12-12): chat.css has the colours (light and
+  dark), glass bars, capsule controls and the phone layout (the chat list is its own screen).
   Language: i18n.js (EN/中文 toggle, loaded first; paired data-lang spans and
   data-en/data-zh attributes for the static strings below, L() for chat.js).
 -->
@@ -19,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="chat.css?v=20261211e">
+<link rel="stylesheet" href="chat.css?v=20261212b">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -40,12 +43,12 @@
              spellcheck="false" autocapitalize="off" autocorrect="off" required>
       <label class="check"><input type="checkbox" id="remember"><span data-lang="en">Remember me on this device</span><span data-lang="zh">在这台设备上记住我</span></label>
       <p id="signin-error" class="chat-error" role="alert" hidden></p>
-      <button class="btn primary" id="signin-btn" type="submit" data-en="Sign in" data-zh="登录">Sign in</button>
+      <button class="btn primary" id="signin-btn" type="submit" data-en="Sign In" data-zh="登录">Sign In</button>
     </form>
     <p class="small" id="req-intro"><span data-lang="en">No key yet?</span><span data-lang="zh">还没有密钥？</span>
       <button type="button" class="linkish" id="req-open" data-en="Request one" data-zh="申请一个">Request one</button></p>
     <div id="req-box" class="req-box" hidden>
-      <h3 data-en="Request a key" data-zh="申请密钥">Request a key</h3>
+      <h3 data-en="Request a Key" data-zh="申请密钥">Request a Key</h3>
       <p class="muted small" data-en="This browser makes your key. Lucky and Sourdough see your name and note, and approve the request; they never see the key." data-zh="密钥由这个浏览器生成。Lucky 和 Sourdough 只看到你的名字和备注并批准申请，永远看不到密钥本身。">This browser makes your key. Lucky and Sourdough see your name and note, and
       approve the request; they never see the key.</p>
       <form id="req-form">
@@ -55,27 +58,27 @@
         <textarea id="req-note" maxlength="300" rows="2" placeholder="for example: Alex's roommate" data-en-ph="for example: Alex's roommate" data-zh-ph="例如：小红的室友"></textarea>
         <p id="req-error" class="chat-error" role="alert" hidden></p>
         <div class="req-row">
-          <button class="btn primary" type="submit" id="req-send" data-en="Request a key" data-zh="申请密钥">Request a key</button>
-          <button type="button" class="linkish" id="req-back" data-en="Back to sign in" data-zh="返回登录">Back to sign in</button>
+          <button class="btn primary" type="submit" id="req-send" data-en="Request a Key" data-zh="申请密钥">Request a Key</button>
+          <button type="button" class="linkish" id="req-back" data-en="Back to Sign In" data-zh="返回登录">Back to Sign In</button>
         </div>
       </form>
     </div>
     <div id="req-wait" class="req-box" hidden>
-      <h3 id="req-wait-title" data-en="Waiting for approval" data-zh="等待批准">Waiting for approval</h3>
-      <p class="small"><b data-en="Your key. Save it now (in a password manager, say): it is the only copy." data-zh="你的密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your key. Save it now (in a password manager, say): it is the only copy.</b></p>
+      <h3 id="req-wait-title" data-en="Waiting for Approval" data-zh="等待批准">Waiting for Approval</h3>
+      <p class="small"><b data-en="Your key. Save it now (in a password manager, say): it's the only copy." data-zh="你的密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your key. Save it now (in a password manager, say): it's the only copy.</b></p>
       <div class="key-show"><code id="req-key"></code><button type="button" class="btn small" id="req-copy" data-en="Copy" data-zh="复制">Copy</button></div>
       <p class="small"><span data-lang="en">Check code:</span><span data-lang="zh">核对码：</span> <b class="check-code" id="req-check"></b></p>
       <p class="muted small" data-en="Send this check code to Lucky or Sourdough (whoever you asked) in a direct message, not a group chat, so they know the request is yours." data-zh="请私信把这个核对码发给 Lucky 或 Sourdough（你找的那位），不要发在群聊里，这样他们就知道申请是你本人提交的。">Send this check code to Lucky or Sourdough (whoever you asked) in a direct message,
       not a group chat, so they know the request is yours.</p>
       <p class="small" id="req-state" aria-live="polite"></p>
       <div class="req-row">
-        <button type="button" class="btn primary" id="req-retry" hidden data-en="Start over" data-zh="重新开始">Start over</button>
-        <button type="button" class="linkish" id="req-forget" data-en="Cancel this request" data-zh="取消这个申请">Cancel this request</button>
+        <button type="button" class="btn primary" id="req-retry" hidden data-en="Start Over" data-zh="重新开始">Start Over</button>
+        <button type="button" class="linkish" id="req-forget" data-en="Cancel Request" data-zh="取消这个申请">Cancel Request</button>
       </div>
     </div>
     <p class="muted small" data-en="Your key is kept in this browser and sent only to the host. Your chats are saved in this browser, or on your own home base if you add one." data-zh="密钥只保存在这个浏览器里，也只会发送给主机。聊天记录保存在这个浏览器里；如果你添加了自己的家庭基地，也会保存在那里。">Your key is kept in this browser and sent only to the host. Your chats are saved
     in this browser, or on your own home base if you add one.</p>
-    <p class="muted small"><a href="index.html"><span data-lang="en">← Server status</span><span data-lang="zh">← 服务器状态</span></a> <span class="lang-slot"></span></p>
+    <p class="muted small"><a href="index.html"><span data-lang="en">← Server Status</span><span data-lang="zh">← 服务器状态</span></a> <span class="lang-slot"></span></p>
   </div>
 </main>
 
@@ -84,12 +87,14 @@
     <div class="side-head">
       <a class="home" href="index.html" title="Server status" aria-label="Server status"
          data-en-title="Server status" data-zh-title="服务器状态" data-en-aria="Server status" data-zh-aria="服务器状态"><img src="logo.png" alt="" width="256" height="190"></a>
-      <button id="new-chat" class="btn primary small" type="button" data-en="New chat" data-zh="新建对话">New chat</button>
+      <h1 class="side-title" data-en="Chats" data-zh="对话">Chats</h1>
+      <button id="new-chat" class="icon-btn plain" type="button" aria-label="New Chat" title="New Chat"
+              data-en-aria="New Chat" data-zh-aria="新建对话" data-en-title="New Chat" data-zh-title="新建对话"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5z"/></svg></button>
     </div>
     <nav id="conv-list" class="conv-list" aria-label="Saved chats" data-en-aria="Saved chats" data-zh-aria="已保存的对话"></nav>
     <div class="side-foot">
       <button id="open-settings" class="linkish" type="button" data-en="Settings" data-zh="设置">Settings</button>
-      <button id="sign-out" class="linkish" type="button" data-en="Sign out" data-zh="退出登录">Sign out</button>
+      <button id="sign-out" class="linkish" type="button" data-en="Sign Out" data-zh="退出登录">Sign Out</button>
       <span class="lang-slot"></span>
     </div>
   </aside>
@@ -97,14 +102,18 @@
 
   <section class="main">
     <header class="chat-head">
-      <button id="menu" class="icon-btn" type="button" aria-label="Show chats" data-en-aria="Show chats" data-zh-aria="显示对话列表">☰</button>
-      <select id="model" aria-label="Model" data-en-aria="Model" data-zh-aria="模型"></select>
-      <span id="model-state" class="model-state" aria-live="polite"></span>
+      <button id="menu" class="back-btn" type="button" aria-label="Chats" data-en-aria="Chats" data-zh-aria="对话列表"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span data-lang="en">Chats</span><span data-lang="zh">对话</span></button>
+      <div class="title-menu">
+        <select id="model" aria-label="Model" data-en-aria="Model" data-zh-aria="模型"></select>
+        <span id="model-state" class="model-state" aria-live="polite"></span>
+      </div>
+      <button id="new-chat2" class="icon-btn plain" type="button" aria-label="New Chat" title="New Chat"
+              data-en-aria="New Chat" data-zh-aria="新建对话" data-en-title="New Chat" data-zh-title="新建对话"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5z"/></svg></button>
     </header>
 
     <div id="log" class="log">
       <div id="empty" class="empty">
-        <h1 data-en="Ask anything" data-zh="想问什么都可以">Ask anything</h1>
+        <h1 data-en="Ask Anything" data-zh="想问什么都可以">Ask Anything</h1>
         <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser, or on your own home base." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录保存在这个浏览器里，或者你自己的家庭基地上。">Replies come from the models on the shared Mac. The first reply after a
         model has been idle waits while it loads. Your chats stay in this browser, or on your own home base.</p>
       </div>
@@ -117,7 +126,7 @@
       <div class="row">
         <div class="tool-row">
           <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture"
-                  data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片">＋</button>
+                  data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
           <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
@@ -125,9 +134,11 @@
                   data-en-title="Watch or take over the browser on your home base" data-zh-title="查看或接管家庭基地上的浏览器"
                   data-en="Browser" data-zh="浏览器">Browser</button>
         </div>
-        <textarea id="input" rows="1" placeholder="Message the models" enterkeyhint="send" aria-label="Message"
-                  data-en-ph="Message the models" data-zh-ph="给模型发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
-        <button type="submit" id="send" class="btn primary send" data-en="Send" data-zh="发送">Send</button>
+        <div class="field">
+          <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" aria-label="Message"
+                    data-en-ph="Message" data-zh-ph="发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
+          <button type="submit" id="send" class="send" aria-label="Send" title="Send"></button>
+        </div>
       </div>
       <div id="hint" class="hint"></div>
     </form>
@@ -137,8 +148,8 @@
 <dialog id="browser-view" class="settings bview" aria-labelledby="bv-title">
   <div class="bview-body">
     <div class="bv-head">
-      <h2 id="bv-title" data-en="Browser on your home base" data-zh="家庭基地上的浏览器">Browser on your home base</h2>
-      <button type="button" id="bv-close" class="icon-btn" aria-label="Close" data-en-aria="Close" data-zh-aria="关闭">×</button>
+      <h2 id="bv-title" data-en="Home Base Browser" data-zh="家庭基地上的浏览器">Home Base Browser</h2>
+      <button type="button" id="bv-close" class="icon-btn round" aria-label="Close" data-en-aria="Close" data-zh-aria="关闭"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <p id="bv-state" class="small muted" aria-live="polite"></p>
     <div id="bv-tabs" class="bv-tabs" hidden></div>
@@ -169,46 +180,52 @@
       <button type="submit" id="bv-type" class="btn small" data-en="Type" data-zh="输入">Type</button>
     </form>
     <div class="bv-row bv-opts">
-      <label class="check"><input type="checkbox" id="bv-enter"><span data-lang="en">Press Enter after</span><span data-lang="zh">输入后按回车</span></label>
-      <label class="check"><input type="checkbox" id="bv-hide"><span data-lang="en">Hide what I type (passwords)</span><span data-lang="zh">隐藏输入内容（密码）</span></label>
+      <label class="check toggle"><input type="checkbox" id="bv-enter"><span data-lang="en">Press Enter after</span><span data-lang="zh">输入后按回车</span></label>
+      <label class="check toggle"><input type="checkbox" id="bv-hide"><span data-lang="en">Hide what I type (passwords)</span><span data-lang="zh">隐藏输入内容（密码）</span></label>
     </div>
     <div class="bv-row bv-main">
-      <button type="button" id="bv-take" class="btn primary" data-en="Take over" data-zh="接管">Take over</button>
-      <button type="button" id="bv-release" class="btn primary" hidden data-en="Hand back to the agent" data-zh="交还给智能体">Hand back to the agent</button>
+      <button type="button" id="bv-take" class="btn primary" data-en="Take Over" data-zh="接管">Take Over</button>
+      <button type="button" id="bv-release" class="btn primary" hidden data-en="Hand Back to the Agent" data-zh="交还给智能体">Hand Back to the Agent</button>
     </div>
-    <p class="muted small" data-en="While you have control, the agent is told to wait. What you type goes straight to your home base and is not kept." data-zh="你接管期间，智能体会被告知等待。你输入的内容直接发送到你的家庭基地，不会被保存。">While you have control, the agent is told to wait. What you type goes straight to your home base and is not kept.</p>
+    <p class="muted small" data-en="While you have control, the agent is told to wait. What you type goes straight to your home base and isn't kept." data-zh="你接管期间，智能体会被告知等待。你输入的内容直接发送到你的家庭基地，不会被保存。">While you have control, the agent is told to wait. What you type goes straight to your home base and isn't kept.</p>
   </div>
 </dialog>
 
 <dialog id="settings" class="settings">
   <form method="dialog" class="settings-body">
-    <h2 data-en="Settings" data-zh="设置">Settings</h2>
+    <div class="sheet-head">
+      <h2 data-en="Settings" data-zh="设置">Settings</h2>
+      <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
+    </div>
     <div class="settings-tabs" role="tablist">
       <button type="button" role="tab" data-tab="chat" aria-selected="true" data-en="Chat" data-zh="对话">Chat</button>
       <button type="button" role="tab" data-tab="memory" aria-selected="false" data-en="Memory" data-zh="记忆">Memory</button>
-      <button type="button" role="tab" data-tab="home" aria-selected="false" data-en="Home base" data-zh="家庭基地">Home base</button>
+      <button type="button" role="tab" data-tab="home" aria-selected="false" data-en="Home Base" data-zh="家庭基地">Home Base</button>
       <button type="button" role="tab" data-tab="tools" aria-selected="false" hidden data-en="Tools" data-zh="工具">Tools</button>
       <button type="button" role="tab" data-tab="key" aria-selected="false" id="key-tab"><span data-lang="en">Key</span><span data-lang="zh">密钥</span><span id="key-tab-count" class="tab-count" hidden></span></button>
     </div>
     <section class="tab-panel active" data-panel="chat" role="tabpanel">
     <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
-    <textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
-              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea>
-    <label class="check"><input type="checkbox" id="resume"><span data-lang="en">Keep replies going if I leave the page or lose the connection</span><span data-lang="zh">离开页面或断网时，让回复在主机上继续生成</span></label>
-    <p class="muted small" data-en="With this on, a reply in progress is finished on the host even if your phone sleeps, and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it reaches you." data-zh="开启后，即使手机锁屏，主机也会把正在生成的回复写完，你回到页面时会接着显示。回复用你的密钥加密，送达 15 分钟后删除。">With this on, a reply in progress is finished on the host even if your phone sleeps,
-    and the page picks it up when you come back. It is locked to your key and deleted 15 minutes after it
-    reaches you.</p>
-    <label for="minutes" class="inline-label" data-en="Time limit for messages with tools on" data-zh="开启工具时，每条消息的时间上限">Time limit for messages with tools on</label>
-    <select id="minutes">
-      <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
-      <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
-    </select>
+    <div class="group"><textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
+              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea></div>
+    <div class="group">
+      <label class="check toggle"><input type="checkbox" id="resume"><span data-lang="en">Keep Replies Going</span><span data-lang="zh">离开页面或断网时，让回复在主机上继续生成</span></label>
+      <div class="row-value"><label for="minutes" data-en="Time Limit with Tools On" data-zh="开启工具时，每条消息的时间上限">Time Limit with Tools On</label>
+      <select id="minutes">
+        <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
+        <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
+      </select></div>
+    </div>
+    <p class="note" data-en="Keep Replies Going: if you leave the page or lose the connection, a reply in progress is finished on the host, and the page picks it up when you come back. It's locked to your key and deleted 15 minutes after it reaches you." data-zh="开启后，即使手机锁屏，主机也会把正在生成的回复写完，你回到页面时会接着显示。回复用你的密钥加密，送达 15 分钟后删除。">Keep Replies Going: if you leave the page or lose the connection, a reply in
+    progress is finished on the host, and the page picks it up when you come back. It's locked to your key and
+    deleted 15 minutes after it reaches you.</p>
+    <div class="group"><button type="button" id="delete-all" class="row-btn danger" data-en="Delete All Chats" data-zh="删除全部对话">Delete All Chats</button></div>
     </section>
     <section class="tab-panel" data-panel="memory" role="tabpanel">
     <div id="mem-box" class="connections mem-box">
       <p class="muted small" data-en="What the models should know about you when a new chat starts. It stays in this browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type." data-zh="新对话开始时，模型应该了解的关于你的信息。它保存在这个浏览器里；如果你添加了家庭基地，就保存在家庭基地上。主机从不保存它：它只会出现在对话请求里，和你输入的其他内容一样。">What the models should know about you when a new chat starts. It stays in this
       browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type.</p>
-      <label class="check"><input type="checkbox" id="mem-on"><span data-lang="en">Use memory in new chats</span><span data-lang="zh">在新对话中使用记忆</span></label>
+      <div class="group"><label class="check toggle"><input type="checkbox" id="mem-on"><span data-lang="en">Use Memory in New Chats</span><span data-lang="zh">在新对话中使用记忆</span></label></div>
       <p class="small mem-where" id="mem-where"></p>
       <p class="small mem-summary" id="mem-summary"></p>
       <p class="muted small" data-en="Memory is handled in the chat: the model saves what it learns about you, or what you ask it to remember, and forgets what you ask it to. Each change shows under its reply, with Undo. A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh="记忆在对话中管理：模型会保存它了解到的关于你的信息，或者你请它记住的内容，也会按你的要求忘掉内容。每次改动都会显示在它的回复下面，可以撤销。每个对话会一直使用它开始时的记忆，这样主机可以继续复用缓存。">Memory is handled in the chat: the model saves what it learns about you, or what you ask it to
@@ -233,24 +250,26 @@
         <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会出现在一个对话里：每次一个新对话，或者你选定的对话。">They run on your home base at any hour (in its local time), in the host's
         background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick.</p>
         <div id="push-box" class="push-box">
-          <label class="check"><input type="checkbox" id="push-on"><span data-lang="en">Notify this device when a schedule finishes</span><span data-lang="zh">定时任务完成时通知这台设备</span></label>
+          <label class="check toggle"><input type="checkbox" id="push-on"><span data-lang="en">Schedule Notifications</span><span data-lang="zh">定时任务完成时通知这台设备</span></label>
+          <p class="small muted" data-en="Notify this device when a schedule finishes." data-zh="定时任务完成时通知这台设备。">Notify this device when a schedule finishes.</p>
           <p class="small muted" id="push-state"></p>
           <p class="small" id="push-devices"></p>
-          <button type="button" id="push-test" class="linkish small" hidden data-en="Send a test notification" data-zh="发送一条测试通知">Send a test notification</button>
+          <button type="button" id="push-test" class="linkish small" hidden data-en="Send a Test Notification" data-zh="发送一条测试通知">Send a Test Notification</button>
         </div>
         <div id="sched-list"></div>
         <details id="sched-add" class="conn-add">
-          <summary data-en="Add a schedule" data-zh="添加定时任务">Add a schedule</summary>
+          <summary data-en="Add a Schedule" data-zh="添加定时任务">Add a Schedule</summary>
           <label for="sched-when" data-en="When" data-zh="时间">When</label>
           <input id="sched-when" placeholder="weekdays 08:00" spellcheck="false" autocapitalize="off" autocomplete="off">
           <p class="muted small"><span data-lang="en">For example:</span><span data-lang="zh">格式示例（用英文写）：</span> daily 08:00 · weekdays 07:30 · mon,thu 18:00 · monthly 5 19:00 · hourly · every 2h</p>
           <label for="sched-task" data-en="Task" data-zh="任务">Task</label>
           <textarea id="sched-task" rows="3" maxlength="20000" placeholder="For example: Summarise this week's news about home batteries."
                     data-en-ph="For example: Summarise this week's news about home batteries." data-zh-ph="例如：总结本周关于家用电池的新闻。"></textarea>
-          <label class="check"><input type="checkbox" id="sched-tools"><span data-lang="en">Use tools (web search, files, your connected servers)</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
+          <label class="check toggle"><input type="checkbox" id="sched-tools"><span data-lang="en">Use Tools</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
+          <p class="muted small"><span data-lang="en">Web search, files and your connected servers.</span></p>
           <div id="sched-chat-wrap" hidden>
             <label for="sched-chat-new" data-en="Results go to" data-zh="结果发到">Results go to</label>
-            <select id="sched-chat-new"><option value="">A new chat each time</option></select>
+            <select id="sched-chat-new"><option value="">A New Chat Each Time</option></select>
           </div>
           <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
         </details>
@@ -260,22 +279,22 @@
         <p class="muted small" data-en="Lets the agent (Tools) use Google Chrome on your home base, for things like booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that books, pays or cancels waits for your OK here." data-zh="让智能体（工具模式）使用你家庭基地上的 Google Chrome，比如帮你订餐厅。它只会打开下面列出的网站，从不输入密码或银行卡号；任何预订、付款或取消操作都要先在这里得到你的同意。">Lets the agent (Tools) use Google Chrome on your home base, for things like
         booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that
         books, pays or cancels waits for your OK here.</p>
-        <label class="check"><input type="checkbox" id="browser-on"><span data-lang="en">Let the agent use the browser on my home base</span><span data-lang="zh">允许智能体使用我家庭基地上的浏览器</span></label>
+        <div class="group"><label class="check toggle"><input type="checkbox" id="browser-on"><span data-lang="en">Let the Agent Use the Browser</span><span data-lang="zh">允许智能体使用我家庭基地上的浏览器</span></label></div>
         <p class="small" id="browser-state"></p>
         <div id="browser-ok" class="approve-box" hidden></div>
         <div id="browser-more" hidden>
           <button type="button" id="browser-connect" class="btn small" data-en="Add to Tools" data-zh="添加到工具">Add to Tools</button>
           <label for="browser-open-site" data-en="Sign in to a site" data-zh="登录网站">Sign in to a site</label>
-          <p class="muted small" data-en="The browser stays signed in. Open a site in it, then sign in with Watch or take over (from here, even on your phone) or on your home base's own screen." data-zh="浏览器会保持登录状态。先在里面打开一个网站，然后用“查看或接管”登录（在这里就行，手机也可以），或者在家庭基地本机的屏幕上登录。">The browser stays signed in. Open a site in it, then sign in with
-          Watch or take over (from here, even on your phone) or on your home base's own screen.</p>
+          <p class="muted small" data-en="The browser stays signed in. Open a site in it, then sign in with Watch or Take Over (from here, even on your phone) or on your home base's own screen." data-zh="浏览器会保持登录状态。先在里面打开一个网站，然后用“查看或接管”登录（在这里就行，手机也可以），或者在家庭基地本机的屏幕上登录。">The browser stays signed in. Open a site in it, then sign in with
+          Watch or Take Over (from here, even on your phone) or on your home base's own screen.</p>
           <div class="home-row"><select id="browser-open-site"></select>
-            <button type="button" id="browser-open" class="btn small" data-en="Open on home base" data-zh="在家庭基地上打开">Open on home base</button></div>
-          <div class="home-row"><button type="button" id="browser-watch" class="btn small" data-en="Watch or take over" data-zh="查看或接管">Watch or take over</button></div>
+            <button type="button" id="browser-open" class="btn small" data-en="Open on Home Base" data-zh="在家庭基地上打开">Open on Home Base</button></div>
+          <div class="home-row"><button type="button" id="browser-watch" class="btn small" data-en="Watch or Take Over" data-zh="查看或接管">Watch or Take Over</button></div>
           <label for="browser-sites" data-en="Allowed sites (one per line)" data-zh="允许的网站（每行一个）">Allowed sites (one per line)</label>
           <textarea id="browser-sites" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
           <div class="home-row">
-            <button type="button" id="browser-sites-save" class="btn small" data-en="Save sites" data-zh="保存网站">Save sites</button>
-            <button type="button" id="browser-sites-reset" class="linkish small" data-en="Back to the default list" data-zh="恢复默认列表">Back to the default list</button>
+            <button type="button" id="browser-sites-save" class="btn small" data-en="Save Sites" data-zh="保存网站">Save Sites</button>
+            <button type="button" id="browser-sites-reset" class="linkish small" data-en="Restore Default List" data-zh="恢复默认列表">Restore Default List</button>
           </div>
         </div>
       </div>
@@ -283,12 +302,12 @@
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
     <div id="connections" class="connections" hidden>
-      <h3 data-en="Connected MCP servers" data-zh="已连接的 MCP 服务器">Connected MCP servers</h3>
+      <h3 data-en="Connected MCP Servers" data-zh="已连接的 MCP 服务器">Connected MCP Servers</h3>
       <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”后，智能体可以额外使用的工具。每个服务器都用你的密钥加密：其他人既用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
       nobody else can use it or see it.</p>
       <div id="conn-list"></div>
       <details id="conn-add" class="conn-add">
-        <summary data-en="Add an MCP server" data-zh="添加 MCP 服务器">Add an MCP server</summary>
+        <summary data-en="Add an MCP Server" data-zh="添加 MCP 服务器">Add an MCP Server</summary>
         <label for="conn-url" data-en="Address" data-zh="地址">Address</label>
         <input id="conn-url" type="url" placeholder="https://example.com/mcp" spellcheck="false" autocapitalize="off">
         <p class="muted small" id="conn-presets"></p>
@@ -296,9 +315,9 @@
         <input id="conn-name" placeholder="for example: My calendar" data-en-ph="for example: My calendar" data-zh-ph="例如：我的日历">
         <label for="conn-auth" data-en="Sign-in" data-zh="登录方式">Sign-in</label>
         <select id="conn-auth">
-          <option value="auto" data-en="Automatic (signs in if the server asks)" data-zh="自动（服务器需要时自动登录）">Automatic (signs in if the server asks)</option>
-          <option value="header" data-en="API key or header" data-zh="API 密钥或请求头">API key or header</option>
-          <option value="none" data-en="None (open server)" data-zh="无（开放的服务器）">None (open server)</option>
+          <option value="auto" data-en="Automatic Sign-In" data-zh="自动（服务器需要时自动登录）">Automatic Sign-In</option>
+          <option value="header" data-en="API Key or Header" data-zh="API 密钥或请求头">API Key or Header</option>
+          <option value="none" data-en="None (Open Server)" data-zh="无（开放的服务器）">None (Open Server)</option>
         </select>
         <div id="conn-header" hidden>
           <label for="conn-hname" data-en="Header name" data-zh="请求头名称">Header name</label>
@@ -308,15 +327,16 @@
         </div>
         <label for="conn-access" data-en="Access" data-zh="访问权限">Access</label>
         <select id="conn-access">
-          <option value="read" data-en="View-only: tools that only look things up" data-zh="仅查看：只能使用查询类工具">View-only: tools that only look things up</option>
-          <option value="full" data-en="Full access: every tool, including ones that change things" data-zh="完全访问：可以使用所有工具，包括会改动内容的">Full access: every tool, including ones that change things</option>
+          <option value="read" data-en="View Only" data-zh="仅查看：只能使用查询类工具">View Only</option>
+          <option value="full" data-en="Full Access" data-zh="完全访问：可以使用所有工具，包括会改动内容的">Full Access</option>
         </select>
+        <p class="muted small"><span data-lang="en">View Only: just the tools that look things up. Full Access: every tool, including ones that change things.</span></p>
         <p class="small conn-warn" id="conn-full-note" hidden data-en="With full access the agent can act for you: place orders, send messages, delete things. It is told to do that only when your message clearly asks, but a web page it reads could try to trick it." data-zh="开启完全访问后，智能体可以替你执行操作，比如下单、发消息、删除内容。它被要求只在你明确提出时才这样做，但它读到的网页内容可能会试图诱导它。">With full access the agent can act for you: place
         orders, send messages, delete things. It is told to do that only when your message clearly asks, but a
         web page it reads could try to trick it.</p>
         <details class="conn-adv"><summary data-en="Advanced" data-zh="高级">Advanced</summary>
           <label class="check"><input type="checkbox" id="conn-loop"><span data-lang="en">The service only sends you back to localhost (you paste the address)</span><span data-lang="zh">该服务登录后只会跳转到 localhost（需要你手动粘贴跳转后的地址）</span></label>
-          <label for="conn-cid"><span data-lang="en">Client ID</span><span data-lang="zh">客户端 ID</span> <span class="muted" data-lang="en">(if the service cannot register apps itself)</span><span class="muted" data-lang="zh">（如果该服务不支持自动注册应用）</span></label>
+          <label for="conn-cid"><span data-lang="en">Client ID</span><span data-lang="zh">客户端 ID</span> <span class="muted" data-lang="en">(if the service can't register apps itself)</span><span class="muted" data-lang="zh">（如果该服务不支持自动注册应用）</span></label>
           <input id="conn-cid" spellcheck="false" autocapitalize="off">
           <label for="conn-csec" data-en="Client secret" data-zh="客户端密钥">Client secret</label>
           <input id="conn-csec" type="password" spellcheck="false" autocapitalize="off">
@@ -327,15 +347,15 @@
     </section>
     <section class="tab-panel" data-panel="key" role="tabpanel">
       <div id="keyreq-box" class="sched-box" hidden>
-        <h3 data-en="Key requests" data-zh="密钥申请">Key requests</h3>
+        <h3 data-en="Key Requests" data-zh="密钥申请">Key Requests</h3>
         <p class="muted small" data-en="People asking for a key. Before approving, ask them directly (not in a group chat) for the check code on their screen: it must match the one here. Their key is made in their own browser, so you never see it." data-zh="正在申请密钥的人。同意之前，请私下（不要在群聊里）让对方告诉你他们屏幕上的核对码，必须和这里显示的一致。密钥是在对方自己的浏览器里生成的，所以你永远看不到它。">People asking for a key. Before approving, ask them directly (not in a group chat) for the check code
         on their screen: it must match the one here. Their key is made in their own browser, so you never see it.</p>
         <div id="keyreq-list"></div>
       </div>
       <div class="sched-box">
-        <h3 data-en="Your key" data-zh="你的密钥">Your key</h3>
+        <h3 data-en="Current Key" data-zh="你的密钥">Current Key</h3>
         <p class="small" id="key-who"></p>
-        <h3 data-en="Replace your key" data-zh="更换密钥">Replace your key</h3>
+        <h3 data-en="Replace Key" data-zh="更换密钥">Replace Key</h3>
         <p class="muted small" data-en="Makes a new key in this browser and swaps it in for your current one, with the same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you before keys could be requested here." data-zh="在这个浏览器里生成一个新密钥，替换你现在的密钥，名字、权限和使用记录都不变。如果别人可能看到过你的密钥（比如它是在可以在这里申请密钥之前由别人替你生成的），就换一个。">Makes a new key in this browser and swaps it in for your current one, with the
         same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you
         before keys could be requested here.</p>
@@ -346,22 +366,18 @@
           <li data-en="An AI app connected to the task server (like claude.ai): connect it again." data-zh="连接到任务服务器的 AI 应用（比如 claude.ai）：重新连接一次。">An AI app connected to the task server (like claude.ai): connect it again.</li>
           <li data-en="Results from the last 48 hours that were locked to the old key can no longer be opened. Your connected MCP servers move to the new key." data-zh="过去 48 小时内锁定在旧密钥上的结果将无法再打开。你连接的 MCP 服务器会转到新密钥。">Results from the last 48 hours that were locked to the old key can no longer be opened. Your connected MCP servers move to the new key.</li>
         </ul>
-        <button type="button" id="key-replace" class="btn small" data-en="Replace my key" data-zh="更换我的密钥">Replace my key</button>
+        <button type="button" id="key-replace" class="btn small" data-en="Replace Key" data-zh="更换我的密钥">Replace Key</button>
         <div id="key-new" class="key-new" hidden>
-          <p class="small"><b data-en="Your new key. Save it now (in a password manager, say): it is the only copy." data-zh="你的新密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your new key. Save it now (in a password manager, say): it is the only copy.</b></p>
+          <p class="small"><b data-en="Your new key. Save it now (in a password manager, say): it's the only copy." data-zh="你的新密钥。请现在保存（比如存进密码管理器）：这是唯一的副本。">Your new key. Save it now (in a password manager, say): it's the only copy.</b></p>
           <div class="key-show"><code id="key-new-value"></code><button type="button" class="btn small" id="key-new-copy" data-en="Copy" data-zh="复制">Copy</button></div>
           <p class="muted small" id="key-new-note"></p>
         </div>
       </div>
     </section>
-    <div class="settings-actions">
-      <button type="button" id="delete-all" class="btn small danger" data-en="Delete all chats" data-zh="删除全部对话">Delete all chats</button>
-      <button class="btn primary small" value="close" data-en="Done" data-zh="完成">Done</button>
-    </div>
   </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261212a"></script>
+<script src="chat.js?v=20261212b"></script>
 </body>
 </html>
