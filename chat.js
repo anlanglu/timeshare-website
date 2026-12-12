@@ -223,9 +223,62 @@ function storedConv(c) {
   })});
 }
 function saveConvs() { saveLocal(); homePushSoon(); }
+// Several tabs of this browser share one stored list (audit 2026-12-11, W1: the last tab to save
+// used to wipe the others' chats). Each save first takes in what another tab stored: chats it
+// added, newer copies of chats it changed, and the chats it deleted (remembered 30 days as
+// mtplx.chat.gone.<tag>, so a merge never brings one back). A storage event does the same.
+function goneKey() { return "mtplx.chat.gone." + S.tag; }
+function goneLoad() {
+  var g = loadJSON(localStorage, goneKey(), {}) || {}, now = Date.now(), out = {};
+  Object.keys(g).forEach(function (id) { if (now - g[id] < 30 * 86400000) out[id] = g[id]; });
+  return out;
+}
+function goneAdd(ids) {
+  var g = goneLoad(), now = Date.now();
+  [].concat(ids).forEach(function (id) { g[id] = now; });
+  try { localStorage.setItem(goneKey(), JSON.stringify(g)); } catch (e) {}
+}
+function mergeStored() {
+  // true when this tab's list changed
+  if (!S.tag) return false;
+  var raw = null;
+  try { raw = localStorage.getItem(convKey()); } catch (e) {}
+  if (raw === S.wrote && !S.goneSeen) return false;      // nothing new since this tab saved
+  var stored = null;
+  try { stored = raw ? JSON.parse(raw) : null; } catch (e) {}
+  S.goneSeen = false;
+  if (!Array.isArray(stored)) return false;
+  var gone = goneLoad(), changed = false, mine = {};
+  S.convs = S.convs.filter(function (c) {
+    var del = gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c);
+    if (del) { if (S.cur === c) S.cur = null; changed = true; }
+    return !del;
+  });
+  S.convs.forEach(function (c) { mine[c.id] = c; });
+  stored.forEach(function (sc) {
+    if (!sc || !sc.id || !Array.isArray(sc.messages) || (gone[sc.id] && gone[sc.id] >= (sc.updated || 0))) return;
+    var lc = mine[sc.id];
+    if (!lc) { S.convs.push(sc); changed = true; }
+    else if ((sc.updated || 0) > (lc.updated || 0) && !(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; }
+  });
+  return changed;
+}
+window.addEventListener("storage", function (e) {
+  if (!S.key || !S.tag) return;
+  if (e.key === goneKey()) S.goneSeen = true;
+  if (e.key === convKey() || e.key === goneKey()) { if (mergeStored()) renderAll(); }
+  else if (e.key === SETTINGS_NAME) {          // another tab changed a setting: take it, so a save here keeps it
+    S.settings = Object.assign(S.settings, loadJSON(localStorage, SETTINGS_NAME, {}));
+    renderModels();
+  } else if (e.key === memKey() && !S.home.url) {     // browser-only memory changed in another tab
+    var m = loadJSON(localStorage, memKey(), null);
+    if (m) { S.mem.profile = m.profile || ""; S.mem.notes = m.notes || []; }
+  }
+});
 function saveLocal() {
-  var data = function () { return JSON.stringify(S.convs.map(storedConv)); };
-  try { localStorage.setItem(convKey(), data()); return; } catch (e) { /* quota: drop pictures */ }
+  if (mergeStored()) setTimeout(renderAll, 0);
+  var data = function () { return (S.wrote = JSON.stringify(S.convs.map(storedConv))); };
+  try { localStorage.setItem(convKey(), data()); return; } catch (e) { S.wrote = null; /* quota: drop pictures */ }
   var dropped = 0;
   S.convs.slice().sort(function (a, b) { return a.updated - b.updated; }).forEach(function (c) {
     if (c !== S.cur) dropped += stripImages(c);
@@ -660,6 +713,7 @@ async function homePush(c) {
   }
   if (S.busy && S.busy.conv === c) return;
   if (r.data.deleted) {                       // deleted on another device
+    goneAdd(c.id);
     S.convs = S.convs.filter(function (x) { return x !== c; });
     if (S.cur === c) S.cur = null;
   } else {                                    // newer on another device: take that copy
@@ -691,7 +745,7 @@ async function homeSync() {
     (v.chats || []).forEach(function (c) { remote[c.id] = c; });
     S.convs = S.convs.filter(function (c) {
       var keep = !(gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c));
-      if (!keep) { if (S.cur === c) S.cur = null; changed = true; }
+      if (!keep) { if (S.cur === c) S.cur = null; changed = true; goneAdd(c.id); }
       return keep;
     });
     var ids = Object.keys(remote);
@@ -1286,6 +1340,7 @@ function deleteConv(id) {
   if (!c || !confirm(L('Delete "' + convLabel(c) + '" from this browser?',
                        '从这个浏览器中删除“' + convLabel(c) + '”？'))) return;
   if (S.busy && S.busy.conv === c) stop();
+  goneAdd(c.id);
   S.convs = S.convs.filter(function (x) { return x !== c; });
   if (S.cur === c) S.cur = null;
   homeDelete(c.id);
@@ -3486,6 +3541,8 @@ $("#delete-all").addEventListener("click", function () {
                             "确定删除用当前密钥保存的所有对话吗？这个浏览器和家庭基地上的都会删除。")
                         : L("Delete every chat saved in this browser for this key?", "确定删除这个浏览器里用当前密钥保存的所有对话吗？"))) return;
   if (S.busy) stop();
+  mergeStored();                             // every chat, including another tab's
+  goneAdd(S.convs.map(function (c) { return c.id; }));
   S.convs.forEach(function (c) { homeDelete(c.id); });
   S.convs = []; S.cur = null; saveConvs(); $("#settings").close(); renderAll();
 });
