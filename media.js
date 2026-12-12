@@ -80,7 +80,7 @@ var TOOLS = {
     tips: [
       ["Generate small and cheap first; upscale only the one you keep.", "先用小尺寸低成本地生成，只放大最终选定的那张。"],
       ["4× of a 1024 px picture is 4096 px; the result is capped at 64 megapixels.", "1024 像素的图片放大 4× 是 4096 像素；结果最大 6400 万像素。"],
-      ["It sharpens detail; it will not fix a wrong composition.", "它能让细节更清晰，但改变不了构图上的问题。"]
+      ["It sharpens detail; it won't fix a wrong composition.", "它能让细节更清晰，但改变不了构图上的问题。"]
     ],
     variants: [
       { v: "2", label: "2×", lease: 4, sec: 7, note: ["About 7 seconds for 1024 px to 2048 px once running; light on memory (4 GB set aside).", "开始运行后，从 1024 放大到 2048 像素约 7 秒；内存占用很小（预留 4 GB）。"] },
@@ -98,34 +98,34 @@ var TOOLS = {
       ["16×9 renders 1344×768; 9×16 is vertical.", "16×9 输出 1344×768；9×16 是竖屏。"]
     ],
     variants: [
-      { v: "draft", label: ["Draft preview", "草稿预览"], lease: 92, sec: 1000, note: ["MiniMax H3-Video at about half the size: about 15–20 minutes once running. Draft quality on purpose: for checking motion and framing before a full clip.", "MiniMax H3-Video，画面约为一半大小：开始运行后约 15–20 分钟。画质刻意是草稿级的，用来在做完整视频之前检查动作和构图。"] },
-      { v: "clip", label: ["Full 5-second clip", "完整 5 秒视频"], lease: 92, sec: 7200, note: ["MiniMax H3-Video. About 1.5–2.5 hours once running, plus any wait. It keeps 92 GB the whole time, so chat models are stopped while it runs.", "MiniMax H3-Video。开始运行后约 1.5–2.5 小时，另加排队时间。全程占用 92 GB，所以运行期间聊天模型会被停掉。"] }
+      { v: "draft", label: ["Draft Preview", "草稿预览"], lease: 92, sec: 1000, note: ["MiniMax H3-Video at about half the size: about 15–20 minutes once running. Draft quality on purpose: for checking motion and framing before a full clip.", "MiniMax H3-Video，画面约为一半大小：开始运行后约 15–20 分钟。画质刻意是草稿级的，用来在做完整视频之前检查动作和构图。"] },
+      { v: "clip", label: ["Full 5-Second Clip", "完整 5 秒视频"], lease: 92, sec: 7200, note: ["MiniMax H3-Video. About 1.5–2.5 hours once running, plus any wait. It keeps 92 GB the whole time, so chat models are stopped while it runs.", "MiniMax H3-Video。开始运行后约 1.5–2.5 小时，另加排队时间。全程占用 92 GB，所以运行期间聊天模型会被停掉。"] }
     ]
   },
   comfy: {
     label: ["ComfyUI", "ComfyUI"], tool: "comfyui · run_workflow", status: "live",
     give: ["A workflow name (or a preset) and its settings: prompt, size, steps, seed. Upload any pictures it should use with comfy_upload first; pass an earlier result by its handle.", "工作流名称（或预设）及其设置：提示词、尺寸、步数、种子。要用到的图片先用 comfy_upload 上传；之前的结果直接传它的句柄。"],
     get: ["A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.mtplx/comfy-out/). Results are locked to your key on the host.", "先返回任务 ID，再返回 job:<id>/<文件> 形式的结果句柄。comfy_download 会把结果保存到你的电脑上（默认在 ~/.mtplx/comfy-out/）。结果在主机上用你的密钥加密。"],
-    good: ["Workflows the built-in tools do not have: a kit of image, edit, inspiration, masking, upscale, audio and video workflows.", "内置工具没有的工作流：一整套图像、编辑、灵感、蒙版、放大、音频和视频工作流。"],
+    good: ["Workflows the built-in tools don't have: a kit of image, edit, inspiration, masking, upscale, audio and video workflows.", "内置工具没有的工作流：一整套图像、编辑、灵感、蒙版、放大、音频和视频工作流。"],
     tips: [
       ["Download a result as soon as it is done: the host deletes it 1 hour after your first download, 48 hours at the latest.", "结果一出来就及时下载：主机会在你首次下载 1 小时后删除，最长保留 48 小时。"],
       ["Long workflows: start without waiting and check back with get_job_status instead of one long call.", "耗时长的工作流：发起后不用一直等，可以用 get_job_status 回头查看进度，不必在一次调用里等到结束。"],
       ["Your key needs restricted access.", "你的密钥需要有受限权限。"]
     ],
     variants: [
-      { v: "image", label: ["Image workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds when a chat starts or anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有聊天开始或有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
-      { v: "video", label: ["Video workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
+      { v: "image", label: ["Image Workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds when a chat starts or anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有聊天开始或有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
+      { v: "video", label: ["Video Workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
     ]
   },
   review: {
     label: ["Review", "看图"], tool: "review_image", status: "live",
     give: ["A picture: a file path, or a ComfyUI handle as-is. Optionally a reference picture (to score likeness) or your own question.", "一张图片：文件路径，或直接传 ComfyUI 句柄。可选：一张参考图（用来评估相似度），或者你自己的问题。"],
     get: ["A written review from one of the host’s vision models, ending with VERDICT: ok or problem (with a reference: ARTIFACTS and LIKENESS 0–10).", "主机上的视觉模型给出一段文字评价，最后给出结论 VERDICT: ok 或 problem（提供参考图时，还会给出 ARTIFACTS 和 0–10 分的 LIKENESS）。"],
-    good: ["Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that cannot see judge a picture.", "在开始耗时几小时的视频之前检查关键帧、比较相似度，或者让不能看图的聊天模型也能判断一张图片。"],
+    good: ["Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that can't see judge a picture.", "在开始耗时几小时的视频之前检查关键帧、比较相似度，或者让不能看图的聊天模型也能判断一张图片。"],
     tips: [
       ["If your chat model can see pictures (every Qwen4 model can), it can just look for itself.", "如果你的聊天模型本身就能看图（所有 Qwen4 模型都可以），让它直接看就行。"],
       ["The same question about the same picture within 10 minutes returns the first answer.", "10 分钟内对同一张图提出同样的问题，会直接返回第一次的答案。"],
-      ["Not a job: it does not wait in the image line.", "它不算任务：不用在图像队列里排队。"]
+      ["Not a job: it doesn't wait in the image line.", "它不算任务：不用在图像队列里排队。"]
     ],
     variants: [
       { v: "loaded", label: ["A vision model is loaded", "已有视觉模型在内存中"], lease: 0, sec: 10, note: ["Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads.", "使用已经加载的视觉模型，通常就是你正在聊天的那个：只要几秒，不用加载新模型。"] },
@@ -175,20 +175,20 @@ function initTools(root) {
       (t.variants.length > 1 ? '<div class="plabel" style="margin:.5rem 0 .35rem">' + esc(L("Option", "选项")) + '</div>' + chips(t.variants.map(function (x) { return { v: x.v, label: S(x.label) }; }), vi[tool]) : "") +
       '<p class="vnote">' + esc(T(v.note)) + '</p>' +
       '<div class="two">' +
-        '<div><div class="label">' + esc(L("You give it", "你提供")) + '</div><p>' + esc(T(t.give)) + '</p></div>' +
-        '<div><div class="label">' + esc(L("You get", "你会得到")) + '</div><p>' + esc(T(t.get)) + '</p></div>' +
+        '<div><div class="label">' + esc(L("You Give It", "你提供")) + '</div><p>' + esc(T(t.give)) + '</p></div>' +
+        '<div><div class="label">' + esc(L("You Get", "你会得到")) + '</div><p>' + esc(T(t.get)) + '</p></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div><div class="label">' + esc(L("Good for", "适合")) + '</div><p>' + esc(T(t.good)) + '</p></div>' +
+        '<div><div class="label">' + esc(L("Good For", "适合")) + '</div><p>' + esc(T(t.good)) + '</p></div>' +
         '<div><div class="label">' + esc(L("Tips", "提示")) + '</div><ul class="tips">' + t.tips.map(function (x) { return "<li>" + esc(T(x)) + "</li>"; }).join("") + '</ul></div>' +
       '</div>' +
       '<div class="two">' +
-        '<div class="box"><div class="label">' + esc(L("Does it stop my chat model?", "会停掉我正在用的聊天模型吗？")) + '</div>' +
+        '<div class="box"><div class="label">' + esc(L("Does It Stop My Chat Model?", "会停掉我正在用的聊天模型吗？")) + '</div>' +
           '<p class="small muted">' + (isZh()
             ? '任务运行期间，路由器会从 ' + BUDGET + ' GB 预算中为它预留 <b>' + v.lease + ' GB</b>。只有两者都放得下，聊天模型才能继续加载着（这里只算模型权重；长对话还会多占一点）。'
             : 'The router sets aside <b>' + v.lease + ' GB</b> of its ' + BUDGET + ' GB budget while this job runs. A chat model stays loaded only if both fit (model weights only; a long conversation reserves a bit more).') + '</p>' +
           '<ul class="stays">' + stays + '</ul></div>' +
-        '<div class="box"><div class="label">' + esc(L("How long would I wait?", "我要等多久？")) + '</div>' +
+        '<div class="box"><div class="label">' + esc(L("How Long Would I Wait?", "我要等多久？")) + '</div>' +
           '<label class="slider">' + esc(L("Other people with jobs waiting: ", "有任务在排队的其他人数：")) + '<b id="mt-n">' + ahead + '</b>' +
           '<input type="range" id="mt-r" min="0" max="8" step="1" value="' + ahead + '"></label>' +
           '<div class="kpi"><div class="label">' + esc(L("Done in about", "预计完成时间")) + '</div><div class="value">' + fmtSec(wait) + '</div>' +
@@ -234,7 +234,7 @@ var STYLES = [
   { g: "edit", name: "Object Remover", when: ["taking a highlighted object out of a picture", "把选中的物体从图片里去掉"], words: /\b(remove (the|this|that|an?)|erase|get rid of|take out)\b/i }
 ];
 var GROUPS = [
-  { v: "art", label: ["Art styles", "美术风格"] }, { v: "photo", label: ["Photo looks", "照片质感"] }, { v: "cam", label: ["Camera angles", "相机角度"] }, { v: "edit", label: ["Edit helpers", "编辑辅助"] }
+  { v: "art", label: ["Art Styles", "美术风格"] }, { v: "photo", label: ["Photo Looks", "照片质感"] }, { v: "cam", label: ["Camera Angles", "相机角度"] }, { v: "edit", label: ["Edit Helpers", "编辑辅助"] }
 ];
 var INSTALLED = {}; // every style in the list is on the host (11, validated and test-rendered)
 STYLES.forEach(function (x) { INSTALLED[x.name] = true; });
@@ -330,7 +330,7 @@ function decide(text) {
 
 function initRouter(root) {
   root.innerHTML =
-    '<label class="plabel" for="mr-in" style="display:block;margin-bottom:.35rem">' + esc(L("What you tell your agent", "你想对智能体说的话")) + '</label>' +
+    '<label class="plabel" for="mr-in" style="display:block;margin-bottom:.35rem">' + esc(L("What You Tell Your Agent", "你想对智能体说的话")) + '</label>' +
     '<textarea id="mr-in" class="ta" rows="2" placeholder="' + esc(L("e.g. a quick draft of a cozy cabin at dusk", "比如：快速画一张黄昏时温馨小木屋的草稿")) + '" maxlength="300"></textarea>' +
     '<div class="plabel" style="margin:.6rem 0 .35rem">' + esc(L("Or try one", "或者试试这些例子")) + '</div><div class="pick" id="mr-ex"></div>' +
     '<div id="mr-out"></div>' +
@@ -361,7 +361,7 @@ function initStyles(root) {
   var g = "art", scale = 0.8;
   root.innerHTML =
     '<div class="plabel" style="margin-bottom:.35rem">' + esc(L("Family", "类别")) + '</div><div id="ms-g"></div><div id="ms-list" class="cast"></div>' +
-    '<div class="lora-demo"><div class="label">' + esc(L("What a style add-on does", "风格插件的作用")) + '</div>' +
+    '<div class="lora-demo"><div class="label">' + esc(L("What a Style Add-On Does", "风格插件的作用")) + '</div>' +
     '<p>' + (isZh()
       ? '模型本质上是一大组数字。风格插件（<b>LoRA</b>）是额外的一小组数字，会对其中一部分做轻微调整，有点像给相机加一枚滤镜。加载它的成本很低，每张图都可以换不同的风格，<b>强度</b>则决定调整的幅度。'
       : 'The model is a huge set of numbers. A style add-on (a <b>LoRA</b>) is a small extra layer that nudges some of them, a bit like a lens on a camera. It is cheap to add, you can swap it per picture, and a <b>strength</b> sets how hard it pushes.') + '</p>' +
@@ -410,11 +410,11 @@ function initStyles(root) {
 var LOOP = [
   { t: ["Generate", "生成"], p: ["Your agent calls generate_image with your description. The host picks a seed (here 4812) and reports it.", "智能体用你的描述调用 generate_image。主机选定一个种子（这里是 4812）并告诉你。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]]],
     a: "generate_image(prompt: “a red fox in a snowy forest, soft morning light”)" },
-  { t: ["Look", "查看"], p: ["If your model can see pictures, the agent opens v1.png and checks it. If it cannot, you look and tell it what to change.", "如果你的模型能看图，智能体会打开 v1.png 检查。如果不能，就由你来看，再告诉它要改什么。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]]],
+  { t: ["Look", "查看"], p: ["If your model can see pictures, the agent opens v1.png and checks it. If it can't, you look and tell it what to change.", "如果你的模型能看图，智能体会打开 v1.png 检查。如果不能，就由你来看，再告诉它要改什么。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]]],
     a: ["(opens v1.png, sees the fox, but the light is too harsh)", "（打开 v1.png，狐狸画出来了，但光线太硬）"] },
   { t: ["Edit", "编辑"], p: ["The agent hands v1.png back as a reference and describes only the change. A new file is written; v1.png stays exactly as it was.", "智能体把 v1.png 作为参考图传回去，只描述需要改的地方。结果写入新文件，v1.png 保持原样。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]], ["v2.png", ["edit of v1, H3", "基于 v1 修改，H3"]]],
     a: "generate_image(prompt: “soften the light, add fog”, references: [v1.png])" },
-  { t: ["Try variations", "多试几个版本"], p: ["Want options? Same words, different seeds, ideally on the fast model. Or keep a seed and change one setting to compare fairly.", "想多几个选择？用同样的描述、不同的种子，最好用快速模型。也可以固定种子、只改一个设置，做公平对比。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]], ["v2.png", ["edit of v1, H3", "基于 v1 修改，H3"]], ["v3.png", ["seed 77, Qwen", "种子 77，Qwen"]], ["v4.png", ["seed 903, Qwen", "种子 903，Qwen"]]],
+  { t: ["Try Variations", "多试几个版本"], p: ["Want options? Same words, different seeds, ideally on the fast model. Or keep a seed and change one setting to compare fairly.", "想多几个选择？用同样的描述、不同的种子，最好用快速模型。也可以固定种子、只改一个设置，做公平对比。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]], ["v2.png", ["edit of v1, H3", "基于 v1 修改，H3"]], ["v3.png", ["seed 77, Qwen", "种子 77，Qwen"]], ["v4.png", ["seed 903, Qwen", "种子 903，Qwen"]]],
     a: "generate_image(model: “qwen”, seed: 77) · generate_image(model: “qwen”, seed: 903)" },
   { t: ["Upscale", "放大"], p: ["Happy with v2? Upscale just that one. A new, larger file is saved; the original is untouched.", "对 v2 满意了？只放大这一张。会保存为一张更大的新文件，原图不变。"], files: [["v1.png", ["seed 4812, H3", "种子 4812，H3"]], ["v2.png", ["edit of v1, H3", "基于 v1 修改，H3"]], ["v3.png", ["seed 77, Qwen", "种子 77，Qwen"]], ["v4.png", ["seed 903, Qwen", "种子 903，Qwen"]], ["v2-4x.png", ["4× of v2", "v2 放大 4×"]]],
     a: "upscale_image(image: v2.png, scale: 4)" }
@@ -422,7 +422,7 @@ var LOOP = [
 function initLoop(root) {
   var i = 0;
   root.innerHTML = '<div class="stages" id="ml-st"></div><div id="ml-body" class="loop-b"></div>' +
-    '<div class="pick" style="margin-top:.7rem"><button type="button" class="chip" id="ml-prev">' + esc(L("Back", "上一步")) + '</button><button type="button" class="chip on" id="ml-next">' + esc(L("Next step", "下一步")) + '</button></div>';
+    '<div class="pick" style="margin-top:.7rem"><button type="button" class="chip" id="ml-prev">' + esc(L("Back", "上一步")) + '</button><button type="button" class="chip on" id="ml-next">' + esc(L("Next Step", "下一步")) + '</button></div>';
   function draw() {
     $("#ml-st", root).innerHTML = LOOP.map(function (s, k) {
       return '<span class="stage' + (k === i ? " on" : k < i ? " done" : "") + '">' + (k + 1) + " " + esc(T(s.t)) + '</span>';
@@ -436,7 +436,7 @@ function initLoop(root) {
         return '<span class="file' + (fresh ? " new" : "") + '"><b>' + esc(f[0]) + '</b><small>' + esc(T(f[1])) + '</small></span>';
       }).join("") + '</div>';
     $("#ml-prev", root).disabled = i === 0;
-    $("#ml-next", root).textContent = i === LOOP.length - 1 ? L("Start over", "重新开始") : L("Next step", "下一步");
+    $("#ml-next", root).textContent = i === LOOP.length - 1 ? L("Start Over", "重新开始") : L("Next Step", "下一步");
   }
   $("#ml-prev", root).addEventListener("click", function () { if (i > 0) { i--; draw(); } });
   $("#ml-next", root).addEventListener("click", function () { i = i === LOOP.length - 1 ? 0 : i + 1; draw(); });
@@ -446,7 +446,7 @@ function initLoop(root) {
 // ───────────────────────── 5. taking turns ─────────────────────────
 // Same rule as the services: of the queued jobs, the one whose owner was served
 // longest ago goes next; queue order breaks ties. Each person may have 8 queued or running.
-var PEOPLE = { P: { name: "Mia", color: "#d55181" }, Y: { name: "You", zh: "你", color: "#3987e5" }, S: { name: "Theo", color: "#0ca30c" } };
+var PEOPLE = { P: { name: "Mia", color: "var(--m-image)" }, Y: { name: "You", zh: "你", color: "var(--m-qwen4ou)" }, S: { name: "Theo", color: "var(--m-video)" } };
 function pname(w) { return isZh() && PEOPLE[w].zh ? PEOPLE[w].zh : PEOPLE[w].name; }
 function initTurns(root) {
   var queue, running, served, n, nextId;
@@ -481,11 +481,11 @@ function initTurns(root) {
     return '<span class="qc ' + (extra || "") + '" style="--c:' + p.color + '"><i></i>' + esc(pname(j.who)) + '</span>';
   }
   root.innerHTML =
-    '<div class="pick"><button type="button" class="chip" data-a="P">' + esc(L("Mia adds 6 jobs", "Mia 添加 6 个任务")) + '</button><button type="button" class="chip on" data-a="Y">' + esc(L("Add my job", "添加我的任务")) + '</button>' +
-    '<button type="button" class="chip" data-a="S">' + esc(L("Add Theo’s job", "添加 Theo 的任务")) + '</button><button type="button" class="chip" data-a="run">' + esc(L("Finish the running job", "完成正在运行的任务")) + '</button>' +
+    '<div class="pick"><button type="button" class="chip" data-a="P">' + esc(L("Mia Adds 6 Jobs", "Mia 添加 6 个任务")) + '</button><button type="button" class="chip on" data-a="Y">' + esc(L("Add My Job", "添加我的任务")) + '</button>' +
+    '<button type="button" class="chip" data-a="S">' + esc(L("Add Theo’s Job", "添加 Theo 的任务")) + '</button><button type="button" class="chip" data-a="run">' + esc(L("Finish the Running Job", "完成正在运行的任务")) + '</button>' +
     '<button type="button" class="chip" data-a="reset">' + esc(L("Reset", "重置")) + '</button></div>' +
-    '<div class="turns"><div><div class="label">' + esc(L("Running now", "正在运行")) + '</div><div id="mt2-run"></div></div>' +
-    '<div><div class="label">' + esc(L("Next up, in turn order", "接下来（按轮流顺序）")) + '</div><div id="mt2-q" class="qline"></div></div></div>' +
+    '<div class="turns"><div><div class="label">' + esc(L("Running Now", "正在运行")) + '</div><div id="mt2-run"></div></div>' +
+    '<div><div class="label">' + esc(L("Next Up, in Turn Order", "接下来（按轮流顺序）")) + '</div><div id="mt2-q" class="qline"></div></div></div>' +
     '<p id="mt2-log" class="small" style="margin-top:.7rem"></p>' +
     '<div class="foot">' + esc(L("Without turn-taking, “my job” would wait behind all of Mia’s. With it, it waits for the running job plus at most one job per other person. Each person can have up to 8 jobs waiting or running. Chats are separate and never stuck behind this line.", "如果不轮流，“我的任务”要等 Mia 的所有任务跑完。轮流之后，它只需等正在运行的任务，加上其他每人最多一个任务。每人最多可以有 8 个任务在排队或运行。聊天是分开的，不会卡在这条队列后面。")) + '</div>';
   function draw() {
@@ -510,13 +510,13 @@ function initTurns(root) {
 var PIPES = {
   prop: { label: ["Prop → 3D", "道具 → 3D"], steps: [
     ["generate_image", "“Single game prop, a crowbar, worn blue paint, three-quarter view, plain white background”", ["A clean picture of one object on white.", "白色背景上单个物体的干净图片。"]],
-    ["generate_3d", ["image: the file from step 1 · pipeline_type 512", "image：第 1 步的文件 · pipeline_type 512"], ["A textured .glb in a few minutes. The agent does not need to look at the picture; it only passes the path.", "几分钟后得到一个带纹理的 .glb。智能体不需要看图，只要传递文件路径。"]]
+    ["generate_3d", ["image: the file from step 1 · pipeline_type 512", "image：第 1 步的文件 · pipeline_type 512"], ["A textured .glb in a few minutes. The agent doesn't need to look at the picture; it only passes the path.", "几分钟后得到一个带纹理的 .glb。智能体不需要看图，只要传递文件路径。"]]
   ] },
-  clip: { label: ["Picture → clip", "图片 → 视频"], steps: [
+  clip: { label: ["Picture → Clip", "图片 → 视频"], steps: [
     ["generate_image", ["your scene, 16:9", "你的场景，16:9"], ["Find a frame you like first: cheap and fast to iterate.", "先找到一帧满意的画面：成本低，修改起来也快。"]],
     ["generate_video", ["keyframe: the file from step 1 · “camera slowly pushes in, waves roll across the shore”", "keyframe：第 1 步的文件 · “camera slowly pushes in, waves roll across the shore”"], ["A 5-second clip that starts from your picture. Try a draft first (15–20 minutes); the full clip takes hours, so the agent asks before starting one.", "一段从你的图片开始的 5 秒视频。先做草稿（15–20 分钟）；完整视频要好几个小时，所以智能体会先问你再开始。"]]
   ] },
-  polish: { label: ["Draft → polish", "草稿 → 精修"], steps: [
+  polish: { label: ["Draft → Polish", "草稿 → 精修"], steps: [
     ["generate_image", ["model: qwen · three drafts with different seeds", "model: qwen · 用三个不同的种子画三张草稿"], ["About 15 s each: pick your favourite composition.", "每张约 15 秒：挑出你最喜欢的构图。"]],
     ["generate_image", ["model: h3 · same prompt, the seed of your favourite", "model: h3 · 同样的提示词，用你最喜欢那张的种子"], ["The same idea, redrawn with the best quality.", "同一个创意，用最高质量重新画一遍。"]],
     ["upscale_image", "scale: 4", ["A large print-ready version; the originals stay.", "一张适合打印的大图；原来的图都还在。"]]
@@ -539,11 +539,11 @@ function initPipes(root) {
 }
 
 var JOBSTEPS = [
-  [["Agent calls a tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
-  [["Job joins the line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs cannot block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
-  [["Memory is set aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
-  [["The Mac generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
-  [["File lands on your computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
+  [["Agent Calls a Tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
+  [["Job Joins the Line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs can't block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
+  [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
+  [["The Mac Generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
+  [["File Lands on Your Computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];
 function initSteps(root) {
   var cur = 0;

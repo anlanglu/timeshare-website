@@ -13,6 +13,13 @@ lives in `~/repos/mtplx-host`.
 - `i18n.js` — the EN/中文 language toggle (loaded first on every page). See
   "Language" below.
 - `app.css` — the one stylesheet for every tab. Start here for look and feel.
+  Look (2026-12-12): Apple's Human Interface Guidelines, like the chat. Its `:root` has the colours in
+  dark and light (the device's setting picks): Apple's system colours, cards on the grouped page
+  colour, and the chart colours as a light and a dark step of each model's hue (both validated on the
+  card colour; see the comment). Scripts use these variables, never hex, so charts follow the mode.
+  The tabs are a segmented control on a glass bar; buttons are capsules; labels and column names are
+  not upper-cased. Wording follows the Apple Style Guide (title case for headings, tabs, buttons,
+  labels and column names; contractions). `app.css` and the scripts carry `?v=` like the chat.
   Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
   code blocks wrap), and tables marked `class="rt"` become stacked cards under
   640 px (each cell needs a `data-label`).

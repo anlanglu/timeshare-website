@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <title data-en="Usage · Lucky &amp; Sourdough’s Intelligence Server" data-zh="用量统计 · Lucky 与 Sourdough 的智能服务器">Usage · Lucky &amp; Sourdough’s Intelligence Server</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,7 +16,7 @@
   Language: i18n.js (EN/中文 toggle; the .lang-slot below is where the button
   mounts — a page with no slot gets a fixed top-right one instead).
 -->
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=20261212d">
 <script src="i18n.js"></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
 <div style="display:flex;justify-content:flex-end;margin-bottom:0.6rem"><span class="lang-slot"></span></div>
 <div id="app"></div></main>
 <div id="tip" role="tooltip"></div>
-<script src="usage.js"></script>
+<script src="usage.js?v=20261212d"></script>
 <script>
 function postHeight() {
   var h = Math.ceil(document.body.getBoundingClientRect().height) || document.body.scrollHeight || 0;

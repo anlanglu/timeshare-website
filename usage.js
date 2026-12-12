@@ -1,10 +1,11 @@
 /* Usage tab: fetches stats.json and renders it into an element.
    Used by index.html (Usage tab) and by stats.html (standalone page).
    People arrive from stats.json already as initials; nothing here maps names.
-   Colors: the categorical slots in app.css are the validated dark palette
-   (checked against the card surface #141a2e). A model keeps its slot everywhere,
+   Colors: the categorical slots in app.css, a light and a dark step of each hue, both
+   validated on the card colour (2026-12-12). A model keeps its slot everywhere,
    and per-model charts stack in one fixed order (modelOrder) so neighbours are
-   always the tested pairs. Charts with no per-model split use the accent blue. Never edit stats.json by hand.
+   always the tested pairs. Charts with no per-model split use the chart blue (--series).
+   Colours here are CSS variables, so they follow the light/dark setting. Never edit stats.json by hand.
    i18n: every user-visible string goes through L("English", "中文"); i18n.js
    loads first on every page. Data values (numbers, model names, initials, raw
    stats.json strings) are NOT translated. A language switch re-renders the
@@ -338,13 +339,13 @@ function render(d, mount) {
     return out;
   };
   html += '<div class="kpis">' +
-    '<div class="kpi hero"><div class="label">' + L("Requests served", "已处理请求") + '</div><div class="value">' + fmtInt(totalReqs) +
+    '<div class="kpi hero"><div class="label">' + L("Requests Served", "已处理请求") + '</div><div class="value">' + fmtInt(totalReqs) +
       '</div><div class="sub">' + L("about " + fmtInt(perDayAvg) + " a day on average", "平均每天约 " + fmtInt(perDayAvg) + " 个请求") + '</div>' + kpiBar(chatBy("count"), order) + '</div>' +
-    '<div class="kpi"><div class="label">' + L("Tokens written", "生成的 token") + '</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
+    '<div class="kpi"><div class="label">' + L("Tokens Written", "生成的 token") + '</div><div class="value">' + esc(ov.totalTokens || fmtCompact(d.total_tokens)) +
       '</div><div class="sub">' + L("~" + avgOut + " per answer", "每条回复约 " + avgOut + " token") + '</div>' + kpiBar(chatBy("outN"), order) + '</div>' +
-    '<div class="kpi"><div class="label">' + L("Typical answer", "回复耗时（中位）") + '</div><div class="value">' + esc(ov.durP50 || "—") +
+    '<div class="kpi"><div class="label">' + L("Typical Answer", "回复耗时（中位）") + '</div><div class="value">' + esc(ov.durP50 || "—") +
       '</div><div class="sub">' + L("slowest 5% take ", "最慢的 5% 需要 ") + esc(ov.durP95 || "—") + '</div></div>' +
-    '<div class="kpi"><div class="label">' + L("No waiting", "无需等待") + '</div><div class="value">' + pctInstant.toFixed(0) +
+    '<div class="kpi"><div class="label">' + L("No Waiting", "无需等待") + '</div><div class="value">' + pctInstant.toFixed(0) +
       '%</div><div class="sub">' + L("started straight away", "立即开始") + '</div></div>' +
     '<div class="kpi"><div class="label">' + L("Succeeded", "成功率") + '</div><div class="value">' + okPct.toFixed(okPct > 99.9 ? 2 : 1) +
       '%</div><div class="sub">' + L(errs + " failed request" + (errs === 1 ? "" : "s"), errs + " 个失败请求") + '</div></div>' +
@@ -375,18 +376,18 @@ function render(d, mount) {
   var busiest = perHour.indexOf(maxHour);
 
   html += '<div class="twocol" style="margin-bottom:1rem">' +
-    '<div class="card"><header><h2>' + L("Requests per day", "每日请求数") + '</h2><div class="lede">' +
+    '<div class="card"><header><h2>' + L("Requests per Day", "每日请求数") + '</h2><div class="lede">' +
       (hb ? L("Chat requests and media jobs, by model · days in your local time", "聊天请求和媒体任务，按模型着色 · 日期按你的本地时间计") : L("Days in your local time", "日期按你的本地时间计")) +
       (peakDay.n > 0 ? L(" · busiest was ", " · 最忙的一天是 ") + esc(dayLabel(peakDay.date)) : "") + '</div></header>' +
-      columns(dayItems, { aria: L("Requests per day", "每日请求数"), every: every }) + actLegend +
-      '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Day", "日期") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
+      columns(dayItems, { aria: L("Requests per Day", "每日请求数"), every: every }) + actLegend +
+      '<details><summary>' + L("Table View", "表格视图") + '</summary><table><thead><tr><th>' + L("Day", "日期") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
       days.map(function (x) { return '<tr><td>' + esc(dayLabel(x.date)) + '</td><td class="r">' + fmtInt(x.n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
-    '<div class="card"><header><h2>' + L("When people use it", "大家什么时候在用") + '</h2><div class="lede">' +
+    '<div class="card"><header><h2>' + L("When People Use It", "大家什么时候在用") + '</h2><div class="lede">' +
       (hb ? L("Requests and jobs by hour of day, your local time", "各时段的请求和任务数（按你的本地时间）") : L("Requests by hour of day, your local time", "各时段的请求数（按你的本地时间）")) +
       (maxHour > 0 ? L(" · peak ", " · 高峰 ") + esc(hourRange(busiest)) : "") + '</div></header>' +
       columns(hourItems, { aria: L("Requests by hour of day", "各时段的请求数"), every: narrow ? 6 : 3 }) + actLegend +
-      '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Hour", "时段") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
+      '<details><summary>' + L("Table View", "表格视图") + '</summary><table><thead><tr><th>' + L("Hour", "时段") + '</th><th class="r">' + L("Requests", "请求数") + '</th></tr></thead><tbody>' +
       perHour.map(function (n, h) { return '<tr><td>' + esc(hourRange(h)) + '</td><td class="r">' + fmtInt(n) + '</td></tr>'; }).join("") +
       '</tbody></table></details></div>' +
     '</div>';
@@ -421,7 +422,7 @@ function render(d, mount) {
   var whoLegend = order.concat(Object.keys(usedKeys).filter(function (k) { return order.indexOf(k) < 0; }))
     .filter(function (k) { return usedKeys[k]; })
     .map(function (k) { var mi = modelInfo(k); return { name: mi.name, color: mi.color, legendNote: "" }; });
-  html += '<div class="card"><header><h2>' + L("Who is using it", "谁在用") + '</h2><div class="lede">' +
+  html += '<div class="card"><header><h2>' + L("Who Is Using It", "谁在用") + '</h2><div class="lede">' +
     L("Chat requests and media jobs per person, coloured by model", "每人的聊天请求和媒体任务数，按模型着色") +
     (names.length ? ' · <b style="color:var(--text)">' + esc(alias[names[0]]) + '</b>' +
       L(" accounts for " + topShare + "% of all use", " 占全部用量的 " + topShare + "%") : "") + '</div></header>' +
@@ -465,23 +466,23 @@ function render(d, mount) {
     var share = v.count / totalModelReqs * 100;
     var cells = '<td class="name title"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
       '<td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
-      '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">' + esc(v.out) + '</td>';
+      '<td class="r" data-label="' + L("Tokens Out", "输出 token") + '">' + esc(v.out) + '</td>';
     if (v.media) {
       cells = '<td class="name title"><i class="sw" style="background:' + mi.color + '"></i>' + esc(mi.name) + '</td>' +
         '<td class="r" data-label="' + L("Jobs", "任务数") + '">' + fmtInt(v.count) + ' <small>' + (share < 1 ? "<1" : Math.round(share)) + '%</small></td>' +
-        '<td class="r" data-label="' + L("Tokens out", "输出 token") + '">—</td>' +
-        '<td class="r" data-label="' + L("Typical job", "任务耗时（中位）") + '">' + esc(v.jobP50 || "—") + ' <small>' + L("per job", "每个任务") + '</small></td>' +
+        '<td class="r" data-label="' + L("Tokens Out", "输出 token") + '">—</td>' +
+        '<td class="r" data-label="' + L("Typical Job", "任务耗时（中位）") + '">' + esc(v.jobP50 || "—") + ' <small>' + L("per job", "每个任务") + '</small></td>' +
         '<td class="muted span" colspan="3">' + L("media job: counted per job", "媒体任务：按任务计") + '</td>';
     } else if (p) {
-      cells += '<td class="r" data-label="' + L("Typical answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
-        '<td class="r" data-label="' + L("First word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
-        '<td data-label="' + L("Writing speed", "生成速度") + '"><div class="speed" data-tip="' +
+      cells += '<td class="r" data-label="' + L("Typical Answer", "回复耗时（中位）") + '">' + fmtDur(p.dur[0]) + ' <small>' + L("slowest 5%: ", "最慢的 5%：") + fmtDur(p.dur[1]) + '</small></td>' +
+        '<td class="r" data-label="' + L("First Word", "首字时间") + '">' + fmtDur(p.ttft[0]) + '</td>' +
+        '<td data-label="' + L("Writing Speed", "生成速度") + '"><div class="speed" data-tip="' +
           esc(mi.name + "|" + L("Typical " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · fastest 5% above " + Math.round(p.decode[1]) + " tok/s" : "") + " · dial 0–" + gaugeMax,
                                "典型 " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · 最快的 5% 超过 " + Math.round(p.decode[1]) + " tok/s" : "") + " · 刻度 0–" + gaugeMax)) + '">' +
           gauge(p.decode[0], gaugeMax, mi.color, L(Math.round(p.decode[0]) + " tokens per second, on a 0 to " + gaugeMax + " scale",
                                                   "每秒 " + Math.round(p.decode[0]) + " 个 token，刻度 0 到 " + gaugeMax)) +
           '<div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
-        '<td data-label="' + L("Prompt reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%;background:' + mi.color + '"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
+        '<td data-label="' + L("Prompt Reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%;background:' + mi.color + '"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
     } else {
       cells += '<td class="muted span" colspan="4">' + (k === RETIRED
         ? L("removed from the host; speed is shown for current models only", "已从主机移除；只显示现有模型的速度")
@@ -495,21 +496,21 @@ function render(d, mount) {
       "聊天请求和图像、视频、3D、ComfyUI 任务在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
     segmented(segs, true) + legend(segs) +
     '<div class="spacer"></div><table class="rt"><thead><tr>' +
-    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens out", "输出 token") + '</th><th class="r">' + L("Typical answer", "回复耗时（中位）") + '</th><th class="r">' + L("First word", "首字时间") + '</th><th>' + L("Writing speed", "生成速度") + '</th><th>' + L("Prompt reuse", "提示词复用") + '</th>' +
+    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens Out", "输出 token") + '</th><th class="r">' + L("Typical Answer", "回复耗时（中位）") + '</th><th class="r">' + L("First Word", "首字时间") + '</th><th>' + L("Writing Speed", "生成速度") + '</th><th>' + L("Prompt Reuse", "提示词复用") + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<div class="foot"><b style="color:var(--text2)">' + L("First word", "首字时间") + '</b>' +
+    '<div class="foot"><b style="color:var(--text2)">' + L("First Word", "首字时间") + '</b>' +
       L(": how long until the answer starts. ", "：回复开始前要等多久。") +
-      '<b style="color:var(--text2)">' + L("Writing speed", "生成速度") + '</b>' +
+      '<b style="color:var(--text2)">' + L("Writing Speed", "生成速度") + '</b>' +
       L(": typical tokens per second once it starts. ", "：开始后每秒生成的 token 数（中位数）。") +
-      '<b style="color:var(--text2)">' + L("Prompt reuse", "提示词复用") + '</b>' +
+      '<b style="color:var(--text2)">' + L("Prompt Reuse", "提示词复用") + '</b>' +
       L(": the share of each prompt already cached, so not read again. ", "：每条提示词中已有缓存、无需重读的比例。") +
       L("Speeds come from the model servers’ logs, request counts from the router.", "速度来自各模型服务器的日志，请求数来自路由器。") + '</div></div>';
 
   // ================= responsiveness =================
   var waitSegs = [
-    { name: L("Started straight away", "立即开始"), color: "#3987e5", value: instant, pct: instant / qTotal * 100 },
-    { name: L("Waited under 9 s", "等待不到 9 秒"), color: "#86b6ef", value: shortWait, pct: shortWait / qTotal * 100 },
-    { name: L("Waited 9 s or more", "等待 9 秒以上"), color: "#cde2fb", value: longWait, pct: longWait / qTotal * 100 }
+    { name: L("Started straight away", "立即开始"), color: "var(--wait-1)", value: instant, pct: instant / qTotal * 100 },
+    { name: L("Waited under 9 s", "等待不到 9 秒"), color: "var(--wait-2)", value: shortWait, pct: shortWait / qTotal * 100 },
+    { name: L("Waited 9 s or more", "等待 9 秒以上"), color: "var(--wait-3)", value: longWait, pct: longWait / qTotal * 100 }
   ].map(function (s) {
     s.tipBody = L(fmtInt(s.value) + " requests · " + s.pct.toFixed(1) + "%",
                   fmtInt(s.value) + " 个请求 · " + s.pct.toFixed(1) + "%");
@@ -521,7 +522,7 @@ function render(d, mount) {
   var dtotal = dvals.reduce(function (a, b) { return a + b; }, 0) || 1;
   // Each column split by whether the request started straight away (blue) or waited in line first
   // (white). Older stats.json files have no split: plain columns then.
-  var DUR_QUICK = "#3987e5", DUR_WAITED = "#e6ebf5";
+  var DUR_QUICK = "var(--series)", DUR_WAITED = "var(--dur-waited)";   // light and dark steps in app.css
   var split = !!(dur.quick && dur.waited && dur.quick.length === dvals.length);
   var durBy = dur.byModel, durKeys = {};
   var durItems = dvals.map(function (v, i) {
@@ -555,7 +556,7 @@ function render(d, mount) {
   dvals.forEach(function (v, i) { if (+dlabs[i] < 10) under10 += v; });
 
   html += '<div class="twocol">' +
-    '<div class="card"><header><h2>' + L("Waiting in line", "排队等待") + '</h2><div class="lede">' +
+    '<div class="card"><header><h2>' + L("Waiting in Line", "排队等待") + '</h2><div class="lede">' +
       L("How long a request waited before the host started on it", "请求在主机开始处理前等了多久") + '</div></header>' +
       '<div class="bigstat">' + pctInstant.toFixed(0) + '%<small>' + L("started straight away", "立即开始") + '</small></div><div class="spacer"></div>' +
       segmented(waitSegs, false) + legend(waitSegs) +
@@ -565,14 +566,14 @@ function render(d, mount) {
       '<div class="foot" style="margin-top:1rem">' +
       L("Requests are served in order. One waits when its model is still loading or memory has to be freed first. The longest waits are mostly for a model to load.",
         "请求按顺序处理。如果所需模型还在加载，或者要先腾出内存，请求就要等。等得最久的大多是在等模型加载。") + '</div></div>' +
-    '<div class="card"><header><h2>' + L("How long answers take", "回复需要多久") + '</h2><div class="lede">' +
+    '<div class="card"><header><h2>' + L("How Long Answers Take", "回复需要多久") + '</h2><div class="lede">' +
       (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")
              : L("Time for the model to finish one request · ", "模型完成一个请求所需的时间 · ")) +
       Math.round(under10 / dtotal * 100) + L("% finish within 10 s", "% 在 10 秒内完成") + '</div></header>' +
       columns(durItems, { aria: L("Distribution of request durations", "请求时长分布") + (durBy ? L(", split by model", "，按模型拆分") : split ? L(", split by whether the request had to wait", "，按是否需要排队拆分") : ""), every: 5 }) +
       durLegend +
-      '<details><summary>' + L("Table view", "表格视图") + '</summary><table><thead><tr><th>' + L("Duration", "时长") + '</th><th class="r">' + L("Requests", "请求数") + '</th>' +
-      (split ? '<th class="r">' + L("Started straight away", "立即开始") + '</th><th class="r">' + L("Waited first", "先排队") + '</th>' : '') + '</tr></thead><tbody>' +
+      '<details><summary>' + L("Table View", "表格视图") + '</summary><table><thead><tr><th>' + L("Duration", "时长") + '</th><th class="r">' + L("Requests", "请求数") + '</th>' +
+      (split ? '<th class="r">' + L("Started straight away", "立即开始") + '</th><th class="r">' + L("Waited First", "先排队") + '</th>' : '') + '</tr></thead><tbody>' +
       durItems.map(function (x, i) {
         return '<tr><td>' + esc(x.label) + '</td><td class="r">' + fmtInt(x.value) + '</td>' +
           (split ? '<td class="r">' + fmtInt(dur.quick[i]) + '</td><td class="r">' + fmtInt(dur.waited[i]) + '</td>' : '') + '</tr>';
@@ -596,21 +597,21 @@ function render(d, mount) {
       return (a === RETIRED) - (b === RETIRED) || cx.models[b].n - cx.models[a].n;
     });
     var tk = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); };
-    html += '<div class="card"><header><h2>' + L("How much each request carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
+    html += '<div class="card"><header><h2>' + L("How Much Each Request Carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
         L("Size of the conversation sent with each request (tokens), since ", "每个请求随附的对话长度（token），统计自 ") +
         esc(cx.since) + ' · ' + fmtInt(cx.count) + L(" requests", " 个请求") + '</div></header>' +
       columns(cxItems, { aria: L("Requests by prompt size", "各提示词长度的请求数"), every: 1 }) + stackLegend(cxKeys, order) +
       '<div class="facts"><span>' + L("Model had to load ", "模型需要加载 ") + '<b>' + fmtInt(cx.coldStarts) + '</b>' + L(" times", " 次") + '</span><span>' +
       L("Other models stopped to make room ", "为腾出空间而停掉其他模型 ") + '<b>' + fmtInt(cx.evictions) + '</b>' + L(" times", " 次") +
       '</span><span>' + L("Requests with images ", "带图片的请求 ") + '<b>' + fmtInt(cx.withImages) + '</b>' + L("", " 个") + '</span></div>' +
-      '<details open><summary>' + L("By model", "按模型") + '</summary><table class="rt"><thead><tr><th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Typical", "典型值") + '</th>' +
-      '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th><th class="r">' + L("Near limit", "接近上限") + '</th><th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
+      '<details open><summary>' + L("By Model", "按模型") + '</summary><table class="rt"><thead><tr><th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Typical", "典型值") + '</th>' +
+      '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th><th class="r">' + L("Near Limit", "接近上限") + '</th><th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
       cxNames.map(function (m) {
         var x = cx.models[m], mi = modelInfo(m);
         return '<tr><td class="name title">' + esc(MODELS[m] || m === RETIRED ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
           '</td><td class="r" data-label="' + L("Typical", "典型值") + '">' + tk(x.p50) + '</td><td class="r" data-label="' + L("Largest 5%", "最大的 5%") + '">' + tk(x.p95) +
           '</td><td class="r" data-label="' + L("Largest", "最大值") + '">' + tk(x.max) + '</td><td class="r" data-label="' + L("Limit", "上限") + '">' + (x.limit == null ? "—" : tk(x.limit)) +
-          '</td><td class="r" data-label="' + L("Near limit", "接近上限") + '">' + (x.over80 == null ? "—" : fmtInt(x.over80)) +
+          '</td><td class="r" data-label="' + L("Near Limit", "接近上限") + '">' + (x.over80 == null ? "—" : fmtInt(x.over80)) +
           '</td><td class="r" data-label="' + L("Reused from cache", "缓存复用") + '">' + (x.cachePct == null ? "—" : x.cachePct + "%") + '</td></tr>';
       }).join("") + '</tbody></table></details>' +
       '<div class="foot" style="margin-top:1rem">' +
@@ -664,7 +665,7 @@ function render(d, mount) {
     var sm = hs.summary;
     // one chart per row: ~160 hourly columns need the full width to stay visible
     html += '<div>' +
-      '<div class="card"><header><h2>' + L("Memory in use", "内存占用") + '</h2><div class="lede">' +
+      '<div class="card"><header><h2>' + L("Memory in Use", "内存占用") + '</h2><div class="lede">' +
         L("Peak GB each hour, out of ", "每小时的内存占用峰值（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) +
         (hs.memParts ? L(" · coloured by the models and jobs loaded at the peak", " · 按峰值时加载的模型和任务着色") : "") + '</div></header>' +
         columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2 }) + hostLegend(hs.memParts) +
@@ -672,7 +673,7 @@ function render(d, mount) {
         L("95% of the time under ", "95% 的时间低于 ") + '<b>' + sm.memUsedP95 +
         ' GB</b></span><span>' + L("Swap peak ", "交换空间峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +
         L("Memory-pressure warnings ", "内存压力告警 ") + '<b>' + fmtInt(sm.pressureSamples) + '</b></span></div></div>' +
-      '<div class="card"><header><h2>' + L("GPU busy", "GPU 占用") + '</h2><div class="lede">' +
+      '<div class="card"><header><h2>' + L("GPU Busy", "GPU 占用") + '</h2><div class="lede">' +
         L("Average % each hour, shared among what was running · busy with a request ", "每小时平均占用率，按当时运行的任务分摊 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
         columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) + hostLegend(hs.gpuParts) +
         '<div class="facts"><span>' + L("Router reservation peak ", "路由器预留峰值 ") + '<b>' + sm.reservedMax +
