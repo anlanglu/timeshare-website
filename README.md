@@ -7,7 +7,7 @@ lives in `~/repos/mtplx-host`.
 ## Files
 
 - `index.html` — the status page: six tabs (Live Status, Usage Stats, Client
-  Setup, How it works, Images/video/3D, Privacy &amp; security) in one document. Polls `status.json` every 30 s; the Usage tab is
+  Setup, How It Works, Media Tools, Privacy & Security) in one document. Polls `status.json` every 30 s; the Usage tab is
   rendered in place (no iframe) and loads `stats.json` the first time it is
   opened. The chosen tab is kept in the URL hash (`#usage`, `#setup`, `#how`, `#media`, `#privacy`).
 - `i18n.js` — the EN/中文 language toggle (loaded first on every page). See
@@ -41,8 +41,8 @@ lives in `~/repos/mtplx-host`.
   talk to the models your key allows, chats saved in that browser (and on the person's
   own home base, if they connect one).
   Look (2026-12-12): Apple's Human Interface Guidelines and Style Guide. `chat.css` sets its
-  own colours (Apple's neutral system colours, light and dark by the device's setting; the
-  other tabs keep `app.css`'s navy), glass only on the top bar and message field (the chat
+  own colours (Apple's neutral system colours, light and dark by the device's setting; `app.css`
+  has the same ones for the other tabs), glass only on the top bar and message field (the chat
   scrolls under them: `chat.js` keeps `--head-h`/`--comp-h` set to their heights), capsule
   controls, switches, and Settings as a sheet of grouped rows. On phones the chat list is its
   own screen and a chat slides in over it (Back); swipe a chat left for Pin, Rename and
