@@ -52,6 +52,11 @@ lives in `~/repos/mtplx-host`.
   Long conversations are compacted in the background: the page starts a summary job on
   the host (`POST /v1/chat/jobs`), never waits for it, and then sends the summary plus
   the newest messages. The full chat stays in the browser.
+  Several tabs share one stored chat list: each save merges what another tab stored, and
+  deleted chats are remembered (`mtplx.chat.gone.<tag>`) so a merge never brings one back. A
+  plain reply that was being written when the page closed is saved as it streams and, if this
+  device started it, picked up again at the next start by its resume id. Memory and schedule
+  tags count only outside code, at the start of a line or the end of the reply.
   Memory and the home base (both opt-in, in Settings): a short profile and project notes,
   kept in the browser or on the person's own home base (`mtplx-assist.py` in the client
   repo; how-to in its `MEMORY_AND_SCHEDULES.md`). A chat's memory is rendered once when it

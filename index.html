@@ -175,9 +175,8 @@
     </div>
 
     <div class="card">
-      <header><h2><span class="step">3</span><span data-en="Paste your key, copy the command" data-zh="粘贴密钥，复制命令">Paste your key, copy the command</span></h2></header>
-      <p><span data-lang="en">The commands below fill in your key as you type. Nothing is sent anywhere: they are built in your browser.</span><span data-lang="zh">输入密钥后，下面的命令会自动填好。不会发送到任何地方，命令完全在你的浏览器里生成。</span></p>
-      <input id="key-input" placeholder="Paste your mtr_… key here" data-en-ph="Paste your mtr_… key here" data-zh-ph="在这里粘贴你的 mtr_… 密钥" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
+      <header><h2><span class="step">3</span><span data-en="Copy the command; it asks for your key" data-zh="复制命令；它会询问你的密钥">Copy the command; it asks for your key</span></h2></header>
+      <p><span data-lang="en">Run the command below. When the installer asks for your key, paste it there: it is not shown as you paste, and it stays out of your terminal's history and out of what other accounts on the computer can see.</span><span data-lang="zh">运行下面的命令。安装脚本询问密钥时，把它粘贴进去：粘贴时不会显示，也不会留在终端的历史记录里，电脑上的其他账户也看不到。</span></p>
     </div>
     <div class="twocol even">
       <div class="card">
@@ -231,7 +230,8 @@ chmod +x mtplx-client-install.sh
     <div class="twocol even">
       <div class="card">
         <div class="label" data-en="Claude Code" data-zh="Claude Code">Claude Code</div>
-        <p><span data-lang="en">In a terminal (it uses the key you pasted above):</span><span data-lang="zh">在终端里运行（会使用你在上面粘贴的密钥）：</span></p>
+        <p><span data-lang="en">Paste your key here to fill in the command (it is built in your browser and sent nowhere), then run it in a terminal:</span><span data-lang="zh">在这里粘贴你的密钥，命令会自动填好（完全在你的浏览器里生成，不会发送到任何地方），然后在终端里运行：</span></p>
+        <input id="key-input" placeholder="Paste your mtr_… key here" data-en-ph="Paste your mtr_… key here" data-zh-ph="在这里粘贴你的 mtr_… 密钥" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">
         <pre><code id="cmd-claude"></code></pre>
         <button class="btn small copy" data-target="cmd-claude" data-en="Copy" data-zh="复制">Copy</button>
       </div>
@@ -795,17 +795,14 @@ setInterval(refresh, 30000);
 function setupCmds() {
   var key = document.getElementById('key-input').value.trim();
   if (!/^mtr_[A-Za-z0-9_-]+$/.test(key)) key = 'mtr_XXXXXXX';
+  // the installers ask for the key themselves: it never goes on a command line (audit I6)
   document.getElementById('cmd-sh').textContent =
     'cd ~/Downloads   # or wherever the file is\n' +
     'chmod +x mtplx-client-install.sh\n' +
-    './mtplx-client-install.sh \\\n' +
-    '  --base https://mtplx-host.taild96075.ts.net \\\n' +
-    '  --key ' + key;
+    './mtplx-client-install.sh --base https://mtplx-host.taild96075.ts.net';
   document.getElementById('cmd-win').textContent =
     'cd $env:USERPROFILE\\Downloads\n' +
-    '.\\mtplx-client-install.ps1 `\n' +
-    '  -Base "https://mtplx-host.taild96075.ts.net" `\n' +
-    '  -Key "' + key + '"';
+    '.\\mtplx-client-install.ps1 -Base "https://mtplx-host.taild96075.ts.net"';
   document.getElementById('cmd-claude').textContent =
     'claude mcp add --transport http --scope user mtplx-tasks \\\n' +
     '  https://mtplx-host.taild96075.ts.net/tasks/mcp \\\n' +

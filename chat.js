@@ -277,15 +277,21 @@ window.addEventListener("storage", function (e) {
 });
 function saveLocal() {
   if (mergeStored()) setTimeout(renderAll, 0);
-  var data = function () { return (S.wrote = JSON.stringify(S.convs.map(storedConv))); };
-  try { localStorage.setItem(convKey(), data()); return; } catch (e) { S.wrote = null; /* quota: drop pictures */ }
-  var dropped = 0;
-  S.convs.slice().sort(function (a, b) { return a.updated - b.updated; }).forEach(function (c) {
-    if (c !== S.cur) dropped += stripImages(c);
-  });
+  // Storage full: pictures leave only the copy kept here (storedConv makes new message objects),
+  // never the chats in memory, which the home base copy is made from (audit W8)
+  var strip = 0, dropped = 0;
+  var data = function () {
+    return (S.wrote = JSON.stringify(S.convs.map(function (c) {
+      var o = storedConv(c);
+      if (strip === 2 || (strip === 1 && c !== S.cur)) dropped += stripImages(o);
+      return o;
+    })));
+  };
+  try { localStorage.setItem(convKey(), data()); return; } catch (e) { S.wrote = null; }
+  strip = 1;
   try { localStorage.setItem(convKey(), data()); } catch (e) {
-    if (S.cur) dropped += stripImages(S.cur);
-    try { localStorage.setItem(convKey(), data()); } catch (e2) { toast(L("This browser's storage is full: delete some chats.", "这个浏览器的存储空间已满，请删除一些对话。")); return; }
+    S.wrote = null; strip = 2; dropped = 0;
+    try { localStorage.setItem(convKey(), data()); } catch (e2) { S.wrote = null; toast(L("This browser's storage is full: delete some chats.", "这个浏览器的存储空间已满，请删除一些对话。")); return; }
   }
   if (dropped) toast(L("Storage was full: pictures in older chats were removed from this browser.", "存储空间已满：较早对话里的图片已从这个浏览器中移除。"));
 }
@@ -416,13 +422,48 @@ function MEM_HOWTO() {
 
 // Saving from a reply: the tags, applied once, shown with Undo.
 var MEM_TAG = /<(remember|forget)(?:\s+note\s*=\s*["“]([^"”]*)["”])?\s*>([\s\S]*?)<\/\1\s*>/gi;
+// A tag counts only outside code, and only at the start of a line or at the very end of the reply
+// (nothing after it but other tags): a reply that explains the tags, or shows one in an example,
+// keeps its text and saves nothing (audit 2026-12-11, W2).
+var ANY_TAGS_RE = /^(?:\s*<(remember|forget|schedule|unschedule)\b[^>]*>[\s\S]*?<\/\1\s*>)*\s*$/i;
+function codeRanges(s) {
+  var r = [], re = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g, m;
+  while ((m = re.exec(s))) r.push([m.index, m.index + m[0].length]);
+  return r;
+}
+function tagAt(s, i, code) {
+  var j = i - 1;
+  while (j >= 0 && (s[j] === " " || s[j] === "\t")) j--;
+  return (j < 0 || s[j] === "\n") && !code.some(function (x) { return i >= x[0] && i < x[1]; });
+}
+function tagCounts(s, i, len, code) {
+  return tagAt(s, i, code) || (!code.some(function (x) { return i >= x[0] && i < x[1]; }) &&
+                               ANY_TAGS_RE.test(s.slice(i + len)));
+}
+function realTags(s, tagRe) {
+  var out = [], code = codeRanges(s), re = new RegExp(tagRe.source, "gi"), m;
+  while ((m = re.exec(s))) if (tagCounts(s, m.index, m[0].length, code)) out.push(m);
+  return out;
+}
 function memStrip(s, live) {
   // what the person sees: the reply without its memory tags (or one still being written)
   s = String(s || "");
-  var had = false;
-  s = s.replace(MEM_TAG, function () { had = true; return ""; });
-  s = s.replace(SCHED_TAG, function () { had = true; return ""; });
-  var open = s.search(/<(remember|forget)\b/i);
+  var had = false, src = s, code = codeRanges(src);
+  var drop = function (m) {
+    var off = arguments[arguments.length - 2];
+    if (!tagCounts(src, off, m.length, code)) return m;
+    had = true; return "";
+  };
+  s = s.replace(MEM_TAG, drop);
+  src = s; code = codeRanges(src);
+  s = s.replace(SCHED_TAG, drop);
+  code = codeRanges(s);
+  // an unfinished tag: one that starts a line, or any while the reply is still being written
+  var re = /<(remember|forget)\b/gi, mm, open = -1;
+  while ((mm = re.exec(s))) {
+    var inCode = code.some(function (x) { return mm.index >= x[0] && mm.index < x[1]; });
+    if (!inCode && (tagAt(s, mm.index, code) || live)) { open = mm.index; break; }
+  }
   if (open >= 0) { s = s.slice(0, open); had = true; }
   if (live) {
     var lt = s.lastIndexOf("<"), tail = lt >= 0 ? s.slice(lt + 1).toLowerCase() : null;
@@ -493,8 +534,9 @@ async function memForgetFact(match, note) {
 async function memApply(conv, msg) {
   // once, when a reply has finished on this device
   if (msg.memOps || !conv.memory || !conv.memory.save || !memoryOn()) return;
-  var ops = [], saves = 0, forgets = 0, re = new RegExp(MEM_TAG.source, "gi"), t;
-  while ((t = re.exec(msg.content || ""))) {
+  var ops = [], saves = 0, forgets = 0, tags = realTags(msg.content || "", MEM_TAG), t;
+  for (var ti = 0; ti < tags.length; ti++) {
+    t = tags[ti];
     var op = t[1].toLowerCase(), text = t[3].replace(/\s+/g, " ").trim(),
         note = (t[2] || "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (op === "remember" && text && saves++ < 2) ops.push({op: op, text: text, note: note});
@@ -838,9 +880,10 @@ function post(path, body, keepalive) {
 
 async function loadModels() {
   var r = await fetch(API + "/v1/models", {headers: authHeaders()});
-  if (r.status === 401 && await keyReplaced(r)) throw bErr("This key was replaced with a new one. Sign in with your new key.",
-                                                          "这个密钥已被换成新的。请用新密钥登录。");
-  if (r.status === 401 || r.status === 403) throw bErr("That key was not accepted.", "密钥没有被接受。");
+  var refused = function (e) { e.refused = true; return e; };   // only these forget the stored key (W7)
+  if (r.status === 401 && await keyReplaced(r)) throw refused(bErr("This key was replaced with a new one. Sign in with your new key.",
+                                                                  "这个密钥已被换成新的。请用新密钥登录。"));
+  if (r.status === 401 || r.status === 403) throw refused(bErr("That key was not accepted.", "密钥没有被接受。"));
   if (!r.ok) throw bErr("The host answered " + r.status + ". Try again in a moment.",
                        "主机返回了 " + r.status + "。稍后再试。");
   var mine = (await r.json()).data || [];
@@ -1564,13 +1607,21 @@ function endReply(conv, msg, status, error) {
   saveConvs();
   if (conv === S.cur) { paint(msg); setBusyUI(); }
   renderList();
-  if (status === "done") {
+  if (status === "done" && (!msg.by || msg.by === S.device)) {
+    // another device following this reply only watches it (audit W6: both applied the tags)
     memApply(conv, msg).catch(function () {});
     schedPropose(conv, msg);
     setTimeout(function () { maybeCompact(conv); }, 0);
   }
 }
 
+function sleepOr(ms, signal) {
+  // a wait that Stop ends at once
+  return new Promise(function (resolve) {
+    var t = setTimeout(resolve, ms);
+    if (signal) signal.addEventListener("abort", function () { clearTimeout(t); resolve(); }, {once: true});
+  });
+}
 async function runReply(conv, msg) {
   var model = S.byId[conv.model] || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
@@ -1586,10 +1637,18 @@ async function runReply(conv, msg) {
   var url = API + (model.prefix ? "/" + model.prefix : "") + "/v1/chat/completions";
   msg.status = "waiting"; msg.started = Date.now();
   var drops = 0, busyWaits = 0;
-  var ticker = setInterval(function () { if (msg.status === "waiting" || !msg.content) paint(msg); }, 1000);
+  var lastSaved = Date.now();
+  var ticker = setInterval(function () {
+    if (msg.status === "waiting" || !msg.content) paint(msg);
+    // the text so far, every few seconds: a reload or iOS closing the tab keeps it (audit W4)
+    if (msg.content && Date.now() - lastSaved > 5000) { lastSaved = Date.now(); saveLocal(); }
+  }, 1000);
   try {
+    var ctrl = null;
     for (;;) {
-      var ctrl = new AbortController();
+      // Stop pressed while waiting to retry: it aborted the last attempt's controller (audit W5)
+      if (ctrl && ctrl.signal.aborted) return endReply(conv, msg, "stopped");
+      ctrl = new AbortController();
       S.busy = {conv: conv, msg: msg, ctrl: ctrl};
       if (conv === S.cur) setBusyUI();
       msg.content = ""; msg.reasoning = ""; msg.contentAt = 0;   // a reattached reply is replayed from the start
@@ -1598,7 +1657,7 @@ async function runReply(conv, msg) {
         resp = await fetch(url, {method: "POST", headers: headers, body: body, signal: ctrl.signal});
       } catch (e) {
         if (ctrl.signal.aborted) return endReply(conv, msg, "stopped");
-        if (drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleep(Math.min(15000, 1000 * Math.pow(2, drops))); continue; }
+        if (drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleepOr(Math.min(15000, 1000 * Math.pow(2, drops)), ctrl.signal); continue; }
         return endReply(conv, msg, "error", L("Could not reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
       }
       if (resp.status === 401) {
@@ -1607,7 +1666,7 @@ async function runReply(conv, msg) {
       }
       if ((resp.status === 503 || resp.status === 429) && busyWaits++ < 8) {
         msg.note = (await errText(resp)) || L("The host is busy or loading the model; waiting…", "主机正忙或正在加载模型，请稍候…");
-        paint(msg); await sleep(Math.min(30000, 4000 * busyWaits)); continue;
+        paint(msg); await sleepOr(Math.min(30000, 4000 * busyWaits), ctrl.signal); continue;
       }
       if (!resp.ok) return endReply(conv, msg, "error", (await errText(resp)) || L("The host answered " + resp.status + ".", "主机返回了 " + resp.status + "。"));
       try {
@@ -1616,7 +1675,7 @@ async function runReply(conv, msg) {
       } catch (e) {
         if (ctrl.signal.aborted) return endReply(conv, msg, "stopped");
         if (e instanceof HostError) return endReply(conv, msg, "error", e.message);
-        if (resumable && drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleep(Math.min(15000, 1000 * Math.pow(2, drops))); continue; }
+        if (resumable && drops++ < RETRIES) { msg.note = L("Connection lost, reconnecting…", "连接断开，正在重连…"); paint(msg); await sleepOr(Math.min(15000, 1000 * Math.pow(2, drops)), ctrl.signal); continue; }
         return endReply(conv, msg, msg.content ? "interrupted" : "error",
                         msg.content ? "" : L("The connection dropped. Press Retry.", "连接断开了，请点“重试”。"));
       }
@@ -1766,9 +1825,15 @@ function stop() {
   b.ctrl.abort();
   if (b.agent) {
     if (b.msg.agent && b.msg.agent.id) {
-      fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(b.msg.agent.id),
-            {method: "DELETE", headers: authHeaders()}).catch(function () {});
-      endReply(b.conv, b.msg, "stopped");
+      if (!b.msg.by || b.msg.by === S.device) {
+        fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(b.msg.agent.id),
+              {method: "DELETE", headers: authHeaders()}).catch(function () {});
+        endReply(b.conv, b.msg, "stopped");
+      } else {
+        // following another device's task: stop watching, never cancel its work (audit W6)
+        b.msg.status = "interrupted"; S.busy = null;
+        if (b.conv === S.cur) { paint(b.msg); setBusyUI(); }
+      }
     }
     return;
   }
@@ -1795,7 +1860,7 @@ function send() {
   // went, or it learned to send results to a chat
   if (!conv.sched || conv.sched.home !== !!S.home.url || conv.sched.v !== 2) conv.sched = schedSnapshot(conv);
   conv.messages.push({id: uid(), role: "user", content: text, images: S.images.slice()});
-  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting", by: S.device,
              kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
   // another of this person's devices can follow this reply while it is written
@@ -1812,7 +1877,7 @@ function retry(id) {
   var i = conv.messages.findIndex(function (m) { return m.id === id; });
   if (i < 0 || i !== conv.messages.length - 1) { toast(L("Only the last reply can be retried.", "只有最后一条回复可以重试。")); return; }
   conv.messages.splice(i, 1);
-  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting",
+  var msg = {id: uid(), role: "assistant", content: "", reasoning: "", status: "waiting", by: S.device,
              kind: toolsOn() ? "agent" : "chat"};
   conv.messages.push(msg);
   conv.live = {msg: msg.id, device: S.device, started: Date.now(), resume: "web-" + msg.id};
@@ -1895,10 +1960,35 @@ async function start(key) {
   renderAll();
   pollStatus();
   resumeAgent();
+  resumeChat();
   S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
   pushOpenPending();                     // opened from a notification, for a chat already here
   // memory and the home base load after the page is up, and never hold up sign-in
   if (S.home.url) homeConnect(S.home.url); else memLoad();
+}
+function resumeChat() {
+  // A plain reply this device was writing when the page closed (a reload, iOS discarding the tab):
+  // reattach to it on the host by its resume id, which replays it from the start; older or not
+  // resumable ones are just marked as not being written, so other devices stop waiting for them
+  // (audit 2026-12-11, W4).
+  if (S.busy) return;
+  var now = Date.now(), best = null;
+  S.convs.forEach(function (c) {
+    var l = c.live, m = l && c.messages[c.messages.length - 1];
+    if (!l || l.device !== S.device || !m || m.id !== l.msg || m.kind === "agent") return;
+    if (m.status === "interrupted" && S.settings.resume && now - (l.started || 0) < 2 * 3600000) {
+      if (!best || (l.started || 0) > (best.conv.live.started || 0)) best = {conv: c, msg: m};
+    }
+  });
+  S.convs.forEach(function (c) {
+    var m = c.messages[c.messages.length - 1];
+    if (c.live && c.live.device === S.device && (!best || c !== best.conv) && !(m && m.kind === "agent")) c.live = null;
+  });
+  saveConvs();
+  if (best) {
+    best.msg.status = "waiting"; best.msg.error = "";
+    runReply(best.conv, best.msg);
+  }
 }
 function resumeAgent() {
   // an agent reply that was still running when the page closed: pick it up again
@@ -2162,7 +2252,9 @@ async function connCall(method, path, body) {
   return {ok: r.ok, data: d};
 }
 function openSignin(w, d, name) {
-  if (w) w.location.href = d.url; else window.open(d.url, "_blank");
+  // the service's sign-in page gets no handle on this tab (audit W10: it could redirect it)
+  if (w) { try { w.opener = null; } catch (e) {} w.location.href = d.url; }
+  else window.open(d.url, "_blank", "noopener");
   if (d.paste) { S.pasting = d.id; S.pastingName = name || d.id; }
   toast(d.paste ? L("Sign in on the page that opened, then paste the address it ends on here.",
                     "请在新打开的页面上登录，然后把最终跳转到的地址粘贴到这里。")
@@ -2385,8 +2477,11 @@ async function browserDecide(ok) {
   catch (e) { toast(homeErrText(e)); await browserLoad(); return; }
   renderBrowser();
   if (!ok) { toast(L("Declined. The agent will not click it.", "已拒绝。智能体不会点击它。")); return; }
-  // tell the agent in the chat it was approved, if that chat can take a message now
-  if (S.cur && !S.busy && toolsOn()) {
+  // tell the agent in the chat it was approved: only the chat whose agent asked, and never over a
+  // draft or attached pictures (audit W9: it went into whichever chat was open)
+  var last = S.cur && S.cur.messages[S.cur.messages.length - 1];
+  var asked = last && last.role === "assistant" && last.kind === "agent" && String(last.content || "").indexOf(p.button) >= 0;
+  if (asked && !S.busy && toolsOn() && !$("#input").value.trim() && !S.images.length) {
     $("#input").value = L("I approved “" + p.button + "” on " + p.host + ". Go ahead.",
                           "我已同意在 " + p.host + " 上点击“" + p.button + "”。请继续。");
     send();
@@ -3606,8 +3701,9 @@ MtplxI18n.onChange(function () {
   catch (e) {
     console.error("sign-in failed:", e);
     S.key = "";
-    // keep a remembered key when the host was only unreachable; forget it otherwise
-    if (!(e instanceof TypeError)) {
+    // forget the remembered key only when the host refused it: an outage, a 502 or a page error
+    // keeps it (a key made with Request one may be nowhere else: audit W7)
+    if (e && e.refused) {
       try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch (e2) {}
     }
     var m = signinFailure(e);
