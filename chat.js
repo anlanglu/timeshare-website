@@ -1129,9 +1129,15 @@ function toolLi(x) {
   return '<li' + (x.status === "error" ? ' class="bad"' : "") + '><span class="tool-name">' + esc(x.tool || "?") +
     "</span> " + esc(x.input || "") + "</li>";
 }
+function madeFiles(m) {
+  // the files this reply made or changed: not the ones carried over from earlier replies, nor the
+  // person's own attachments (the host marks those new: false; older results have no mark)
+  return (m.agent && m.agent.files || []).filter(function (f) { return f.new !== false; });
+}
 function filesHTML(m) {
-  var id = m.agent.id;
-  return '<div class="files">' + m.agent.files.map(function (f) {
+  var id = m.agent.id, shown = madeFiles(m);
+  if (!shown.length) return "";
+  return '<div class="files">' + shown.map(function (f) {
     var k = id + "|" + f.path, attrs = ' data-task="' + esc(id) + '" data-path="' + esc(f.path) + '"';
     if (/\.(png|jpe?g|webp|gif)$/i.test(f.path)) {
       var b = S.blobs[k];
@@ -1640,9 +1646,10 @@ function agentTask(conv, msg, files) {
   conv.messages.slice(Math.min(boundary(conv) + 1, idx - 1), idx - 1).forEach(function (m) {
     if (m.role === "user") lines.push(L("[person]\n", "[用户]\n") + (userText(m) || L("(sent pictures)", "（发送了图片）")));
     else if (m.content && m.status !== "error") {
-      var made = m.agent && m.agent.files && m.agent.files.length ?
-        L("\n(files you made: " + m.agent.files.map(function (f) { return f.path; }).join(", ") + ")",
-          "\n（你生成的文件：" + m.agent.files.map(function (f) { return f.path; }).join("、") + "）") : "";
+      var mine = madeFiles(m);
+      var made = mine.length ?
+        L("\n(files you made: " + mine.map(function (f) { return f.path; }).join(", ") + ")",
+          "\n（你生成的文件：" + mine.map(function (f) { return f.path; }).join("、") + "）") : "";
       lines.push(L("[assistant: you, earlier]\n", "[助手（你之前的回复）]\n") + cleanReply(m.content).replace(SCHED_TAG, "").trim() + made + schedNote(m));
     }
   });
