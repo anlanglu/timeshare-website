@@ -316,17 +316,19 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
   font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
 }
 .tools-btn[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-soft); }
+/* Send sits inside the field with the same 4px gap on every side: one line of text is exactly as
+   tall as the button (2rem), so the two grow together with the text size */
 .field {
-  flex: 1; min-width: 0; display: flex; align-items: flex-end; background: var(--field); border-radius: 20px;
-  box-shadow: inset 0 0 0 0.5px var(--line); padding: 3px;
+  flex: 1; min-width: 0; display: flex; align-items: flex-end; background: var(--field); border-radius: calc(1rem + 4px);
+  box-shadow: inset 0 0 0 0.5px var(--line); padding: 4px;
 }
 .field:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
 .field textarea {
   flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: var(--text);
-  font: inherit; font-size: max(16px, 1rem); line-height: 1.35; padding: 0.42rem 0.5rem 0.42rem 0.75rem; max-height: 40vh;
+  font: inherit; font-size: max(16px, 1rem); line-height: 1.35; padding: 0.325rem 0.5rem 0.325rem 0.75rem; max-height: 40vh;
 }
 .send {
-  flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; margin: 0 0 1px;
+  flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 0; padding: 0; margin: 0;
   display: grid; place-items: center; background: var(--accent-fill); color: #fff; cursor: pointer;
 }
 .send.stop { background: var(--text); color: var(--bg); }
