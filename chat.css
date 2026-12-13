@@ -531,7 +531,8 @@ body.in-everything .tool-row { display: none; }
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.in-opencode #model, body.in-opencode #model-state, body.in-opencode .tool-row { display: none; }
+body.in-opencode #model, body.in-opencode #model-state, body.in-opencode #tools, body.in-opencode #mem-chip,
+body.in-opencode #browser-chip { display: none !important; }
 .oc-tool { margin: 0.4rem 0; padding: 0.45rem 0.75rem; border-radius: 10px; background: var(--fill); font-size: 0.88rem; }
 .oc-tool summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-tool summary code { font-size: 0.82rem; }
@@ -543,6 +544,27 @@ body.in-opencode #model, body.in-opencode #model-state, body.in-opencode .tool-r
 .oc-perm-text { font-weight: 600; }
 .oc-perm pre { margin: 0.35rem 0 0.15rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--fill); white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; }
 .oc-loading { margin: 1rem 0; }
+.oc-new-row .conv-open .t { color: var(--accent-soft); }
+.oc-plus { color: var(--accent-soft); font-size: 1rem; }
+.oc-new { text-align: center; }
+.oc-new select { display: block; margin: 0.35rem auto 0.25rem; max-width: 100%; font: inherit; padding: 0.55rem 0.8rem; border-radius: 10px;
+  border: 0; background: var(--fill); color: var(--text); }
+.oc-new-label { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 1rem; }
+.empty.oc-new p.oc-new-dir { margin: 0.1rem 0 1.4rem; font-size: 0.8rem; overflow-wrap: anywhere; }
+.oc-earlier { text-align: center; margin: 0.25rem 0 0.75rem; }
+.oc-img { max-width: 14rem; max-height: 14rem; border-radius: 12px; background: var(--fill); min-width: 3rem; min-height: 3rem; display: block; }
+.oc-file { display: inline-block; margin: 0.15rem 0; }
+.oc-forms:empty { display: none; }
+.oc-form { margin: 0.6rem 0 1rem; padding: 0.8rem 0.95rem; border-radius: 14px; background: var(--accent-tint); }
+.oc-q { margin: 0.75rem 0 0.25rem; }
+.oc-q-head { font-weight: 600; }
+.oc-q-text { margin: 0.1rem 0 0.35rem; }
+.oc-opt { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0.1rem; cursor: pointer; }
+.oc-opt input { margin-top: 0.2rem; flex: none; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.oc-opt > span { display: flex; flex-direction: column; gap: 0.05rem; }
+.oc-other { width: 100%; margin-top: 0.35rem; font: inherit; padding: 0.55rem 0.75rem; border-radius: 10px; border: 0;
+  background: var(--field); color: var(--text); }
+.oc-form .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 
 /* the browser on the home base: what waits for the person's OK */
 .browser-box textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }

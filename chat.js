@@ -165,7 +165,7 @@ var MEM_PROFILE_MAX = 1600, MEM_NOTE_MAX = 4000, LIVE_STALE_MS = 30 * 60 * 1000;
 // memory never keeps these (the same rule as the OpenCode plugin and the home base)
 var SECRET = /mtr_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(password|passwd|passcode|pin)\s*[:=]/i;
 var S = {key: "", tag: "", hash: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
-         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "", oc: null, ocDetails: {},
+         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "", oc: null, ocDetails: {}, ocForm: {},
          mem: {profile: "", notes: [], ok: false, error: ""},
          home: {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0},
          settings: {resume: true, model: "", tools: true, minutes: 20, memory: false}};
@@ -1356,11 +1356,13 @@ function isLast(m) {
   return msgs.length > 0 && msgs[msgs.length - 1] === m;
 }
 function renderLog(keepScroll) {
+  renderOCForms();
   if (isOC(S.cur)) {                                    // an OpenCode session (see OpenCode on the home base)
     $("#empty").hidden = $("#empty-ev").hidden = true;
     var olog = $("#log"), oat = olog.scrollTop;
     $("#msgs").innerHTML = ocLogHTML(S.cur);
     olog.scrollTop = keepScroll ? oat : olog.scrollHeight;
+    ocLoadImages();
     return;
   }
   var msgs = S.cur ? S.cur.messages : [];
@@ -2658,8 +2660,10 @@ function renderComposer() {
     $("#oc-title .t").textContent = S.cur.title || L("OpenCode session", "OpenCode 会话");
     $("#oc-title .sub").textContent = (S.cur.project ? S.cur.project + " · " : "") + "OpenCode";
     $("#oc-perm").innerHTML = ocPermHTML(S.cur);
-    $("#input").placeholder = L("Message OpenCode", "给 OpenCode 发消息");
-    $("#hint").textContent = S.cur.busy ? L("Working. A message now steers it; Stop interrupts it.", "工作中。现在发消息会引导它；“停止”会中断它。")
+    $("#input").placeholder = ocFresh(S.cur) ? L("First message for OpenCode", "给 OpenCode 的第一条消息") : L("Message OpenCode", "给 OpenCode 发消息");
+    $("#hint").textContent = ocFresh(S.cur) ? L("Starts a new session in this project, in OpenCode on your home base.", "在家庭基地上的 OpenCode 里，用这个项目开始一个新会话。")
+      : (S.cur.forms || []).length ? L("OpenCode is asking you something: answer above.", "OpenCode 在问你问题：请在上面回答。")
+      : S.cur.busy ? L("Working. A message now steers it; Stop interrupts it.", "工作中。现在发消息会引导它；“停止”会中断它。")
       : L("Goes straight into this session in OpenCode on your home base.", "直接发进你家庭基地上 OpenCode 的这个会话。");
     return;
   }
@@ -2719,10 +2723,11 @@ document.addEventListener("click", async function (ev) {
 // ---------------------------------------------------------------- OpenCode on the home base
 //
 // The OpenCode sessions on the home base computer, under Everything in the list (Settings → Home Base →
-// OpenCode turns it on). Opening one shows it here, and what is typed goes straight into it, as in
-// OpenCode on that computer; its permission requests are answered with buttons. The page talks only
-// to the home base, which talks to OpenCode there (mtplx-assist.py, "OpenCode (home base)"). A
-// session is never saved in this browser: it lives in OpenCode.
+// OpenCode turns it on). Opening one shows it here, and what is typed (and pictures) goes straight into
+// it, as in OpenCode on that computer; its permission requests and its questions are answered here. A
+// new session starts in one of OpenCode's projects. The page talks only to the home base, which talks
+// to OpenCode there (mtplx-assist.py, "OpenCode (home base)"). A session is never saved in this
+// browser: it lives in OpenCode.
 
 var TERMINAL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
   'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/>' +
@@ -2731,7 +2736,9 @@ var OC_SHOWN = 8;                        // sessions listed before "Show All"
 function ocOK() { return homeOn() && (S.home.features || []).indexOf("opencode") >= 0; }
 function ocOn() { return !!(ocOK() && S.oc && S.oc.on && S.oc.running); }
 function isOC(c) { return !!(c && c.oc); }
+function ocFresh(c) { return !!(c && c.oc === "new"); }
 function ocListOpen() { try { return localStorage.getItem("mtplx.oc.open") !== "0"; } catch (e) { return true; } }
+function ocPath(sid, rest) { return "/api/opencode/sessions/" + encodeURIComponent(sid) + (rest || ""); }
 async function ocLoad() {
   if (!ocOK()) { S.oc = null; renderOC(); renderList(); return; }
   try {
@@ -2746,45 +2753,71 @@ function ocGroupHTML() {
   if (!ocOn()) return "";
   var all = S.oc.sessions || [], open = ocListOpen();
   var shown = S.oc.all ? all : all.slice(0, OC_SHOWN);
-  var waiting = all.filter(function (s) { return s.waiting; }).length;
+  var need = all.filter(function (s) { return s.waiting || s.asking; }).length;
   var head = '<button type="button" class="oc-head" aria-expanded="' + (open ? "true" : "false") + '">' +
     '<span class="t"><span class="ev-icon oc-icon">' + TERMINAL_SVG + "</span>OpenCode</span>" +
-    '<span class="muted">' + esc(waiting ? L(waiting + " need your OK", waiting + " 个等你批准")
+    '<span class="muted">' + esc(need ? L(need + (need > 1 ? " need you" : " needs you"), need + " 个需要你处理")
       : all.length ? L(all.length + (all.length > 1 ? " sessions" : " session"), all.length + " 个会话")
       : L("No sessions yet", "还没有会话")) + "</span>" +
     '<span class="oc-chev" aria-hidden="true">›</span></button>';
   if (!open) return '<div class="oc-group">' + head + "</div>";
-  return '<div class="oc-group open">' + head + shown.map(function (s) {
-    var state = s.waiting ? '<span class="oc-badge">' + esc(L("Needs your OK", "等你批准")) + "</span>"
-      : s.busy ? '<span class="oc-busy"><span class="dot pulse"></span>' + esc(L("Working", "工作中")) + "</span>" : "";
-    return '<div class="conv oc-row' + (S.cur && S.cur.oc === s.id ? " on" : "") + '" data-oc="' + esc(s.id) + '">' +
-      '<button type="button" class="conv-open"><span class="t">' + esc(s.title) + "</span>" +
-      '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button></div>";
-  }).join("") + (all.length > OC_SHOWN ? '<button type="button" class="linkish small oc-more">' +
+  return '<div class="oc-group open">' + head +
+    '<div class="conv oc-row oc-new-row' + (ocFresh(S.cur) ? " on" : "") + '" data-oc="new"><button type="button" class="conv-open">' +
+    '<span class="t">' + esc(L("New Session", "新会话")) + '</span><span class="muted oc-plus" aria-hidden="true">＋</span></button></div>' +
+    shown.map(function (s) {
+      var state = s.waiting ? '<span class="oc-badge">' + esc(L("Needs your OK", "等你批准")) + "</span>"
+        : s.asking ? '<span class="oc-badge">' + esc(L("Has a question", "有问题要问你")) + "</span>"
+        : s.busy ? '<span class="oc-busy"><span class="dot pulse"></span>' + esc(L("Working", "工作中")) + "</span>" : "";
+      return '<div class="conv oc-row' + (S.cur && S.cur.oc === s.id ? " on" : "") + '" data-oc="' + esc(s.id) + '">' +
+        '<button type="button" class="conv-open"><span class="t">' + esc(s.title) + "</span>" +
+        '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button></div>";
+    }).join("") + (all.length > OC_SHOWN ? '<button type="button" class="linkish small oc-more">' +
     esc(S.oc.all ? L("Show Fewer", "收起") : L("Show All " + all.length, "显示全部 " + all.length + " 个")) + "</button>" : "") +
     "</div>";
 }
 function ocOpen(sid) {
+  if (sid === "new") return ocNew();
   var s = (S.oc && S.oc.sessions || []).find(function (x) { return x.id === sid; }) || {id: sid, title: "", project: ""};
-  S.cur = {id: "oc:" + sid, oc: sid, title: s.title, project: s.project, messages: [], permissions: [],
-           busy: s.busy, stamp: "", loading: true};
+  S.cur = {id: "oc:" + sid, oc: sid, title: s.title, project: s.project, messages: [], permissions: [], forms: [],
+           busy: s.busy, stamp: "", older: "", loading: true};
   closeSide(); renderAll(); ocWatch();
+}
+async function ocNew() {
+  // a new session: pick one of OpenCode's projects, then the first message starts it
+  var c = {id: "oc:new", oc: "new", title: L("New Session", "新会话"), project: "", directory: "", projects: [],
+           messages: [], permissions: [], forms: [], loading: true};
+  S.cur = c; closeSide(); renderAll();
+  try {
+    c.projects = (await hbFetch("GET", "/api/opencode/projects")).data.projects || [];
+    var last = "";
+    try { last = localStorage.getItem("mtplx.oc.project") || ""; } catch (e) {}
+    var pick = c.projects.find(function (p) { return p.directory === last; }) || c.projects[0];
+    if (pick) { c.directory = pick.directory; c.project = pick.name; }
+  } catch (e) { c.error = homeErrText(e); }
+  c.loading = false;
+  if (S.cur === c) { renderAll(); $("#input").focus(); }
+}
+function ocMerge(c, v) {
+  // the home base sends the newest messages; earlier ones loaded here stay in front of them
+  var win = v.messages || [], idx = win.length ? c.messages.findIndex(function (m) { return m.id === win[0].id; }) : -1;
+  if (idx > 0) c.messages = c.messages.slice(0, idx).concat(win);
+  else { c.messages = win; c.older = v.older || ""; }
 }
 async function ocWatch() {
   // a long poll: the home base answers when the session changed, or after 20 s
   var c = S.cur, token = {};
-  if (!isOC(c)) return;
+  if (!isOC(c) || ocFresh(c)) return;
   c.watch = token;
   while (S.cur === c && c.watch === token) {
     try {
-      var v = (await hbFetch("GET", "/api/opencode/sessions/" + encodeURIComponent(c.oc) +
-                              "?wait=" + (c.stamp ? 20 : 0) + "&since=" + encodeURIComponent(c.stamp))).data;
+      var v = (await hbFetch("GET", ocPath(c.oc, "?wait=" + (c.stamp ? 20 : 0) + "&since=" + encodeURIComponent(c.stamp)))).data;
       if (S.cur !== c || c.watch !== token) return;
       var changed = v.stamp !== c.stamp;
-      Object.assign(c, {title: v.title, project: v.project, messages: v.messages || [], permissions: v.permissions || [],
-                        busy: !!v.busy, stamp: v.stamp, more: v.more, loading: false, error: ""});
+      ocMerge(c, v);
+      Object.assign(c, {title: v.title, project: v.project, permissions: v.permissions || [], forms: v.forms || [],
+                        busy: !!v.busy, stamp: v.stamp, loading: false, error: ""});
       var row = (S.oc.sessions || []).find(function (x) { return x.id === c.oc; });
-      if (row) { row.busy = c.busy; row.waiting = c.permissions.length; row.title = c.title; }
+      if (row) { row.busy = c.busy; row.waiting = c.permissions.length; row.asking = c.forms.length; row.title = c.title; }
       if (changed) { ocPaint(); renderList(); }
     } catch (e) {
       if (S.cur !== c) return;
@@ -2798,23 +2831,58 @@ function ocPaint() {
   var log = $("#log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
   renderLog(!atBottom); renderComposer(); setBusyUI();
 }
+async function ocEarlier(btn) {
+  var c = S.cur;
+  if (!isOC(c) || !c.older) return;
+  btn.disabled = true;
+  try {
+    var v = (await hbFetch("GET", ocPath(c.oc, "/earlier?cursor=" + encodeURIComponent(c.older)))).data;
+    if (S.cur !== c) return;
+    var have = {};
+    c.messages.forEach(function (m) { have[m.id] = 1; });
+    var log = $("#log"), fromBottom = log.scrollHeight - log.scrollTop;
+    c.messages = (v.messages || []).filter(function (m) { return !have[m.id]; }).concat(c.messages);
+    c.older = v.older || "";
+    renderLog(true);
+    log.scrollTop = log.scrollHeight - fromBottom;        // stay at the message that was on screen
+  } catch (e) { toast(L("Couldn't load earlier messages: ", "无法加载更早的消息：") + homeErrText(e)); btn.disabled = false; }
+}
 function ocLogHTML(c) {
+  if (ocFresh(c)) return ocNewHTML(c);
   if (c.error && !c.messages.length) return '<p class="chat-error">' + esc(c.error) + "</p>";
   if (c.loading) return '<div class="waiting oc-loading"><span class="dot pulse"></span> ' + esc(L("Opening the session…", "正在打开会话…")) + "</div>";
-  var h = c.more ? '<p class="muted small oc-earlier">' + esc(L("Earlier messages are in OpenCode on your home base.",
-                                                               "更早的消息在家庭基地上的 OpenCode 里。")) + "</p>" : "";
-  h += c.messages.map(ocMsgHTML).join("");
-  if (c.busy && !c.messages.some(function (m) { return m.role === "assistant" && !m.done; })) {
+  var h = c.older ? '<div class="oc-earlier"><button type="button" class="btn small oc-earlier-btn">' +
+    esc(L("Show Earlier Messages", "显示更早的消息")) + "</button></div>" : "";
+  h += c.messages.map(function (m) { return ocMsgHTML(m, c); }).join("");
+  if (c.busy && !c.messages.some(function (m) { return m.role === "assistant" && !m.done; }) && !(c.forms || []).length) {
     h += '<div class="msg asst live"><div class="waiting"><span class="dot pulse"></span> ' + esc(L("Working…", "工作中…")) + "</div></div>";
   }
   if (c.error) h += '<p class="chat-error">' + esc(c.error) + "</p>";
   return h;
 }
+function ocNewHTML(c) {
+  if (c.loading) return '<div class="waiting oc-loading"><span class="dot pulse"></span> ' + esc(L("Finding OpenCode's projects…", "正在查找 OpenCode 的项目…")) + "</div>";
+  if (c.error) return '<p class="chat-error">' + esc(c.error) + "</p>";
+  if (!c.projects.length) return '<div class="empty oc-new"><h1>' + esc(L("New Session", "新会话")) + '</h1><p class="muted">' +
+    esc(L("OpenCode has no projects yet. Open OpenCode in a folder on your home base once, and it shows up here.",
+          "OpenCode 还没有项目。在家庭基地的某个文件夹里打开一次 OpenCode，它就会出现在这里。")) + "</p></div>";
+  return '<div class="empty oc-new"><h1>' + esc(L("New Session", "新会话")) + "</h1>" +
+    '<label class="oc-new-label" for="oc-project">' + esc(L("Project", "项目")) + "</label>" +
+    '<select id="oc-project">' + c.projects.map(function (p) {
+      return '<option value="' + esc(p.directory) + '"' + (p.directory === c.directory ? " selected" : "") + ">" + esc(p.name) + "</option>";
+    }).join("") + '</select><p class="muted small oc-new-dir">' + esc((c.projects.find(function (p) { return p.directory === c.directory; }) || {}).path || c.directory) + "</p>" +
+    '<p class="muted">' + esc(L("Type the first message below. OpenCode works in this folder on your home base.",
+                                "在下面输入第一条消息。OpenCode 会在家庭基地上的这个文件夹里工作。")) + "</p></div>";
+}
 var OC_TOOL_MARK = {completed: "✓", error: "✕", running: "…", pending: "…"};
-function ocMsgHTML(m) {
+function ocMsgHTML(m, c) {
   if (m.role === "user") {
-    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble"><div class="text">' +
-      esc(m.text).replace(/\n/g, "<br>") + "</div></div></div>";
+    var files = (m.files || []).map(function (f) {
+      return f.image ? '<img class="oc-img" alt="' + esc(f.name) + '" data-ocimg="' + esc(c.oc + "|" + m.id + "|" + f.n) + '">'
+        : '<span class="file-chip oc-file">📎 ' + esc(f.name) + "</span>";
+    }).join("");
+    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' + (files ? '<div class="imgs">' + files + "</div>" : "") +
+      (m.text ? '<div class="text">' + esc(m.text).replace(/\n/g, "<br>") + "</div>" : "") + "</div></div>";
   }
   if (m.role === "status") {
     var word = {interrupted: L("Stopped", "已停止"), failed: L("Failed", "失败")}[m.outcome];
@@ -2842,6 +2910,23 @@ function ocMsgHTML(m) {
   if (!live && m.model) h += '<div class="meta"><span>' + esc(m.model + (m.agent ? " · " + m.agent : "")) + "</span></div>";
   return h + "</div>";
 }
+function ocLoadImages() {
+  // pictures in a session are fetched one by one with the key (an <img> can't send it)
+  document.querySelectorAll("img.oc-img[data-ocimg]:not([src])").forEach(function (img) {
+    var k = "oc|" + img.dataset.ocimg, b = S.blobs[k], bits = img.dataset.ocimg.split("|");
+    if (b && b !== "loading") { if (b !== "expired") img.src = b; return; }
+    if (b === "loading") return;
+    S.blobs[k] = "loading";
+    fetch(S.home.url + ocPath(bits[0], "/messages/" + encodeURIComponent(bits[1]) + "/files/" + bits[2]),
+          {headers: {Authorization: "Bearer " + S.homeToken}}).then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (blob) {
+        S.blobs[k] = blob ? URL.createObjectURL(blob) : "expired";
+        document.querySelectorAll('img.oc-img[data-ocimg="' + CSS.escape(img.dataset.ocimg) + '"]').forEach(function (x) {
+          if (S.blobs[k] !== "expired") x.src = S.blobs[k];
+        });
+      }).catch(function () { delete S.blobs[k]; });
+  });
+}
 function ocPermHTML(c) {
   var r = (c.permissions || [])[0];
   if (!r) return "";
@@ -2862,22 +2947,135 @@ async function ocPermAnswer(decision) {
   if (!r) return;
   document.querySelectorAll("[data-oc-perm]").forEach(function (b) { b.disabled = true; });
   try {
-    await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/permissions/" + encodeURIComponent(r.id),
-                  {decision: decision});
+    await hbFetch("POST", ocPath(c.oc, "/permissions/" + encodeURIComponent(r.id)), {decision: decision});
     c.permissions = c.permissions.slice(1); renderComposer();
   } catch (e) { toast(L("OpenCode didn't take the answer: ", "OpenCode 没有收到这个回答：") + homeErrText(e)); renderComposer(); }
 }
-async function ocSend() {
-  var c = S.cur, input = $("#input"), text = input.value.trim();
-  if (!text) { if (c.busy) ocStop(); return; }
+
+// OpenCode's questions (its question tool asks through a form): answered in a card under the
+// messages. What is picked or typed is kept in S.ocForm while the session updates around it.
+function ocDraft(fid) { return S.ocForm[fid] || (S.ocForm[fid] = {}); }
+function ocFieldHTML(form, f) {
+  var d = ocDraft(form.id), v = d[f.key], name = "ocf-" + form.id + "-" + f.key, h = "";
+  var head = '<div class="oc-q-head">' + esc(f.title || f.key) + (f.required ? ' <span class="muted">*</span>' : "") + "</div>" +
+    (f.description ? '<div class="oc-q-text">' + esc(f.description) + "</div>" : "");
+  var attrs = ' data-form="' + esc(form.id) + '" data-key="' + esc(f.key) + '"';
+  var opts = f.options || [];
+  if (f.type === "multiselect" || (f.type === "string" && opts.length)) {
+    var multi = f.type === "multiselect", picked = multi ? (Array.isArray(v) ? v : []) : v;
+    h += opts.map(function (o) {
+      var on = multi ? picked.indexOf(o.value) >= 0 : picked === o.value;
+      return '<label class="oc-opt"><input type="' + (multi ? "checkbox" : "radio") + '" name="' + esc(name) + '" value="' +
+        esc(o.value) + '"' + attrs + (on ? " checked" : "") + '><span><span class="oc-opt-label">' + esc(o.label) + "</span>" +
+        (o.description ? '<span class="muted small">' + esc(o.description) + "</span>" : "") + "</span></label>";
+    }).join("");
+    if (f.custom) {
+      var other = d["__other:" + f.key] || "";
+      h += '<input type="text" class="oc-other" placeholder="' + esc(L("Or type your own answer", "或者自己填写答案")) + '"' +
+        ' data-form="' + esc(form.id) + '" data-other="' + esc(f.key) + '" value="' + esc(other) + '">';
+    }
+  } else if (f.type === "boolean") {
+    h += '<label class="oc-opt"><input type="checkbox"' + attrs + (v ? " checked" : "") + "><span>" + esc(L("Yes", "是")) + "</span></label>";
+  } else if (f.type === "number" || f.type === "integer") {
+    h += '<input type="number"' + (f.type === "integer" ? ' step="1"' : "") + ' class="oc-other"' + attrs +
+      ' value="' + esc(v === undefined ? "" : v) + '">';
+  } else if (f.type === "external") {
+    h += '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(L("Open", "打开")) + "</a>";
+  } else {
+    h += '<input type="text" class="oc-other"' + attrs + ' placeholder="' + esc(f.placeholder || "") + '" value="' + esc(v || "") + '">';
+  }
+  return '<div class="oc-q">' + head + h + "</div>";
+}
+function ocFormsHTML(c) {
+  return (c.forms || []).map(function (form) {
+    return '<div class="oc-form" data-form="' + esc(form.id) + '"><div class="oc-perm-text">' +
+      esc(L("OpenCode is asking:", "OpenCode 在问你：")) + "</div>" + form.fields.map(function (f) { return ocFieldHTML(form, f); }).join("") +
+      '<div class="btns"><button type="button" class="btn small primary" data-oc-form="send" data-form="' + esc(form.id) + '">' +
+      esc(L("Send Answers", "发送回答")) + '</button><button type="button" class="btn small" data-oc-form="dismiss" data-form="' +
+      esc(form.id) + '">' + esc(L("Dismiss", "不回答")) + "</button></div></div>";
+  }).join("");
+}
+function renderOCForms() {
+  // drawn only when the questions change, so what is being typed is never redrawn under the cursor
+  var box = $("#oc-forms"), c = S.cur, key = isOC(c) ? (c.forms || []).map(function (f) { return f.id; }).join(",") : "";
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = key ? ocFormsHTML(c) : "";
+}
+function ocAnswer(form) {
+  var d = ocDraft(form.id), answer = {};
+  for (var i = 0; i < form.fields.length; i++) {
+    var f = form.fields[i], v = d[f.key], other = (d["__other:" + f.key] || "").trim();
+    if (f.type === "multiselect") v = (Array.isArray(v) ? v.slice() : []).concat(other ? [other] : []);
+    else if (f.type === "string" && (f.options || []).length && other) v = other;
+    else if (f.type === "boolean") v = !!v;
+    else if (f.type === "number" || f.type === "integer") v = v === "" || v === undefined ? undefined : Number(v);
+    if (f.type === "external") continue;
+    var empty = v === undefined || v === "" || (Array.isArray(v) && !v.length);
+    if (empty && f.required) { toast(L("Answer “" + (f.title || f.key) + "” first.", "请先回答“" + (f.title || f.key) + "”。")); return null; }
+    if (!empty) answer[f.key] = v;
+  }
+  return answer;
+}
+async function ocFormAct(act, fid, btn) {
+  var c = S.cur, form = isOC(c) && (c.forms || []).find(function (f) { return f.id === fid; });
+  if (!form) return;
+  var answer = act === "send" ? ocAnswer(form) : null;
+  if (act === "send" && !answer) return;
+  if (act === "dismiss" && !confirm(L("Leave these questions unanswered? OpenCode stops this run.",
+                                       "不回答这些问题？OpenCode 会停止这次运行。"))) return;
+  btn.disabled = true;
   try {
-    await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/prompt", {text: text});
-    if (S.cur === c) { input.value = ""; autosize(); c.busy = true; setBusyUI(); }
+    await hbFetch(act === "send" ? "POST" : "DELETE", ocPath(c.oc, "/forms/" + encodeURIComponent(fid)),
+                  act === "send" ? {answer: answer} : {});
+    delete S.ocForm[fid];
+    c.forms = c.forms.filter(function (f) { return f.id !== fid; });
+    renderOCForms(); renderComposer();
+  } catch (e) { toast(L("OpenCode didn't take it: ", "OpenCode 没有收到：") + homeErrText(e)); btn.disabled = false; }
+}
+$("#oc-forms").addEventListener("input", ocFormInput);
+$("#oc-forms").addEventListener("change", ocFormInput);
+function ocFormInput(ev) {
+  var t = ev.target, fid = t.dataset && t.dataset.form;
+  if (!fid) return;
+  var d = ocDraft(fid);
+  if (t.dataset.other) { d["__other:" + t.dataset.other] = t.value; return; }
+  var k = t.dataset.key;
+  if (!k) return;
+  if (t.type === "checkbox" && t.name) {                // several choices
+    d[k] = [...document.querySelectorAll('#oc-forms input[name="' + CSS.escape(t.name) + '"]:checked')].map(function (x) { return x.value; });
+  } else if (t.type === "checkbox") d[k] = t.checked;
+  else d[k] = t.value;
+}
+$("#oc-forms").addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-oc-form]");
+  if (b) ocFormAct(b.dataset.ocForm, b.dataset.form, b);
+});
+
+async function ocSend() {
+  var c = S.cur, input = $("#input"), text = input.value.trim(), images = S.images.slice();
+  if (!text && !images.length) { if (c.busy) ocStop(); return; }
+  if (ocFresh(c)) {
+    if (!c.directory) { toast(L("Pick a project first.", "请先选择一个项目。")); return; }
+    $("#send").disabled = true;
+    try {
+      var id = (await hbFetch("POST", "/api/opencode/sessions", {directory: c.directory, text: text, images: images})).data.id;
+      try { localStorage.setItem("mtplx.oc.project", c.directory); } catch (e) {}
+      input.value = ""; autosize(); S.images = []; renderPreviews();
+      try { S.oc.sessions = (await hbFetch("GET", "/api/opencode/sessions")).data.sessions || []; } catch (e) {}
+      if (S.cur === c) ocOpen(id);
+    } catch (e) { toast(L("OpenCode didn't start the session: ", "OpenCode 没有开始这个会话：") + homeErrText(e)); }
+    $("#send").disabled = false;
+    return;
+  }
+  try {
+    await hbFetch("POST", ocPath(c.oc, "/prompt"), {text: text, images: images});
+    if (S.cur === c) { input.value = ""; autosize(); S.images = []; renderPreviews(); c.busy = true; setBusyUI(); }
   } catch (e) { toast(L("OpenCode didn't take the message: ", "OpenCode 没有收到这条消息：") + homeErrText(e)); }
 }
 async function ocStop() {
   var c = S.cur;
-  try { await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/stop", {}); }
+  try { await hbFetch("POST", ocPath(c.oc, "/stop"), {}); }
   catch (e) { toast(L("Couldn't stop it: ", "无法停止：") + homeErrText(e)); }
 }
 function renderOC() {
@@ -2898,6 +3096,13 @@ function renderOC() {
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest && ev.target.closest("[data-oc-perm]");
   if (b) ocPermAnswer(b.dataset.ocPerm);
+  var e = ev.target.closest && ev.target.closest(".oc-earlier-btn");
+  if (e) ocEarlier(e);
+});
+document.addEventListener("change", function (ev) {
+  if (ev.target.id !== "oc-project" || !ocFresh(S.cur)) return;
+  var p = S.cur.projects.find(function (x) { return x.directory === ev.target.value; });
+  if (p) { S.cur.directory = p.directory; S.cur.project = p.name; renderLog(true); renderComposer(); }
 });
 $("#msgs").addEventListener("toggle", function (ev) {       // a tool's output stays open as the session updates
   var d = ev.target;
@@ -2916,7 +3121,7 @@ $("#oc-on").addEventListener("change", async function () {
   if (!on && isOC(S.cur)) S.cur = null;
   await ocLoad(); renderAll();
 });
-setInterval(function () {                 // the session list: busy, waiting for an OK, new sessions
+setInterval(function () {                 // the session list: busy, waiting for an OK or an answer, new sessions
   if (ocOn() && !document.hidden) hbFetch("GET", "/api/opencode/sessions").then(function (r) {
     S.oc.sessions = r.data.sessions || []; renderList();
   }).catch(function () {});
