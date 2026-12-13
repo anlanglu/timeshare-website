@@ -504,6 +504,8 @@ body.in-everything .tool-row { display: none; }
 .ev-apps .ev-app-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-apps .ev-app-when { color: var(--muted); font-size: 0.82rem; }
 .ev-new { margin-top: 0.8rem; }
+.home-join { margin-top: 0.4rem; }
+.people-list { margin-bottom: 0.6rem; }
 .ev-new p { margin: 0 0.15rem; }
 .ev-cmd {
   white-space: pre-wrap; word-break: break-all; font-size: 0.78rem; background: var(--fill); border-radius: 10px;

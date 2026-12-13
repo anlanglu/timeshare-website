@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261212d">
-<link rel="stylesheet" href="chat.css?v=20261213e">
+<link rel="stylesheet" href="chat.css?v=20261213r">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -253,6 +253,15 @@
         <button type="button" id="home-connect" class="btn small primary" data-en="Connect" data-zh="连接">Connect</button>
       </div>
       <p class="small home-state" id="home-state"></p>
+      <div id="home-join" class="home-join" hidden>
+        <label for="home-invite" data-en="Invite Code" data-zh="邀请码">Invite Code</label>
+        <p class="muted small" data-en="If the owner of this home base invited you, enter the code they sent you. It keeps your own things apart: nobody else using it sees your memory, chats or schedules, and they are sealed with your key." data-zh="如果这个家庭基地的主人邀请了你，请输入他们发给你的邀请码。你的东西会和别人分开：用它的其他人看不到你的记忆、对话和定时任务，而且它们用你的密钥加密保存。">If the owner of this home base invited you, enter the code they sent you.
+        It keeps your own things apart: nobody else using it sees your memory, chats or schedules, and they are sealed with your key.</p>
+        <div class="home-row">
+          <input id="home-invite" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="mti_…">
+          <button type="button" id="home-join-btn" class="btn small primary" data-en="Join" data-zh="加入">Join</button>
+        </div>
+      </div>
       <div id="sched-box" class="sched-box" hidden>
         <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
         <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会出现在一个对话里：每次一个新对话，或者你选定的对话。">They run on your home base at any hour (in its local time), in the host's
@@ -343,6 +352,23 @@
         <div class="group"><label class="check toggle"><input type="checkbox" id="oc-on"><span data-lang="en">Control OpenCode From Here</span><span data-lang="zh">在这里控制 OpenCode</span></label></div>
         <p class="small" id="oc-state"></p>
       </div>
+      <div id="people-box" class="sched-box people-box" hidden>
+        <h3 data-en="People" data-zh="共用的人">People</h3>
+        <p class="muted small" data-en="Let someone else use this home base with their own key. Each person sees only their own memory, chats, schedules and Everything, and everyone's files are sealed with their own key. OpenCode and the browser stay yours." data-zh="让别人用他们自己的密钥使用这个家庭基地。每个人只能看到自己的记忆、对话、定时任务和“总管”，每个人的文件都用各自的密钥加密保存。OpenCode 和浏览器仍然只归你用。">Let someone else use this home base with their own key. Each person sees only
+        their own memory, chats, schedules and Everything, and everyone's files are sealed with their own key. OpenCode and the
+        browser stay yours.</p>
+        <ul id="people-list" class="ev-apps people-list" hidden></ul>
+        <label for="people-name" data-en="Invite Someone" data-zh="邀请别人">Invite Someone</label>
+        <div class="home-row">
+          <input id="people-name" maxlength="40" spellcheck="false" autocomplete="off" placeholder="Name" data-en-ph="Name" data-zh-ph="名字">
+          <button type="button" id="people-invite" class="btn small" data-en="Make an Invite" data-zh="生成邀请码">Make an Invite</button>
+        </div>
+        <div id="people-new" class="ev-new" hidden>
+          <p class="small" id="people-new-how"></p>
+          <div class="home-row"><input id="people-code" type="text" readonly spellcheck="false" autocomplete="off">
+            <button type="button" id="people-copy" class="btn small" data-en="Copy" data-zh="复制">Copy</button></div>
+        </div>
+      </div>
     </div>
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
@@ -423,6 +449,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261213e"></script>
+<script src="chat.js?v=20261213r"></script>
 </body>
 </html>

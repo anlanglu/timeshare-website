@@ -650,9 +650,17 @@ async function hbFetch(method, path, body) {
                                                            "这个密钥已被换成新的：请用新密钥登录。");
   if (r.status === 401 && data && data.update) throw bErr("Your home base needs this page's latest version: reload the page.",
                                                          "你的家庭基地需要这个页面的最新版本：请刷新页面。");
-  if (r.status === 401) throw bErr("This home base didn't accept your key. If it is yours, update it: run " +
-                                   "the home base installer on it again.",
-                                   "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次家庭基地安装脚本。");
+  if (r.status === 401) {
+    var no = data && data.invite ?
+      bErr("This home base doesn't know your key. If its owner invited you, enter the invite code below. If it is " +
+           "yours, update it: run the home base installer on it again.",
+           "这个家庭基地不认识你的密钥。如果它的主人邀请了你，请在下面输入邀请码。如果它是你的，请更新它：在那台电脑上再运行一次家庭基地安装脚本。") :
+      bErr("This home base didn't accept your key. If it is yours, update it: run " +
+           "the home base installer on it again.",
+           "这个家庭基地不接受你的密钥。如果它是你的，请更新它：在那台电脑上再运行一次家庭基地安装脚本。");
+    no.invite = !!(data && data.invite);
+    throw no;
+  }
   if (r.status === 429) throw bErr("Your home base locked out this device for 15 minutes after wrong keys.",
                                    "因为多次密钥错误，你的家庭基地暂时锁定了这台设备 15 分钟。");
   if (!r.ok && r.status !== 409) {
@@ -683,7 +691,9 @@ async function homeConnect(url) {
       S.home.ok = true;
       S.home.tz = v.tz || ""; S.home.utcOffset = typeof v.utc_offset === "number" ? v.utc_offset : null;
       S.home.features = Array.isArray(v.features) ? v.features : [];
-    } catch (e) { S.home.error = homeErrText(e); }
+      // a home base shared with others (mtplx-assist.py, "people"): whose place this is
+      S.home.person = v.person && typeof v.person === "object" ? v.person : {owner: true};
+    } catch (e) { S.home.error = homeErrText(e); S.home.invite = !!(e && e.invite); }
   }
   if (S.home.ok) await memMoveUp();
   await memLoad();
@@ -694,6 +704,7 @@ async function homeConnect(url) {
   browserLoad();
   evLoad();
   ocLoad();
+  peopleLoad();
 }
 async function memMoveUp() {
   // When this browser connects: the memory kept in it is added to the home base (lines the
@@ -2540,17 +2551,110 @@ function renderHome() {
   if (document.activeElement !== $("#home-url")) $("#home-url").value = S.home.url || "";
   btn.textContent = S.home.url ? L("Disconnect", "断开") : L("Connect", "连接");
   st.className = "small home-state" + (homeOn() && !S.home.error ? " ok" : S.home.error ? " bad" : "");
+  var guest = homeOn() && S.home.person && !S.home.person.owner;
   st.textContent = !S.home.url ? L("Not using a home base: memory and chats stay in this browser.",
                                    "没有使用家庭基地：记忆和对话保存在这个浏览器里。")
     : S.home.error ? S.home.error
+    : guest ? L("Connected to a shared home base. Your memory, chats and schedules are kept there, sealed with your " +
+                "key; nobody else using it can see them.",
+                "已连接到一个共用的家庭基地。你的记忆、对话和定时任务保存在那里，用你的密钥加密；用它的其他人都看不到。")
     : homeOn() ? L("Connected. Memory, chats and schedules are kept there.", "已连接。记忆、对话和定时任务都保存在那里。")
     : L("Connecting…", "正在连接…");
+  $("#home-join").hidden = !(S.home.url && !homeOn() && S.home.invite);
   $("#sched-box").hidden = !homeOn();
   if (homeOn() && $("#settings").open) renderSchedules();
   renderPush();
   renderBrowser();
   renderEverything();
+  renderPeople();
 }
+
+// ---------------------------------------------------------------- people (a shared home base)
+// The home base's owner can let others use it with their own keys (mtplx-assist.py, "people"): an
+// invite code, made here, lets someone join once from their own chat page (Settings → Home Base, the
+// address, then the code). Each person sees only their own things there, sealed with their own key.
+
+function peopleOK() { return homeOn() && (S.home.features || []).indexOf("people") >= 0; }
+async function peopleLoad() {
+  if (!peopleOK()) { S.people = null; renderPeople(); return; }
+  try { S.people = (await hbFetch("GET", "/api/people")).data; } catch (e) {}
+  renderPeople();
+}
+function renderPeople() {
+  var box = $("#people-box");
+  if (!box) return;
+  box.hidden = !peopleOK() || !S.people;
+  if (box.hidden) return;
+  var day = function (s) { return new Date((s || 0) * 1000).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
+  var rows = (S.people.people || []).map(function (p) {
+    return '<li><span class="ev-app-name">' + esc(p.name || L("Someone", "某人")) + '</span>' +
+      '<span class="ev-app-when">' + esc(L("Joined ", "加入于 ") + day(p.joined)) + '</span>' +
+      '<button type="button" class="linkish small" data-person-remove="' + esc(p.id) + '">' + esc(L("Remove", "移除")) +
+      '</button></li>';
+  }).concat((S.people.invites || []).map(function (i) {
+    return '<li><span class="ev-app-name">' + esc(i.name) + '</span><span class="ev-app-when">' +
+      esc(L("Invited, not joined yet", "已邀请，尚未加入")) + '</span></li>';
+  }));
+  var list = $("#people-list");
+  list.hidden = !rows.length;
+  list.innerHTML = rows.join("");
+  var full = (S.people.people || []).length >= (S.people.max || 8);
+  $("#people-invite").disabled = full;
+}
+$("#people-invite").addEventListener("click", async function () {
+  var name = $("#people-name").value.trim();
+  if (!name) { toast(L("Enter the person's name.", "请输入对方的名字。")); return; }
+  this.disabled = true;
+  try {
+    var v = (await hbFetch("POST", "/api/people/invite", {name: name})).data;
+    $("#people-code").value = v.invite;
+    $("#people-new-how").textContent = L("Send " + v.name + " this code. It works once, within 24 hours. They open the chat " +
+      "page, sign in with their own key, enter " + S.home.url + " under Settings → Home Base, press Connect, then " +
+      "enter the code.",
+      "把这个邀请码发给" + v.name + "。它只能用一次，24 小时内有效。对方打开聊天页面，用自己的密钥登录，在“设置 → 家庭基地”里输入 " +
+      S.home.url + " 并点“连接”，然后输入邀请码。");
+    $("#people-new").hidden = false;
+    $("#people-name").value = "";
+    await peopleLoad();
+  } catch (e) { toast(L("Couldn't make an invite: ", "无法生成邀请码：") + homeErrText(e)); }
+  this.disabled = false;
+});
+$("#people-copy").addEventListener("click", function () { copyText($("#people-code").value); });
+document.addEventListener("click", async function (ev) {
+  var b = ev.target.closest && ev.target.closest("[data-person-remove]");
+  if (!b) return;
+  var p = ((S.people && S.people.people) || []).find(function (x) { return x.id === b.dataset.personRemove; });
+  var who = (p && p.name) || L("this person", "这个人");
+  if (!confirm(L("Remove " + who + " from your home base? Their memory, chats, schedules and everything else of theirs " +
+                 "on it are deleted for good.",
+                 "要把" + who + "从你的家庭基地移除吗？他们在上面的记忆、对话、定时任务和其他所有内容都会被永久删除。"))) return;
+  b.disabled = true;
+  try { await hbFetch("DELETE", "/api/people/" + encodeURIComponent(b.dataset.personRemove)); toast(L("Removed.", "已移除。")); }
+  catch (e) { toast(L("Couldn't remove: ", "无法移除：") + homeErrText(e)); }
+  await peopleLoad();
+});
+$("#home-join-btn").addEventListener("click", async function () {
+  var code = $("#home-invite").value.trim(), url = S.home.url;
+  if (!code) { toast(L("Enter the invite code.", "请输入邀请码。")); return; }
+  this.disabled = true;
+  try {
+    // the one time the key itself goes to the home base: it keeps it to run this person's schedules
+    var r = await fetch(url + "/api/join", {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"},
+                                           body: JSON.stringify({invite: code, key: S.key})});
+    var v = null;
+    try { v = await r.json(); } catch (e) {}
+    if (!r.ok) throw bErr((v && v.error ? v.error.charAt(0).toUpperCase() + v.error.slice(1) : "The home base answered " + r.status) + ".",
+                          "家庭基地拒绝了：" + ((v && v.error) || r.status) + "。");
+    $("#home-invite").value = "";
+    await homeConnect(url);
+    if (homeOn()) {
+      try { localStorage.setItem(homeKey(), JSON.stringify(url)); } catch (e) {}
+      toast(L("You joined this home base. Your things there are yours alone.", "你已加入这个家庭基地。你在上面的东西只属于你。"));
+    }
+    renderMemory();
+  } catch (e) { toast(L("Couldn't join: ", "无法加入：") + homeErrText(e)); }
+  this.disabled = false;
+});
 
 // ---------------------------------------------------------------- Everything (home base)
 // One chat, at the top of the list, that knows about all the others (mtplx-assist.py, "Everything").
@@ -4504,7 +4608,7 @@ $("#open-settings").addEventListener("click", function () {
     var tab = cur ? cur.dataset.tab : "chat";
     settingsTab(last === "tools" && tab === "chat" ? "tools" : tab);
   });
-  renderMemory(); renderHome(); evLoad(); ocLoad();
+  renderMemory(); renderHome(); evLoad(); ocLoad(); peopleLoad();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
   $("#system").disabled = !S.cur || isOC(S.cur);
