@@ -525,6 +525,7 @@ body.in-everything .tool-row { display: none; }
 .oc-icon { background: #3a3a3c; }
 .oc-row .conv-open { padding-left: 2.8rem; }
 .oc-row .conv-open .muted { display: inline-flex; align-items: center; gap: 0.35rem; }
+.oc-row.editing { padding-left: 2.15rem; }          /* the name box starts where the name was */
 .oc-badge { border-radius: 999px; padding: 0.05rem 0.45rem; background: var(--warn-tint); color: var(--text); font-size: 0.72rem; }
 .oc-busy { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent-soft); }
 .oc-foot { display: flex; align-items: center; gap: 0.4rem; margin: 0.1rem 0.2rem 0.25rem 2.8rem; }
@@ -687,6 +688,7 @@ body.in-opencode #browser-chip { display: none !important; }
   .oc-head { padding: 0.8rem 0.4rem 0.8rem 0; border-radius: 0; font-size: 1.0625rem; box-shadow: inset 0 -0.5px 0 var(--line); }
   .oc-row .conv-open { padding-left: 2.1rem; }
   .oc-foot { margin-left: 2.1rem; }
+  .oc-row.editing { padding-left: 1.5rem; }
   .oc-selbar { padding-left: 1.7rem; background: var(--bg); box-shadow: inset 0 -0.5px 0 var(--line); }
   .oc-check { left: 0.2rem; }
   .side-foot { padding: 0.45rem 1rem 0; padding-bottom: max(0.45rem, env(safe-area-inset-bottom)); }

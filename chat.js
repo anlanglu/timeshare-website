@@ -1150,6 +1150,7 @@ function finishRename(save) {
   if (!id) return;
   var name = box ? box.value : "";
   S.renaming = null;
+  if (id.indexOf("oc:") === 0) { renderList(); if (save) ocRename(id.slice(3), name); return; }
   var c = S.convs.find(function (x) { return x.id === id; });
   if (save && c) {
     name = name.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -2194,7 +2195,9 @@ $("#conv-list").addEventListener("click", function (ev) {
 });
 $("#conv-list").addEventListener("dblclick", function (ev) {     // or double-click a name to rename it
   var row = ev.target.closest(".conv");
-  if (row && ev.target.closest(".conv-open")) startRename(row.dataset.id);
+  if (!row || !ev.target.closest(".conv-open")) return;
+  if (!row.dataset.oc) startRename(row.dataset.id);
+  else if (row.dataset.oc !== "new" && !(S.oc && S.oc.sel)) startRename("oc:" + row.dataset.oc);
 });
 $("#conv-list").addEventListener("keydown", function (ev) {
   if (!ev.target.classList.contains("conv-name")) return;
@@ -2782,12 +2785,18 @@ function ocGroupHTML() {
         : s.asking ? '<span class="oc-badge">' + esc(L("Has a question", "有问题要问你")) + "</span>"
         : s.busy ? '<span class="oc-busy"><span class="dot pulse"></span>' + esc(L("Working", "工作中")) + "</span>" : "";
       var picked = !!(sel && sel[s.id]);
+      if (!sel && S.renaming === "oc:" + s.id) {
+        return '<div class="conv oc-row on editing" data-oc="' + esc(s.id) + '"><input class="conv-name" maxlength="120" value="' +
+          esc(s.title) + '" aria-label="' + esc(L("Session name", "会话名称")) + '" enterkeyhint="done" spellcheck="false"></div>';
+      }
       return '<div class="conv oc-row' + (sel ? (picked ? " oc-pick picked" : " oc-pick") : S.cur && S.cur.oc === s.id ? " on" : "") +
         '" data-oc="' + esc(s.id) + '">' +
         '<button type="button" class="conv-open"' + (sel ? ' aria-pressed="' + picked + '"' : "") + ">" +
         (sel ? '<span class="oc-check" aria-hidden="true"></span>' : "") + '<span class="t">' + esc(s.title) + "</span>" +
         '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button>" +
-        (sel ? "" : '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' +
+        (sel ? "" : '<span class="conv-acts"><button type="button" class="conv-ren" aria-label="' +
+          esc(L("Rename this session", "重命名此会话")) + '" title="' + esc(L("Rename", "重命名")) + '">' + EDIT_SVG + "</button>" +
+          '<button type="button" class="conv-del" aria-label="' +
           esc(L("Delete this session", "删除此会话")) + '" title="' + esc(L("Delete", "删除")) + '">' + TRASH_SVG + "</button></span>") +
         "</div>";
     }).join("") + (foot ? '<div class="oc-foot">' + foot + "</div>" : "") + "</div>";
@@ -2808,14 +2817,37 @@ function ocPickClick(ev, row) {
     S.oc.sel = {};
     if (!every) { all.forEach(function (s) { S.oc.sel[s.id] = 1; }); S.oc.all = true; }   // all of them, in view
   } else if (!id || id === "new") return false;
+  else if (row.classList.contains("editing")) return true;     // typing a name
   else if (S.oc.sel) {
     if (S.oc.deleting) return true;
     if (S.oc.sel[id]) delete S.oc.sel[id]; else S.oc.sel[id] = 1;
   } else if (row.classList.contains("swiped") && !t.closest(".conv-acts")) { unswipe(); return true; }
   else if (t.closest(".conv-del")) { ocDelete([id]); return true; }
+  else if (t.closest(".conv-ren")) { unswipe(); startRename("oc:" + id); return true; }
   else return false;
   renderList();
   return true;
+}
+async function ocRename(sid, name) {
+  // shown at once; OpenCode keeps it. An empty name: OpenCode names it again from what was said.
+  var s = (S.oc && S.oc.sessions || []).find(function (x) { return x.id === sid; });
+  name = name.replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!s || name === s.title) return;
+  var old = s.title;
+  if (name) {
+    s.title = name;
+    if (S.cur && S.cur.oc === sid) { S.cur.title = name; renderComposer(); }
+    renderList();
+  }
+  try {
+    await hbFetch("PUT", ocPath(sid, "/title"), {title: name});
+    S.oc.sessions = (await hbFetch("GET", "/api/opencode/sessions")).data.sessions || [];
+  } catch (e) {
+    s.title = old;
+    if (S.cur && S.cur.oc === sid) { S.cur.title = old; renderComposer(); }
+    toast(L("Not renamed: ", "没有重命名：") + homeErrText(e));
+  }
+  renderList();
 }
 async function ocDelete(ids) {
   // for good, in OpenCode on the home base: a session working now stops first
