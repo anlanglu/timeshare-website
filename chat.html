@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261212d">
-<link rel="stylesheet" href="chat.css?v=20261212c">
+<link rel="stylesheet" href="chat.css?v=20261212e">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -116,6 +116,11 @@
         <h1 data-en="Ask Anything" data-zh="想问什么都可以">Ask Anything</h1>
         <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser, or on your own home base." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录保存在这个浏览器里，或者你自己的家庭基地上。">Replies come from the models on the shared Mac. The first reply after a
         model has been idle waits while it loads. Your chats stay in this browser, or on your own home base.</p>
+      </div>
+      <div id="empty-ev" class="empty" hidden>
+        <h1 data-en="Everything" data-zh="总管">Everything</h1>
+        <p class="muted" data-en="Ask about anything. Each request goes to the chat it belongs in and is answered there, with that chat's history, memory and files, and the answer shows here too. A request that fits no chat is answered here." data-zh="什么都可以问。每个请求都会被放进它所属的对话，并在那里结合那个对话的历史、记忆和文件来回答，回答也会显示在这里。不属于任何对话的请求就在这里回答。">Ask about anything. Each request goes to the chat it belongs in and is answered
+        there, with that chat's history, memory and files, and the answer shows here too. A request that fits no chat is answered here.</p>
       </div>
       <div id="msgs"></div>
     </div>
@@ -298,6 +303,28 @@
           </div>
         </div>
       </div>
+      <div id="ev-box" class="sched-box ev-box" hidden>
+        <h3 data-en="Everything" data-zh="总管">Everything</h3>
+        <p class="muted small" data-en="Everything is the chat at the top of your list. It knows all your other chats: each request goes to the one it belongs in and is answered there. Your other AI agents, such as Claude Code or Codex, can ask it too, over MCP." data-zh="“总管”是列表最上面的那个对话。它了解你所有的其他对话：每个请求都会被放进它所属的对话，并在那里回答。你的其他 AI 智能体（比如 Claude Code 或 Codex）也可以通过 MCP 向它提问。">Everything is the chat at the top of your list. It knows all your other
+        chats: each request goes to the one it belongs in and is answered there. Your other AI agents, such as Claude Code or
+        Codex, can ask it too, over MCP.</p>
+        <p class="muted small" data-en="An agent with the key can do what you can do in a chat, with your memory and your Tools, so give it only to agents you trust." data-zh="拿到密钥的智能体能做你在对话里能做的事，包括使用你的记忆和工具，所以只把它交给你信任的智能体。">An agent with the key can do what you can do in a chat, with your memory and your
+        Tools, so give it only to agents you trust.</p>
+        <div class="group"><label class="check toggle"><input type="checkbox" id="ev-agents"><span data-lang="en">Let Other Agents Ask</span><span data-lang="zh">允许其他智能体提问</span></label></div>
+        <p class="small" id="ev-state"></p>
+        <div id="ev-more" hidden>
+          <label for="ev-url" data-en="Address" data-zh="地址">Address</label>
+          <div class="home-row"><input id="ev-url" type="text" readonly spellcheck="false" autocomplete="off">
+            <button type="button" id="ev-copy-url" class="btn small" data-en="Copy" data-zh="复制">Copy</button></div>
+          <button type="button" id="ev-key" class="btn small" data-en="Make a Key" data-zh="生成密钥">Make a Key</button>
+          <div id="ev-new" class="ev-new" hidden>
+            <p class="small" data-en="This command holds your new key, shown only this once. Run it in a terminal to add Everything to Claude Code. For other agents: the address above, with the header Authorization: Bearer and the key." data-zh="这条命令里有你的新密钥，只显示这一次。在终端里运行它，就能把“总管”加到 Claude Code。其他智能体：使用上面的地址，并加上请求头 Authorization: Bearer 和密钥。">This command holds your new key, shown only this once. Run it in a terminal
+            to add Everything to Claude Code. For other agents: the address above, with the header Authorization: Bearer and the key.</p>
+            <pre id="ev-cmd" class="ev-cmd"></pre>
+            <button type="button" id="ev-copy" class="btn small primary" data-en="Copy the Command" data-zh="复制命令">Copy the Command</button>
+          </div>
+        </div>
+      </div>
     </div>
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
@@ -378,6 +405,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261212b"></script>
+<script src="chat.js?v=20261212e"></script>
 </body>
 </html>

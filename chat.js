@@ -84,6 +84,14 @@
              (/api/browser/take) makes taps and typing go to the page (/api/browser/act) and
              tells the agent to wait; Hand back (/api/browser/release) puts "carry on" in the
              message box. The takeover ends by itself 90 s after the panel stops asking.
+   Everything With a home base that has it (info feature "everything"), the list starts with
+             Everything (id "everything"): what is asked there goes to the home base
+             (POST /api/everything/asks), which files it into the chat it belongs in, answers
+             it there as this page would (agentTask / buildMessages have Python twins in
+             mtplx-assist.py: change them together), adds both to that chat, and fills in the
+             reply here ("working" until then; deskPoll follows it). Requests from other AI
+             agents arrive the same way, over the home base's /everything/mcp (msg.desk.via
+             names the agent). See "Everything (home base)" below.
    Keys      Made in the person's own browser (makeKey), never on the host. "Request one" on
              the sign-in card sends the host only the key's SHA-256 with a name and a note
              (POST /v1/key-requests) and keeps {id, key, check} in localStorage (mtplx.keyreq)
@@ -251,7 +259,8 @@ function mergeStored() {
   if (!Array.isArray(stored)) return false;
   var gone = goneLoad(), changed = false, mine = {};
   S.convs = S.convs.filter(function (c) {
-    var del = gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c);
+    var del = gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c) &&
+              !(isEverything(c) && !c.messages.length);
     if (del) { if (S.cur === c) S.cur = null; changed = true; }
     return !del;
   });
@@ -680,7 +689,10 @@ async function homeConnect(url) {
   await memLoad();
   renderHome(); renderModels();
   if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); }
+  if (everythingOK()) { everythingConv(); renderList(); }
+  deskWatch();
   browserLoad();
+  evLoad();
 }
 async function memMoveUp() {
   // When this browser connects: the memory kept in it is added to the home base (lines the
@@ -787,7 +799,8 @@ async function homeSync() {
     var remote = {}, gone = v.deleted || {};
     (v.chats || []).forEach(function (c) { remote[c.id] = c; });
     S.convs = S.convs.filter(function (c) {
-      var keep = !(gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c));
+      var keep = !(gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c)) ||
+               (isEverything(c) && !c.messages.length);       // an empty Everything has nothing to delete
       if (!keep) { if (S.cur === c) S.cur = null; changed = true; goneAdd(c.id); }
       return keep;
     });
@@ -810,6 +823,7 @@ async function homeSync() {
     }
     if (S.home.error) { S.home.error = ""; renderHome(); }
     if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
+    deskWatch();
     pushOpenPending();
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
   finally { S.home.syncing = false; }
@@ -1041,6 +1055,7 @@ function convTitle(c) {
 }
 // display title: the stored "New chat" sentinel is chrome, so it follows the language
 function convLabel(c) {
+  if (isEverything(c)) return L("Everything", "总管");
   return (!c.title || c.title === "New chat") ? L("New Chat", "新建对话") : c.title;
 }
 // The list is in order of the last message (conv.active), not of `updated`: renaming or editing a
@@ -1051,7 +1066,12 @@ function renderList() {
   var list = $("#conv-list");
   // a name being typed: redraw later, or the box would lose what is typed
   if (S.renaming && list.querySelector(".conv-name")) return;
+  if (everythingOK() && !S.convs.some(isEverything)) everythingConv();      // emptied: an empty one again
   var convs = S.convs.slice().sort(function (a, b) { return convTime(b) - convTime(a); });
+  // Everything first, on its own (shown while there is a home base that has it, or it has messages)
+  var ev = convs.find(isEverything);
+  convs = convs.filter(function (c) { return !isEverything(c); });
+  var top = ev && (everythingOK() || ev.messages.length) ? everythingRow(ev) : "";
   // pinned chats first, under their own heading; each group newest first
   var pinned = convs.filter(function (c) { return c.pinned; });
   if (pinned.length) convs = pinned.concat(convs.filter(function (c) { return !c.pinned; }));
@@ -1061,10 +1081,10 @@ function renderList() {
     var firstRest = convs[pinned.length];
     if (firstRest) heads[firstRest.id] = L("Recent", "最近");
   }
-  list.innerHTML = convs.length ? convs.map(function (c) {
+  list.innerHTML = top + (convs.length ? convs.map(function (c) {
     var head = heads && heads[c.id] ? '<div class="conv-group">' + esc(heads[c.id]) + "</div>" : "";
     return head + convRow(c);
-  }).join("") : '<p class="muted small side-empty">' + L("No chats yet", "还没有对话。") + "</p>";
+  }).join("") : '<p class="muted small side-empty">' + L("No chats yet", "还没有对话。") + "</p>");
   var box = list.querySelector(".conv-name");
   if (box) { box.focus(); box.select(); }
 }
@@ -1076,6 +1096,20 @@ var EDIT_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tru
   'stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 var TRASH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+var TRAY_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5 6.2 5.8A2 2 0 0 1 8.1 4.4h7.8a2 2 0 0 1 ' +
+  '1.9 1.4L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/></svg>';
+function everythingRow(c) {
+  // no Pin or Rename: it is always first and always called Everything; Delete empties it
+  var sub = deskWorking(c) ? L("Working…", "处理中…") : c.messages.length ? ago(convTime(c))
+    : L("Ask about anything", "什么都可以问");
+  return '<div class="conv everything-row' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
+    '<button type="button" class="conv-open"><span class="t"><span class="ev-icon">' + TRAY_SVG + "</span>" +
+    esc(convLabel(c)) + '</span><span class="muted">' + esc(sub) + "</span></button>" +
+    (c.messages.length ? '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' +
+      esc(L("Empty Everything", "清空“总管”")) + '" title="' + esc(L("Delete", "删除")) + '">' + TRASH_SVG + "</button></span>" : "") +
+    "</div>";
+}
 function convRow(c) {
   if (c.id === S.renaming) {
     return '<div class="conv on editing" data-id="' + esc(c.id) + '"><input class="conv-name" maxlength="80" value="' +
@@ -1105,6 +1139,7 @@ function togglePin(id) {
   toast(c.pinned ? L("Pinned to the top of the list", "已置顶到列表顶部。") : L("Unpinned", "已取消置顶。"));
 }
 function startRename(id) {
+  if (id === EVERYTHING) return;                       // always called Everything
   if (S.renaming) finishRename(true);                  // another name still open: keep what was typed there
   S.renaming = id;
   renderList();
@@ -1125,6 +1160,7 @@ function finishRename(save) {
       c.title = convTitle(c);
       c.updated = Date.now();
       saveConvs();                                      // the home base takes it, then your other devices
+      if (isEverything(S.cur)) renderLog(true);         // its "Filed in" links show the new name
     }
   }
   renderList();
@@ -1221,8 +1257,9 @@ function schedAt(m, opts) {
     opts || {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 }
 function userText(m) {
-  // what the model sees for a person's message; a scheduled run's task says it is one
-  if (!m.sched) return m.content;
+  // what the model sees for a person's message; a scheduled run's task says it is one, and a request
+  // another AI agent sent through Everything says which (mtplx-assist.py's user_text, word for word)
+  if (!m.sched) return m.desk && m.desk.via ? "[Sent for the person by their AI agent, " + m.desk.via + "]\n\n" + m.content : m.content;
   var at = schedAt(m, {weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   return L("[Scheduled task “" + m.sched.name + "”, run automatically on " + at + ". The reply after it is that run's result.]\n\n",
            "[定时任务“" + m.sched.name + "”，于 " + at + " 自动运行。后面的回复是这次运行的结果。]\n\n") + (m.content || "");
@@ -1236,7 +1273,7 @@ function msgHTML(m) {
       esc(m.content).replace(/\n/g, "<br>") + "</div></details></div></div>";
   }
   if (m.role === "user") {
-    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' +
+    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' + deskFromHTML(m) +
       (m.images && m.images.length ? '<div class="imgs">' + m.images.map(function (u) {
         return '<img alt="' + esc(L("attached picture", "附图")) + '" src="' + esc(u) + '">'; }).join("") + "</div>" : "") +
       (m.dropped ? '<p class="muted small">' + L("(" + m.dropped + " picture" + (m.dropped > 1 ? "s" : "") +
@@ -1244,6 +1281,7 @@ function msgHTML(m) {
         "（" + m.dropped + " 张图片已从这个浏览器的存储中移除）") + "</p>" : "") +
       '<div class="text">' + esc(m.content).replace(/\n/g, "<br>") + "</div></div></div>";
   }
+  if (m.status === "working") return '<div class="msg asst live" data-id="' + esc(m.id) + '">' + deskWaitHTML(m) + "</div>";
   var live = m.status === "waiting" || m.status === "streaming";
   var h = '<div class="msg asst' + (live ? " live" : "") + '" data-id="' + esc(m.id) + '">';
   if (m.kind === "agent") {
@@ -1267,6 +1305,11 @@ function msgHTML(m) {
   }
   }
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
+  if (m.desk && m.desk.chat && m.status === "done") {
+    h += '<button type="button" class="filed-link" data-open="' + esc(m.desk.chat.id) + '">' +
+      esc(L("Filed in “" + chatName(m.desk.chat) + "”", "已放进“" + chatName(m.desk.chat) + "”")) +
+      ' <span aria-hidden="true">›</span></button>';
+  }
   h += memOpsHTML(m);
   h += schedOpsHTML(m);
   h += memUsedHTML(m);
@@ -1287,9 +1330,10 @@ function msgHTML(m) {
     if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">' + esc(L("Copy", "复制")) + "</button>" : "") +
-      (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id ?
+      (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id && !m.desk ?
         '<button type="button" class="linkish check-msg">' + esc(L("Check Result", "查看结果")) + "</button>" : "") +
-      (isLast(m) ? '<button type="button" class="linkish retry-msg">' + esc(L("Retry", "重试")) + "</button>" : "") + "</div>";
+      (isLast(m) && !m.desk && !isEverything(S.cur) ? '<button type="button" class="linkish retry-msg">' +
+        esc(L("Retry", "重试")) + "</button>" : "") + "</div>";
   }
   return h + "</div>";
 }
@@ -1312,7 +1356,8 @@ function isLast(m) {
 }
 function renderLog(keepScroll) {
   var msgs = S.cur ? S.cur.messages : [];
-  $("#empty").hidden = msgs.length > 0;
+  $("#empty").hidden = msgs.length > 0 || isEverything(S.cur);
+  $("#empty-ev").hidden = msgs.length > 0 || !isEverything(S.cur);
   var log = $("#log"), at = log.scrollTop;
   var b = S.cur ? boundary(S.cur) : -1;
   $("#msgs").innerHTML = msgs.map(function (m, i) {
@@ -1382,7 +1427,7 @@ function setBusyUI() {
   b.setAttribute("aria-label", stop ? L("Stop", "停止") : L("Send", "发送"));
   b.title = b.getAttribute("aria-label");
 }
-function renderAll() { renderList(); renderModels(); renderLog(); setBusyUI(); }
+function renderAll() { renderList(); renderModels(); renderLog(); setBusyUI(); renderComposer(); }
 
 // ---------------------------------------------------------------- conversations
 
@@ -1398,12 +1443,15 @@ function openConv(id) {
 }
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
-  if (!c || !confirm(L('Delete "' + convLabel(c) + '" from this browser?',
-                       '从这个浏览器中删除“' + convLabel(c) + '”？'))) return;
+  var ask = isEverything(c)
+    ? L("Empty Everything? Its requests and answers go; the ones filed in other chats stay there.",
+        "清空“总管”？它里面的请求和回答会被删除；已经放进其他对话的仍保留在那里。")
+    : L('Delete "' + (c ? convLabel(c) : "") + '" from this browser?', '从这个浏览器中删除“' + (c ? convLabel(c) : "") + '”？');
+  if (!c || !confirm(ask)) return;
   if (S.busy && S.busy.conv === c) stop();
   goneAdd(c.id);
   S.convs = S.convs.filter(function (x) { return x !== c; });
-  if (S.cur === c) S.cur = null;
+  if (S.cur === c) S.cur = isEverything(c) && everythingOK() ? everythingConv() : null;
   homeDelete(c.id);
   saveConvs(); renderAll();
 }
@@ -1854,6 +1902,11 @@ function stop() {
 
 function send() {
   if (S.busy && S.busy.conv === S.cur) return stop();
+  if (isEverything(S.cur)) {               // the home base files it and answers it (see Everything)
+    var et = $("#input").value.trim();
+    if (et) everythingSend(et).then(function (sent) { if (sent) { $("#input").value = ""; autosize(); } });
+    return;
+  }
   if (S.busy) { toast(L("Another chat is still answering. Wait for it, or open it and press Stop.", "另一个对话还在回复中。请等它完成，或者打开那个对话点“停止”。")); return; }
   var input = $("#input"), text = input.value.trim();
   if (!text && !S.images.length) return;
@@ -2138,6 +2191,10 @@ $("#msgs").addEventListener("click", function (ev) {
   if (t.closest(".copy-code")) {
     var pre = t.closest(".code").querySelector("pre");
     navigator.clipboard.writeText(pre.textContent).then(function () { t.textContent = L("Copied", "已复制"); setTimeout(function () { t.textContent = L("Copy", "复制"); }, 1500); });
+  } else if (t.closest(".filed-link")) {
+    var fid = t.closest(".filed-link").dataset.open;
+    if (S.convs.some(function (c) { return c.id === fid; })) openConv(fid);
+    else toast(L("That chat isn't in this browser: it may have been deleted.", "这个浏览器里没有那个对话：它可能已被删除。"));
   } else if (t.closest(".file-img") || t.closest(".file-chip")) {
     var f = t.closest(".file-img") || t.closest(".file-chip");
     downloadFile(f.dataset.task, f.dataset.path);
@@ -2470,6 +2527,142 @@ function renderHome() {
   if (homeOn() && $("#settings").open) renderSchedules();
   renderPush();
   renderBrowser();
+  renderEverything();
+}
+
+// ---------------------------------------------------------------- Everything (home base)
+// One chat, at the top of the list, that knows about all the others (mtplx-assist.py, "Everything").
+// What is asked there goes to the home base (POST /api/everything/asks): a short model call files it
+// into the chat it belongs in, it is answered there as this page would answer it (that chat's
+// memory, history, files, and Tools if its last reply used them), the request and answer are added
+// to that chat, and Everything shows them with "Filed in <chat>". A request that fits no chat is
+// answered in Everything. Other AI agents can ask it too, at <home base>/everything/mcp with an
+// Everything key (Settings → Home Base). Its replies are made on the home base, so this page only
+// shows them: a request in progress (status "working") is followed by fetching the chat.
+
+var EVERYTHING = "everything";
+function everythingOK() { return homeOn() && (S.home.features || []).indexOf("everything") >= 0; }
+function isEverything(c) { return !!c && c.id === EVERYTHING; }
+function everythingConv() {
+  var c = S.convs.find(isEverything);
+  if (!c) {
+    c = {id: EVERYTHING, title: "Everything", named: true, everything: true, model: "", system: "",
+         created: 0, updated: 0, messages: []};
+    S.convs.push(c);
+  }
+  return c;
+}
+function deskWorking(c) { return !!c && c.messages.some(function (m) { return m.status === "working"; }); }
+function takeHomeCopy(fresh) {
+  // the home base's copy of a chat it changed, unless this browser's is newer
+  var cur = S.convs.find(function (c) { return c.id === fresh.id; });
+  if (cur && ((cur.updated || 0) > (fresh.updated || 0) || (S.busy && S.busy.conv === cur))) return;
+  replaceConv(cur, fresh);
+  S.home.pushed[fresh.id] = fresh.updated || 0;
+  saveLocal(); renderList();
+  if (S.cur && S.cur.id === fresh.id) renderLog(true);
+}
+var DESK = {timer: 0, sending: false};
+async function everythingSend(text) {
+  if (!everythingOK()) {
+    toast(L("Everything needs your home base: connect it in Settings.", "“总管”需要你的家庭基地：请在设置里连接。"));
+    return false;
+  }
+  if (S.images.length) {
+    toast(L("Pictures can't go through Everything yet: send them in their chat.", "图片暂时不能通过“总管”发送：请在相应的对话里发送。"));
+    return false;
+  }
+  if (DESK.sending) return false;
+  DESK.sending = true;
+  try {
+    var r = await hbFetch("POST", "/api/everything/asks", {message: text});
+    if (r.data && r.data.conv) takeHomeCopy(r.data.conv);
+    deskWatch();
+    return true;
+  } catch (e) { toast(L("Not sent. ", "没有发送。") + homeErrText(e)); return false; }
+  finally { DESK.sending = false; }
+}
+function deskWatch() {
+  clearTimeout(DESK.timer);
+  if (homeOn() && deskWorking(S.convs.find(isEverything))) DESK.timer = setTimeout(deskPoll, 3000);
+}
+async function deskPoll() {
+  var c = S.convs.find(isEverything);
+  if (!c || !homeOn() || !S.key) return;
+  if (document.visibilityState === "visible") {
+    try {
+      var fresh = await homeGetChat(EVERYTHING);
+      if (fresh && (fresh.updated || 0) > (c.updated || 0)) {
+        var was = {};
+        c.messages.forEach(function (m) { if (m.status === "working") was[m.id] = true; });
+        takeHomeCopy(fresh);
+        // a request just answered: its chat has the answer too
+        var done = fresh.messages.filter(function (m) { return was[m.id] && m.status !== "working" && m.desk && m.desk.chat; });
+        for (var i = 0; i < done.length; i++) {
+          var t = await homeGetChat(done[i].desk.chat.id).catch(function () { return null; });
+          if (t) takeHomeCopy(t);
+        }
+      }
+    } catch (e) {}
+  }
+  deskWatch();
+}
+setInterval(function () {                 // the time a request has been running
+  if (S.cur && isEverything(S.cur)) S.cur.messages.forEach(function (m) { if (m.status === "working") paint(m); });
+}, 1000);
+function deskWaitHTML(m) {
+  var d = m.desk || {}, title = d.chat ? chatName(d.chat) : "";
+  var what = d.stage === "queued" ? L("Waiting for another request to finish", "正在等另一个请求完成")
+    : d.stage === "working" ? (title ? L("Working in “" + title + "”", "正在“" + title + "”里处理") : L("Working", "正在处理"))
+    : L("Choosing a chat", "正在选择对话");
+  return '<div class="waiting"><span class="dot pulse"></span> ' + esc(what) + "… " +
+    fmtDur((Date.now() - (m.started || Date.now())) / 1000) + "</div>";
+}
+function chatName(ref) {
+  // a chat named in a reply, by its name now (it may have been renamed since)
+  var c = S.convs.find(function (x) { return x.id === ref.id; });
+  return c ? convLabel(c) : ref.title || "";
+}
+function deskFromHTML(m) {
+  // who sent a request that came through Everything
+  var d = m.desk;
+  if (!d) return "";
+  var t = isEverything(S.cur) ? (d.via ? L("From " + d.via, "来自 " + d.via) : "")
+    : d.via ? L("From " + d.via + ", through Everything", "来自 " + d.via + "（经由“总管”）")
+    : L("From Everything", "来自“总管”");
+  return t ? '<div class="desk-from">' + esc(t) + "</div>" : "";
+}
+function renderComposer() {
+  var ev = isEverything(S.cur);
+  document.body.classList.toggle("in-everything", ev);
+  $("#input").placeholder = ev ? L("Ask Everything", "问“总管”") : L("Message", "发消息");
+  if (ev) $("#hint").textContent = L("Each request goes to the chat it belongs in and is answered there; the answer shows here too.",
+                                    "每个请求都会被放进它所属的对话，并在那里回答；回答也会显示在这里。");
+}
+
+// Settings → Home Base → Everything: whether other agents may ask it, and their key
+function evUrl() { return S.home.url + "/everything/mcp"; }
+async function evLoad() {
+  if (!everythingOK()) { S.ev = null; renderEverything(); return; }
+  try { S.ev = (await hbFetch("GET", "/api/everything")).data; } catch (e) {}
+  renderEverything();
+}
+function renderEverything() {
+  var box = $("#ev-box");
+  if (!box) return;
+  box.hidden = !everythingOK() || !S.ev;
+  if (box.hidden) return;
+  var e = S.ev;
+  $("#ev-agents").checked = !!e.agents;
+  $("#ev-more").hidden = !e.agents;
+  if (!e.agents) $("#ev-new").hidden = true;
+  $("#ev-url").value = evUrl();
+  $("#ev-key").textContent = e.key ? L("Make a New Key", "生成新密钥") : L("Make a Key", "生成密钥");
+  var st = $("#ev-state");
+  st.className = "small" + (e.agents && e.key ? " ok" : "");
+  st.textContent = !e.agents ? L("Off: only you can ask Everything, here.", "已关闭：只有你能在这里问“总管”。")
+    : e.key ? L("On. Agents that have your Everything key can ask it.", "已开启。拥有你的“总管”密钥的智能体可以向它提问。")
+    : L("On, but no agent has a key yet: make one.", "已开启，但还没有智能体拿到密钥：请生成一个。");
 }
 
 // ---------------------------------------------------------------- the browser on the home base
@@ -2559,6 +2752,28 @@ document.addEventListener("click", function (ev) {
   if (t) browserDecide(t.dataset.browserOk === "1");
   if (ev.target.closest && ev.target.closest("[data-browser-view]")) bvOpen();
 });
+$("#ev-agents").addEventListener("change", async function () {
+  try { S.ev = (await hbFetch("PUT", "/api/everything", {agents: this.checked})).data; }
+  catch (e) { toast(L("Couldn't change it: ", "无法修改：") + homeErrText(e)); }
+  renderEverything();
+});
+$("#ev-key").addEventListener("click", async function () {
+  if (S.ev && S.ev.key && !confirm(L("Make a new key? Agents using the old one stop working until they get the new one.",
+                                     "生成新密钥？使用旧密钥的智能体将无法使用，直到它们拿到新密钥。"))) return;
+  this.disabled = true;
+  try {
+    var d = (await hbFetch("POST", "/api/everything/key")).data;
+    S.ev = d;
+    // shown this once: the home base keeps only its hash
+    $("#ev-cmd").textContent = "claude mcp add --transport http --scope user everything " + evUrl() +
+      ' --header "Authorization: Bearer ' + d.new_key + '"';
+    $("#ev-new").hidden = false;
+  } catch (e) { toast(L("No key made: ", "没有生成密钥：") + homeErrText(e)); }
+  this.disabled = false;
+  renderEverything();
+});
+$("#ev-copy").addEventListener("click", function () { copyText($("#ev-cmd").textContent); });
+$("#ev-copy-url").addEventListener("click", function () { copyText(evUrl()); });
 $("#browser-on").addEventListener("change", async function () {
   var on = this.checked;
   try {
@@ -3715,7 +3930,7 @@ $("#open-settings").addEventListener("click", function () {
     var tab = cur ? cur.dataset.tab : "chat";
     settingsTab(last === "tools" && tab === "chat" ? "tools" : tab);
   });
-  renderMemory(); renderHome();
+  renderMemory(); renderHome(); evLoad();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
   $("#system").disabled = !S.cur;

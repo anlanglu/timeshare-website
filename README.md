@@ -97,6 +97,12 @@ lives in `~/repos/mtplx-host`.
   Push): `chat-sw.js` is the service worker that shows it (no fetch handler, so the site
   loads as before) and `chat.webmanifest` lets an iPhone add the page to its Home Screen,
   which Safari requires for notifications.
+  With a home base, the list starts with **Everything**: one chat that knows the others. What is
+  asked there goes to the home base, which files it into the chat it belongs in and answers it
+  there (that chat's memory, history, files and way of answering), adds the request and answer to
+  that chat, and shows the answer in Everything with "Filed in …". Other AI agents can ask it over
+  MCP (Settings → Home Base → Everything makes their key). How it works: "Everything (home base)"
+  in `mtplx-assist.py`; how to use it: `MEMORY_AND_SCHEDULES.md` in the client repo.
   The note rules match the OpenCode plugin's and `mtplx-assist.py`'s: change them together.
   Read the header of `chat.js` before changing it.
 - `status.json` — live snapshot written every 60 s by

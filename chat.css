@@ -479,6 +479,31 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
 .mem-where.warn { color: var(--warn); }
 .mem-summary { margin: 0 0 0.4rem; color: var(--text); padding: 0 0.15rem; }
 
+/* Everything: first in the list, who sent a request, and the chat each answer was filed in */
+.everything-row { margin-bottom: 0.35rem; }
+.everything-row .conv-open > .t { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.ev-icon { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 7px; background: var(--accent-fill); color: #fff; flex: none; }
+.ev-icon svg { width: 16px; height: 16px; }
+.everything-row .conv-open .muted { align-self: center; }
+body.in-everything .tool-row { display: none; }
+.desk-from { font-size: 0.78rem; opacity: 0.85; margin-bottom: 0.15rem; }
+.filed-link {
+  display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; margin-top: 0.55rem; padding: 0.4rem 0.85rem;
+  border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 2rem;
+}
+@media (hover: hover) { .filed-link:hover { background: var(--fill2); } }
+.filed-link span { color: var(--muted); }
+.ev-box label:not(.check) { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.15rem; }
+.ev-box .home-row { margin-top: 0.4rem; }
+.ev-box #ev-key { margin-top: 0.7rem; }
+.ev-new { margin-top: 0.8rem; }
+.ev-new p { margin: 0 0.15rem; }
+.ev-cmd {
+  white-space: pre-wrap; word-break: break-all; font-size: 0.78rem; background: var(--fill); border-radius: 10px;
+  padding: 0.6rem 0.75rem; margin: 0.45rem 0 0.55rem; user-select: all; -webkit-user-select: all;
+}
+
 /* the browser on the home base: what waits for the person's OK */
 .browser-box textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
 .browser-box label:not(.check) { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.15rem; }
