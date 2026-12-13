@@ -496,7 +496,13 @@ body.in-everything .tool-row { display: none; }
 .filed-link span { color: var(--muted); }
 .ev-box label:not(.check) { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.15rem; }
 .ev-box .home-row { margin-top: 0.4rem; }
-.ev-box #ev-key { margin-top: 0.7rem; }
+.ev-box #ev-key { margin-top: 0.2rem; }
+.ev-how { margin: 0 0.15rem; }
+.ev-apps { list-style: none; margin: 0.55rem 0 0; padding: 0; background: var(--fill); border-radius: 12px; }
+.ev-apps li { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.8rem; min-height: 2.75rem; }
+.ev-apps li + li { border-top: 0.5px solid var(--line); }
+.ev-apps .ev-app-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-apps .ev-app-when { color: var(--muted); font-size: 0.82rem; }
 .ev-new { margin-top: 0.8rem; }
 .ev-new p { margin: 0 0.15rem; }
 .ev-cmd {

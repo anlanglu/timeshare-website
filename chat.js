@@ -2658,12 +2658,35 @@ function renderEverything() {
   if (!e.agents) $("#ev-new").hidden = true;
   $("#ev-url").value = evUrl();
   $("#ev-key").textContent = e.key ? L("Make a New Key", "生成新密钥") : L("Make a Key", "生成密钥");
+  var apps = e.apps || [];
   var st = $("#ev-state");
-  st.className = "small" + (e.agents && e.key ? " ok" : "");
+  st.className = "small" + (e.agents && (e.key || apps.length) ? " ok" : "");
   st.textContent = !e.agents ? L("Off: only you can ask Everything, here.", "已关闭：只有你能在这里问“总管”。")
-    : e.key ? L("On. Agents that have your Everything key can ask it.", "已开启。拥有你的“总管”密钥的智能体可以向它提问。")
-    : L("On, but no agent has a key yet: make one.", "已开启，但还没有智能体拿到密钥：请生成一个。");
+    : e.key || apps.length ? L("On. Agents with your Everything key, and apps you signed in, can ask it.",
+                               "已开启。拥有你的“总管”密钥的智能体和你登录的应用可以向它提问。")
+    : L("On, but nothing can ask it yet: sign in from Claude, or make a key.",
+        "已开启，但还没有谁能提问：从 Claude 登录，或生成一个密钥。");
+  var list = $("#ev-apps");
+  list.hidden = !apps.length;
+  list.innerHTML = apps.map(function (a) {
+    return '<li><span class="ev-app-name">' + esc(a.app || L("An app", "一个应用")) + '</span>' +
+      '<span class="ev-app-when">' + esc(L("Signed in ", "登录于 ") +
+        new Date((a.made || 0) * 1000).toLocaleDateString(undefined, {month: "short", day: "numeric"})) + '</span>' +
+      '<button type="button" class="linkish small" data-ev-signout="' + esc(a.id) + '">' +
+      esc(L("Sign Out", "退出登录")) + '</button></li>';
+  }).join("");
 }
+document.addEventListener("click", async function (ev) {
+  var b = ev.target.closest && ev.target.closest("[data-ev-signout]");
+  if (!b) return;
+  var a = ((S.ev && S.ev.apps) || []).find(function (x) { return x.id === b.dataset.evSignout; });
+  if (!confirm(L("Sign out " + ((a && a.app) || "this app") + "? It can't ask Everything until you sign in again there.",
+                 "退出 " + ((a && a.app) || "这个应用") + "？在那里重新登录之前，它无法向“总管”提问。"))) return;
+  b.disabled = true;
+  try { S.ev = (await hbFetch("DELETE", "/api/everything/apps/" + encodeURIComponent(b.dataset.evSignout))).data; }
+  catch (e) { toast(L("Couldn't sign it out: ", "无法退出：") + homeErrText(e)); }
+  renderEverything();
+});
 
 // ---------------------------------------------------------------- the browser on the home base
 
