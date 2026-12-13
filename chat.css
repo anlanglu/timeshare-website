@@ -510,6 +510,40 @@ body.in-everything .tool-row { display: none; }
   padding: 0.6rem 0.75rem; margin: 0.45rem 0 0.55rem; user-select: all; -webkit-user-select: all;
 }
 
+/* OpenCode on the home base: its sessions under Everything, and one of them open */
+.oc-group { margin: 0 0 0.35rem; }
+.oc-head {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0.6rem 0.7rem;
+  border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+@media (hover: hover) { .oc-head:hover { background: var(--fill); } }
+.oc-head .t { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; white-space: nowrap; }
+.oc-head .muted { margin-left: auto; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-chev { color: var(--muted); font-size: 1.1rem; line-height: 1; transition: transform 0.2s var(--ease); }
+.oc-group.open .oc-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .oc-chev { transition: none; } }
+.oc-icon { background: #3a3a3c; }
+.oc-row .conv-open { padding-left: 2.8rem; }
+.oc-row .conv-open .muted { display: inline-flex; align-items: center; gap: 0.35rem; }
+.oc-badge { border-radius: 999px; padding: 0.05rem 0.45rem; background: var(--warn-tint); color: var(--text); font-size: 0.72rem; }
+.oc-busy { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent-soft); }
+.oc-more { margin: 0.1rem 0 0.25rem 2.8rem; }
+.oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
+.oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.in-opencode #model, body.in-opencode #model-state, body.in-opencode .tool-row { display: none; }
+.oc-tool { margin: 0.4rem 0; padding: 0.45rem 0.75rem; border-radius: 10px; background: var(--fill); font-size: 0.88rem; }
+.oc-tool summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-tool summary code { font-size: 0.82rem; }
+.oc-tool.bad .tool-name { color: var(--bad); }
+.oc-tool pre { margin: 0.45rem 0 0.1rem; max-height: 18rem; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; }
+.oc-tool p { margin: 0.35rem 0 0; }
+.oc-mark { color: var(--muted); }
+.oc-status, .oc-earlier { margin: 0.45rem 0; text-align: center; color: var(--muted); font-size: 0.8rem; }
+.oc-perm-text { font-weight: 600; }
+.oc-perm pre { margin: 0.35rem 0 0.15rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--fill); white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; }
+.oc-loading { margin: 1rem 0; }
+
 /* the browser on the home base: what waits for the person's OK */
 .browser-box textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
 .browser-box label:not(.check) { display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.15rem; }
@@ -609,6 +643,9 @@ body.in-everything .tool-row { display: none; }
   .conv-open { font-size: 1.0625rem; padding: 0.8rem 0.4rem 0.8rem 0; box-shadow: inset 0 -0.5px 0 var(--line); background: var(--bg); }
   .conv.on, .conv.on .conv-open { background: var(--bg); }
   .conv-group { padding-left: 0; }
+  .oc-head { padding: 0.8rem 0.4rem 0.8rem 0; border-radius: 0; font-size: 1.0625rem; box-shadow: inset 0 -0.5px 0 var(--line); }
+  .oc-row .conv-open { padding-left: 2.1rem; }
+  .oc-more { margin-left: 2.1rem; }
   .side-foot { padding: 0.45rem 1rem 0; padding-bottom: max(0.45rem, env(safe-area-inset-bottom)); }
   .chat-head { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
   .log { padding-left: 0.85rem; padding-right: 0.85rem; }

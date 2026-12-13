@@ -165,7 +165,7 @@ var MEM_PROFILE_MAX = 1600, MEM_NOTE_MAX = 4000, LIVE_STALE_MS = 30 * 60 * 1000;
 // memory never keeps these (the same rule as the OpenCode plugin and the home base)
 var SECRET = /mtr_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(password|passwd|passcode|pin)\s*[:=]/i;
 var S = {key: "", tag: "", hash: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
-         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "",
+         loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "", oc: null, ocDetails: {},
          mem: {profile: "", notes: [], ok: false, error: ""},
          home: {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0},
          settings: {resume: true, model: "", tools: true, minutes: 20, memory: false}};
@@ -693,6 +693,7 @@ async function homeConnect(url) {
   deskWatch();
   browserLoad();
   evLoad();
+  ocLoad();
 }
 async function memMoveUp() {
   // When this browser connects: the memory kept in it is added to the home base (lines the
@@ -1071,7 +1072,7 @@ function renderList() {
   // Everything first, on its own (shown while there is a home base that has it, or it has messages)
   var ev = convs.find(isEverything);
   convs = convs.filter(function (c) { return !isEverything(c); });
-  var top = ev && (everythingOK() || ev.messages.length) ? everythingRow(ev) : "";
+  var top = (ev && (everythingOK() || ev.messages.length) ? everythingRow(ev) : "") + ocGroupHTML();
   // pinned chats first, under their own heading; each group newest first
   var pinned = convs.filter(function (c) { return c.pinned; });
   if (pinned.length) convs = pinned.concat(convs.filter(function (c) { return !c.pinned; }));
@@ -1355,6 +1356,13 @@ function isLast(m) {
   return msgs.length > 0 && msgs[msgs.length - 1] === m;
 }
 function renderLog(keepScroll) {
+  if (isOC(S.cur)) {                                    // an OpenCode session (see OpenCode on the home base)
+    $("#empty").hidden = $("#empty-ev").hidden = true;
+    var olog = $("#log"), oat = olog.scrollTop;
+    $("#msgs").innerHTML = ocLogHTML(S.cur);
+    olog.scrollTop = keepScroll ? oat : olog.scrollHeight;
+    return;
+  }
   var msgs = S.cur ? S.cur.messages : [];
   $("#empty").hidden = msgs.length > 0 || isEverything(S.cur);
   $("#empty-ev").hidden = msgs.length > 0 || !isEverything(S.cur);
@@ -1421,7 +1429,7 @@ var SEND_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tru
 var STOP_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor"/></svg>';
 function setBusyUI() {
   // Send is a round button with an arrow; while a reply is being written it is Stop (a square)
-  var b = $("#send"), stop = !!(S.busy && S.busy.conv === S.cur);
+  var b = $("#send"), stop = isOC(S.cur) ? !!(S.cur.busy && !$("#input").value.trim()) : !!(S.busy && S.busy.conv === S.cur);
   b.innerHTML = stop ? STOP_SVG : SEND_SVG;
   b.classList.toggle("stop", stop);
   b.setAttribute("aria-label", stop ? L("Stop", "停止") : L("Send", "发送"));
@@ -1901,6 +1909,7 @@ function stop() {
 }
 
 function send() {
+  if (isOC(S.cur)) return ocSend();                     // straight into the OpenCode session
   if (S.busy && S.busy.conv === S.cur) return stop();
   if (isEverything(S.cur)) {               // the home base files it and answers it (see Everything)
     var et = $("#input").value.trim();
@@ -2159,13 +2168,19 @@ $("#model").addEventListener("change", function () {
   renderModels();
 });
 function newChatClick() {
-  if (S.cur && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
+  if (S.cur && !isOC(S.cur) && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
   newConv(); closeSide(); renderAll(); $("#input").focus();
 }
 $("#new-chat").addEventListener("click", newChatClick);
 $("#new-chat2").addEventListener("click", newChatClick);   // the chat's top bar, on phones
 $("#conv-list").addEventListener("click", function (ev) {
+  if (ev.target.closest(".oc-head")) {                  // the OpenCode group opens and closes
+    try { localStorage.setItem("mtplx.oc.open", ocListOpen() ? "0" : "1"); } catch (e) {}
+    return renderList();
+  }
+  if (ev.target.closest(".oc-more")) { S.oc.all = !S.oc.all; return renderList(); }
   var row = ev.target.closest(".conv");
+  if (row && row.dataset.oc) return S.cur && S.cur.oc === row.dataset.oc ? closeSide() : ocOpen(row.dataset.oc);
   if (!row || row.classList.contains("editing")) return;
   if (row.classList.contains("swiped") && !ev.target.closest(".conv-acts")) return unswipe();
   if (ev.target.closest(".conv-del")) deleteConv(row.dataset.id);
@@ -2255,7 +2270,8 @@ function unswipe() {
 }
 $("#conv-list").addEventListener("touchstart", function (ev) {
   var row = ev.target.closest(".conv");
-  if (!row || row.classList.contains("editing") || ev.touches.length > 1 || ev.target.closest(".conv-acts")) return;
+  if (!row || row.classList.contains("editing") || ev.touches.length > 1 || ev.target.closest(".conv-acts") ||
+      !row.querySelector(".conv-acts")) return;
   if (!row.classList.contains("swiped")) unswipe();
   var acts = row.querySelector(".conv-acts");
   SWIPE = {row: row, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dir: 0, w: acts ? acts.offsetWidth : 0,
@@ -2633,8 +2649,20 @@ function deskFromHTML(m) {
   return t ? '<div class="desk-from">' + esc(t) + "</div>" : "";
 }
 function renderComposer() {
-  var ev = isEverything(S.cur);
+  var ev = isEverything(S.cur), oc = isOC(S.cur);
   document.body.classList.toggle("in-everything", ev);
+  document.body.classList.toggle("in-opencode", oc);
+  $("#oc-title").hidden = !oc;
+  $("#oc-perm").hidden = !(oc && S.cur.permissions && S.cur.permissions.length);
+  if (oc) {
+    $("#oc-title .t").textContent = S.cur.title || L("OpenCode session", "OpenCode 会话");
+    $("#oc-title .sub").textContent = (S.cur.project ? S.cur.project + " · " : "") + "OpenCode";
+    $("#oc-perm").innerHTML = ocPermHTML(S.cur);
+    $("#input").placeholder = L("Message OpenCode", "给 OpenCode 发消息");
+    $("#hint").textContent = S.cur.busy ? L("Working. A message now steers it; Stop interrupts it.", "工作中。现在发消息会引导它；“停止”会中断它。")
+      : L("Goes straight into this session in OpenCode on your home base.", "直接发进你家庭基地上 OpenCode 的这个会话。");
+    return;
+  }
   $("#input").placeholder = ev ? L("Ask Everything", "问“总管”") : L("Message", "发消息");
   if (ev) $("#hint").textContent = L("Each request goes to the chat it belongs in and is answered there; the answer shows here too.",
                                     "每个请求都会被放进它所属的对话，并在那里回答；回答也会显示在这里。");
@@ -2687,6 +2715,212 @@ document.addEventListener("click", async function (ev) {
   catch (e) { toast(L("Couldn't sign it out: ", "无法退出：") + homeErrText(e)); }
   renderEverything();
 });
+
+// ---------------------------------------------------------------- OpenCode on the home base
+//
+// The OpenCode sessions on the home base computer, under Everything in the list (Settings → Home Base →
+// OpenCode turns it on). Opening one shows it here, and what is typed goes straight into it, as in
+// OpenCode on that computer; its permission requests are answered with buttons. The page talks only
+// to the home base, which talks to OpenCode there (mtplx-assist.py, "OpenCode (home base)"). A
+// session is never saved in this browser: it lives in OpenCode.
+
+var TERMINAL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/>' +
+  '<path d="m7.5 10 2.5 2.5-2.5 2.5M12.5 15h4"/></svg>';
+var OC_SHOWN = 8;                        // sessions listed before "Show All"
+function ocOK() { return homeOn() && (S.home.features || []).indexOf("opencode") >= 0; }
+function ocOn() { return !!(ocOK() && S.oc && S.oc.on && S.oc.running); }
+function isOC(c) { return !!(c && c.oc); }
+function ocListOpen() { try { return localStorage.getItem("mtplx.oc.open") !== "0"; } catch (e) { return true; } }
+async function ocLoad() {
+  if (!ocOK()) { S.oc = null; renderOC(); renderList(); return; }
+  try {
+    var st = (await hbFetch("GET", "/api/opencode")).data;
+    S.oc = Object.assign(S.oc || {sessions: []}, st);
+    if (ocOn()) S.oc.sessions = (await hbFetch("GET", "/api/opencode/sessions")).data.sessions || [];
+    S.oc.error = "";
+  } catch (e) { S.oc = Object.assign(S.oc || {sessions: []}, {error: homeErrText(e)}); }
+  renderOC(); renderList();
+}
+function ocGroupHTML() {
+  if (!ocOn()) return "";
+  var all = S.oc.sessions || [], open = ocListOpen();
+  var shown = S.oc.all ? all : all.slice(0, OC_SHOWN);
+  var waiting = all.filter(function (s) { return s.waiting; }).length;
+  var head = '<button type="button" class="oc-head" aria-expanded="' + (open ? "true" : "false") + '">' +
+    '<span class="t"><span class="ev-icon oc-icon">' + TERMINAL_SVG + "</span>OpenCode</span>" +
+    '<span class="muted">' + esc(waiting ? L(waiting + " need your OK", waiting + " 个等你批准")
+      : all.length ? L(all.length + (all.length > 1 ? " sessions" : " session"), all.length + " 个会话")
+      : L("No sessions yet", "还没有会话")) + "</span>" +
+    '<span class="oc-chev" aria-hidden="true">›</span></button>';
+  if (!open) return '<div class="oc-group">' + head + "</div>";
+  return '<div class="oc-group open">' + head + shown.map(function (s) {
+    var state = s.waiting ? '<span class="oc-badge">' + esc(L("Needs your OK", "等你批准")) + "</span>"
+      : s.busy ? '<span class="oc-busy"><span class="dot pulse"></span>' + esc(L("Working", "工作中")) + "</span>" : "";
+    return '<div class="conv oc-row' + (S.cur && S.cur.oc === s.id ? " on" : "") + '" data-oc="' + esc(s.id) + '">' +
+      '<button type="button" class="conv-open"><span class="t">' + esc(s.title) + "</span>" +
+      '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button></div>";
+  }).join("") + (all.length > OC_SHOWN ? '<button type="button" class="linkish small oc-more">' +
+    esc(S.oc.all ? L("Show Fewer", "收起") : L("Show All " + all.length, "显示全部 " + all.length + " 个")) + "</button>" : "") +
+    "</div>";
+}
+function ocOpen(sid) {
+  var s = (S.oc && S.oc.sessions || []).find(function (x) { return x.id === sid; }) || {id: sid, title: "", project: ""};
+  S.cur = {id: "oc:" + sid, oc: sid, title: s.title, project: s.project, messages: [], permissions: [],
+           busy: s.busy, stamp: "", loading: true};
+  closeSide(); renderAll(); ocWatch();
+}
+async function ocWatch() {
+  // a long poll: the home base answers when the session changed, or after 20 s
+  var c = S.cur, token = {};
+  if (!isOC(c)) return;
+  c.watch = token;
+  while (S.cur === c && c.watch === token) {
+    try {
+      var v = (await hbFetch("GET", "/api/opencode/sessions/" + encodeURIComponent(c.oc) +
+                              "?wait=" + (c.stamp ? 20 : 0) + "&since=" + encodeURIComponent(c.stamp))).data;
+      if (S.cur !== c || c.watch !== token) return;
+      var changed = v.stamp !== c.stamp;
+      Object.assign(c, {title: v.title, project: v.project, messages: v.messages || [], permissions: v.permissions || [],
+                        busy: !!v.busy, stamp: v.stamp, more: v.more, loading: false, error: ""});
+      var row = (S.oc.sessions || []).find(function (x) { return x.id === c.oc; });
+      if (row) { row.busy = c.busy; row.waiting = c.permissions.length; row.title = c.title; }
+      if (changed) { ocPaint(); renderList(); }
+    } catch (e) {
+      if (S.cur !== c) return;
+      c.loading = false; c.error = homeErrText(e); ocPaint();
+      await new Promise(function (r) { setTimeout(r, 3000); });
+    }
+  }
+}
+function ocPaint() {
+  // redraw the open session, keeping the scroll unless it was at the bottom
+  var log = $("#log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+  renderLog(!atBottom); renderComposer(); setBusyUI();
+}
+function ocLogHTML(c) {
+  if (c.error && !c.messages.length) return '<p class="chat-error">' + esc(c.error) + "</p>";
+  if (c.loading) return '<div class="waiting oc-loading"><span class="dot pulse"></span> ' + esc(L("Opening the session…", "正在打开会话…")) + "</div>";
+  var h = c.more ? '<p class="muted small oc-earlier">' + esc(L("Earlier messages are in OpenCode on your home base.",
+                                                               "更早的消息在家庭基地上的 OpenCode 里。")) + "</p>" : "";
+  h += c.messages.map(ocMsgHTML).join("");
+  if (c.busy && !c.messages.some(function (m) { return m.role === "assistant" && !m.done; })) {
+    h += '<div class="msg asst live"><div class="waiting"><span class="dot pulse"></span> ' + esc(L("Working…", "工作中…")) + "</div></div>";
+  }
+  if (c.error) h += '<p class="chat-error">' + esc(c.error) + "</p>";
+  return h;
+}
+var OC_TOOL_MARK = {completed: "✓", error: "✕", running: "…", pending: "…"};
+function ocMsgHTML(m) {
+  if (m.role === "user") {
+    return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble"><div class="text">' +
+      esc(m.text).replace(/\n/g, "<br>") + "</div></div></div>";
+  }
+  if (m.role === "status") {
+    var word = {interrupted: L("Stopped", "已停止"), failed: L("Failed", "失败")}[m.outcome];
+    return word ? '<div class="oc-status">' + esc(word) + "</div>" : "";
+  }
+  if (m.role !== "assistant") return "";
+  var live = !m.done, h = '<div class="msg asst oc-msg' + (live ? " live" : "") + '" data-id="' + esc(m.id) + '">';
+  (m.parts || []).forEach(function (p, i) {
+    var k = m.id + ":" + i;
+    if (p.type === "text") h += '<div class="md">' + md(p.text) + "</div>";
+    else if (p.type === "reasoning") {
+      h += '<details class="think" data-k="' + esc(k) + '"' + (S.ocDetails[k] ? " open" : "") + "><summary>" +
+        esc(L("Thinking", "思考")) + '</summary><div class="think-body">' + esc(p.text).replace(/\n/g, "<br>") + "</div></details>";
+    } else if (p.type === "tool") {
+      var mark = OC_TOOL_MARK[p.status] || "";
+      h += '<details class="oc-tool' + (p.status === "error" ? " bad" : "") + '" data-k="' + esc(k) + '"' +
+        (S.ocDetails[k] ? " open" : "") + '><summary><span class="tool-name">' + esc(p.name) + "</span>" +
+        (p.title ? " <code>" + esc(p.title) + "</code>" : "") + (mark ? ' <span class="oc-mark">' + esc(mark) + "</span>" : "") +
+        "</summary>" + (p.output ? "<pre>" + esc(p.output) + "</pre>" : '<p class="muted small">' +
+        esc(p.status === "completed" ? L("No output", "没有输出") : L("Running", "运行中")) + "</p>") + "</details>";
+    }
+  });
+  if (live && !(m.parts || []).length) h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(L("Working…", "工作中…")) + "</div>";
+  if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
+  if (!live && m.model) h += '<div class="meta"><span>' + esc(m.model + (m.agent ? " · " + m.agent : "")) + "</span></div>";
+  return h + "</div>";
+}
+function ocPermHTML(c) {
+  var r = (c.permissions || [])[0];
+  if (!r) return "";
+  var what = (r.resources || []).join("\n") || r.action;
+  var always = (r.save || []).length ? L("Always Allow “" + r.save.join(", ") + "”", "总是允许“" + r.save.join("、") + "”")
+    : L("Always Allow", "总是允许");
+  return '<div class="oc-perm-text">' + esc(L("OpenCode wants to " + (r.action === "shell" ? "run a command" : r.action) + ":",
+                                              "OpenCode 想要" + (r.action === "shell" ? "运行一条命令" : r.action) + "：")) +
+    "</div><pre>" + esc(what) + "</pre>" + (r.message ? '<p class="small">' + esc(r.message) + "</p>" : "") +
+    '<div class="btns"><button type="button" class="btn small primary" data-oc-perm="once">' + esc(L("Allow Once", "允许一次")) +
+    '</button><button type="button" class="btn small" data-oc-perm="always">' + esc(always) +
+    '</button><button type="button" class="btn small" data-oc-perm="reject">' + esc(L("Deny", "拒绝")) + "</button></div>" +
+    (c.permissions.length > 1 ? '<p class="muted small">' + esc(L((c.permissions.length - 1) + " more after this",
+                                                                  "之后还有 " + (c.permissions.length - 1) + " 个")) + "</p>" : "");
+}
+async function ocPermAnswer(decision) {
+  var c = S.cur, r = isOC(c) && (c.permissions || [])[0];
+  if (!r) return;
+  document.querySelectorAll("[data-oc-perm]").forEach(function (b) { b.disabled = true; });
+  try {
+    await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/permissions/" + encodeURIComponent(r.id),
+                  {decision: decision});
+    c.permissions = c.permissions.slice(1); renderComposer();
+  } catch (e) { toast(L("OpenCode didn't take the answer: ", "OpenCode 没有收到这个回答：") + homeErrText(e)); renderComposer(); }
+}
+async function ocSend() {
+  var c = S.cur, input = $("#input"), text = input.value.trim();
+  if (!text) { if (c.busy) ocStop(); return; }
+  try {
+    await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/prompt", {text: text});
+    if (S.cur === c) { input.value = ""; autosize(); c.busy = true; setBusyUI(); }
+  } catch (e) { toast(L("OpenCode didn't take the message: ", "OpenCode 没有收到这条消息：") + homeErrText(e)); }
+}
+async function ocStop() {
+  var c = S.cur;
+  try { await hbFetch("POST", "/api/opencode/sessions/" + encodeURIComponent(c.oc) + "/stop", {}); }
+  catch (e) { toast(L("Couldn't stop it: ", "无法停止：") + homeErrText(e)); }
+}
+function renderOC() {
+  var box = $("#oc-box");
+  if (!box) return;
+  box.hidden = !ocOK() || !S.oc;
+  if (box.hidden) return;
+  $("#oc-on").checked = !!S.oc.on;
+  var st = $("#oc-state");
+  st.className = "small" + (S.oc.on && S.oc.running ? " ok" : "");
+  st.textContent = S.oc.error && !S.oc.running && S.oc.error.indexOf("isn't running") < 0 ? S.oc.error
+    : !S.oc.running ? L("OpenCode isn't running on your home base. Open it there once, then come back.",
+                        "家庭基地上的 OpenCode 没有在运行。在那台电脑上打开一次 OpenCode，再回来。")
+    : !S.oc.on ? L("Off. OpenCode " + S.oc.version + " is running on your home base.",
+                   "已关闭。家庭基地上正在运行 OpenCode " + S.oc.version + "。")
+    : L("On. Your OpenCode sessions are in the chat list, under Everything.", "已开启。你的 OpenCode 会话在对话列表里，“总管”下面。");
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest && ev.target.closest("[data-oc-perm]");
+  if (b) ocPermAnswer(b.dataset.ocPerm);
+});
+$("#msgs").addEventListener("toggle", function (ev) {       // a tool's output stays open as the session updates
+  var d = ev.target;
+  if (d.dataset && d.dataset.k) { if (d.open) S.ocDetails[d.dataset.k] = 1; else delete S.ocDetails[d.dataset.k]; }
+}, true);
+$("#input").addEventListener("input", function () { if (isOC(S.cur)) setBusyUI(); });
+$("#oc-on").addEventListener("change", async function () {
+  var on = this.checked;
+  if (on && !confirm(L("Control OpenCode from this page? Anyone with your mtplx key could then drive OpenCode, which can " +
+                       "run commands on your home base computer.",
+                       "要从这个页面控制 OpenCode 吗？这样一来，任何拿到你 mtplx 密钥的人都能操控 OpenCode，而它可以在你的家庭基地电脑上运行命令。"))) {
+    this.checked = false; return;
+  }
+  try { S.oc = Object.assign(S.oc || {sessions: []}, (await hbFetch("PUT", "/api/opencode", {on: on})).data); }
+  catch (e) { toast(L("Couldn't change it: ", "无法修改：") + homeErrText(e)); }
+  if (!on && isOC(S.cur)) S.cur = null;
+  await ocLoad(); renderAll();
+});
+setInterval(function () {                 // the session list: busy, waiting for an OK, new sessions
+  if (ocOn() && !document.hidden) hbFetch("GET", "/api/opencode/sessions").then(function (r) {
+    S.oc.sessions = r.data.sessions || []; renderList();
+  }).catch(function () {});
+}, 20000);
 
 // ---------------------------------------------------------------- the browser on the home base
 
@@ -3953,10 +4187,10 @@ $("#open-settings").addEventListener("click", function () {
     var tab = cur ? cur.dataset.tab : "chat";
     settingsTab(last === "tools" && tab === "chat" ? "tools" : tab);
   });
-  renderMemory(); renderHome(); evLoad();
+  renderMemory(); renderHome(); evLoad(); ocLoad();
   closeSide();
   $("#system").value = (S.cur && S.cur.system) || "";
-  $("#system").disabled = !S.cur;
+  $("#system").disabled = !S.cur || isOC(S.cur);
   $("#system").placeholder = S.cur
     ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
     : L("Start a chat first.", "请先开始一个对话。");

@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261212d">
-<link rel="stylesheet" href="chat.css?v=20261213a">
+<link rel="stylesheet" href="chat.css?v=20261213b">
 <script src="i18n.js"></script>
 </head>
 <body class="chat-page">
@@ -106,6 +106,7 @@
       <div class="title-menu">
         <select id="model" aria-label="Model" data-en-aria="Model" data-zh-aria="模型"></select>
         <span id="model-state" class="model-state" aria-live="polite"></span>
+        <div id="oc-title" class="oc-title" hidden><span class="t"></span><span class="sub"></span></div>
       </div>
       <button id="new-chat2" class="icon-btn plain" type="button" aria-label="New Chat" title="New Chat"
               data-en-aria="New Chat" data-zh-aria="新建对话" data-en-title="New Chat" data-zh-title="新建对话"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5z"/></svg></button>
@@ -127,6 +128,7 @@
 
     <form id="composer" class="composer">
       <div id="approve-bar" class="approve-box approve-bar" hidden></div>
+      <div id="oc-perm" class="approve-box approve-bar oc-perm" role="alert" hidden></div>
       <div id="previews" class="previews" hidden></div>
       <div class="row">
         <div class="tool-row">
@@ -330,6 +332,16 @@
           </div>
         </div>
       </div>
+      <div id="oc-box" class="sched-box oc-box" hidden>
+        <h3 data-en="OpenCode" data-zh="OpenCode">OpenCode</h3>
+        <p class="muted small" data-en="Control the OpenCode sessions on your home base from this page: read them, send them messages, stop them and answer their permission requests. Nothing new goes on the internet: this page talks to your home base, and your home base to OpenCode on the same computer." data-zh="在这个页面上控制家庭基地上的 OpenCode 会话：查看它们、给它们发消息、停止它们、回答它们的权限请求。不会有新东西放到互联网上：这个页面只和你的家庭基地通信，家庭基地再和同一台电脑上的 OpenCode 通信。">Control the OpenCode sessions on your home base from this page: read them,
+        send them messages, stop them and answer their permission requests. Nothing new goes on the internet: this page talks to
+        your home base, and your home base to OpenCode on the same computer.</p>
+        <p class="muted small" data-en="With this on, anyone with your mtplx key can drive OpenCode, which can run commands on your home base computer." data-zh="开启后，任何拿到你 mtplx 密钥的人都能操控 OpenCode，而它可以在你的家庭基地电脑上运行命令。">With this on, anyone with your mtplx key can drive OpenCode, which can run
+        commands on your home base computer.</p>
+        <div class="group"><label class="check toggle"><input type="checkbox" id="oc-on"><span data-lang="en">Control OpenCode From Here</span><span data-lang="zh">在这里控制 OpenCode</span></label></div>
+        <p class="small" id="oc-state"></p>
+      </div>
     </div>
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
@@ -410,6 +422,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261213a"></script>
+<script src="chat.js?v=20261213b"></script>
 </body>
 </html>
