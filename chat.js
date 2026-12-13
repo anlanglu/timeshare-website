@@ -2182,6 +2182,7 @@ $("#conv-list").addEventListener("click", function (ev) {
   }
   if (ev.target.closest(".oc-more")) { S.oc.all = !S.oc.all; return renderList(); }
   var row = ev.target.closest(".conv");
+  if (ev.target.closest(".oc-group") && ocPickClick(ev, row)) return;
   if (row && row.dataset.oc) return S.cur && S.cur.oc === row.dataset.oc ? closeSide() : ocOpen(row.dataset.oc);
   if (!row || row.classList.contains("editing")) return;
   if (row.classList.contains("swiped") && !ev.target.closest(".conv-acts")) return unswipe();
@@ -2761,19 +2762,97 @@ function ocGroupHTML() {
       : L("No sessions yet", "还没有会话")) + "</span>" +
     '<span class="oc-chev" aria-hidden="true">›</span></button>';
   if (!open) return '<div class="oc-group">' + head + "</div>";
-  return '<div class="oc-group open">' + head +
-    '<div class="conv oc-row oc-new-row' + (ocFresh(S.cur) ? " on" : "") + '" data-oc="new"><button type="button" class="conv-open">' +
-    '<span class="t">' + esc(L("New Session", "新会话")) + '</span><span class="muted oc-plus" aria-hidden="true">＋</span></button></div>' +
+  var sel = S.oc.sel, n = ocPicked().length, del = S.oc.deleting;
+  var top = !sel ? '<div class="conv oc-row oc-new-row' + (ocFresh(S.cur) ? " on" : "") + '" data-oc="new"><button type="button" class="conv-open">' +
+      '<span class="t">' + esc(L("New Session", "新会话")) + '</span><span class="muted oc-plus" aria-hidden="true">＋</span></button></div>'
+    : '<div class="oc-selbar"><button type="button" class="linkish small oc-sel-cancel"' + (del ? " disabled" : "") + ">" +
+      esc(L("Cancel", "取消")) + '</button><span class="muted" role="status">' +
+      esc(del ? L("Deleting " + del.done + " of " + del.of + "…", "正在删除 " + del.done + " / " + del.of + "…")
+          : n ? L(n + " Selected", "已选 " + n + " 个") : L("Select Sessions", "选择会话")) + "</span>" +
+      '<button type="button" class="linkish small oc-sel-del"' + (n && !del ? "" : " disabled") + ">" +
+      esc(L("Delete", "删除")) + "</button></div>";
+  var foot = (all.length > OC_SHOWN ? '<button type="button" class="linkish small oc-more">' +
+      esc(S.oc.all ? L("Show Fewer", "收起") : L("Show All " + all.length, "显示全部 " + all.length + " 个")) + "</button>" : "") +
+    (!all.length ? "" : !sel ? '<button type="button" class="linkish small oc-select">' + esc(L("Select", "选择")) + "</button>"
+      : '<button type="button" class="linkish small oc-sel-all"' + (del ? " disabled" : "") + ">" +
+        esc(n === all.length ? L("Deselect All", "全部取消") : L("Select All", "全选")) + "</button>");
+  return '<div class="oc-group open' + (sel ? " selecting" : "") + '">' + head + top +
     shown.map(function (s) {
       var state = s.waiting ? '<span class="oc-badge">' + esc(L("Needs your OK", "等你批准")) + "</span>"
         : s.asking ? '<span class="oc-badge">' + esc(L("Has a question", "有问题要问你")) + "</span>"
         : s.busy ? '<span class="oc-busy"><span class="dot pulse"></span>' + esc(L("Working", "工作中")) + "</span>" : "";
-      return '<div class="conv oc-row' + (S.cur && S.cur.oc === s.id ? " on" : "") + '" data-oc="' + esc(s.id) + '">' +
-        '<button type="button" class="conv-open"><span class="t">' + esc(s.title) + "</span>" +
-        '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button></div>";
-    }).join("") + (all.length > OC_SHOWN ? '<button type="button" class="linkish small oc-more">' +
-    esc(S.oc.all ? L("Show Fewer", "收起") : L("Show All " + all.length, "显示全部 " + all.length + " 个")) + "</button>" : "") +
-    "</div>";
+      var picked = !!(sel && sel[s.id]);
+      return '<div class="conv oc-row' + (sel ? (picked ? " oc-pick picked" : " oc-pick") : S.cur && S.cur.oc === s.id ? " on" : "") +
+        '" data-oc="' + esc(s.id) + '">' +
+        '<button type="button" class="conv-open"' + (sel ? ' aria-pressed="' + picked + '"' : "") + ">" +
+        (sel ? '<span class="oc-check" aria-hidden="true"></span>' : "") + '<span class="t">' + esc(s.title) + "</span>" +
+        '<span class="muted">' + state + esc(s.project + " · " + ago(s.updated)) + "</span></button>" +
+        (sel ? "" : '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' +
+          esc(L("Delete this session", "删除此会话")) + '" title="' + esc(L("Delete", "删除")) + '">' + TRASH_SVG + "</button></span>") +
+        "</div>";
+    }).join("") + (foot ? '<div class="oc-foot">' + foot + "</div>" : "") + "</div>";
+}
+function ocPicked() {
+  // the ticked sessions still in the list (one deleted elsewhere drops out)
+  var sel = S.oc && S.oc.sel;
+  return sel ? (S.oc.sessions || []).filter(function (s) { return sel[s.id]; }) : [];
+}
+function ocPickClick(ev, row) {
+  // the OpenCode group's own clicks (Select and its bar, a ticked row, a row's Delete): true when handled
+  var t = ev.target, id = row && row.dataset.oc;
+  if (t.closest(".oc-select")) { S.oc.sel = {}; unswipe(); }
+  else if (t.closest(".oc-sel-cancel")) S.oc.sel = null;
+  else if (t.closest(".oc-sel-del")) { ocDelete(ocPicked().map(function (s) { return s.id; })); return true; }
+  else if (t.closest(".oc-sel-all")) {
+    var all = S.oc.sessions || [], every = ocPicked().length === all.length;
+    S.oc.sel = {};
+    if (!every) { all.forEach(function (s) { S.oc.sel[s.id] = 1; }); S.oc.all = true; }   // all of them, in view
+  } else if (!id || id === "new") return false;
+  else if (S.oc.sel) {
+    if (S.oc.deleting) return true;
+    if (S.oc.sel[id]) delete S.oc.sel[id]; else S.oc.sel[id] = 1;
+  } else if (row.classList.contains("swiped") && !t.closest(".conv-acts")) { unswipe(); return true; }
+  else if (t.closest(".conv-del")) { ocDelete([id]); return true; }
+  else return false;
+  renderList();
+  return true;
+}
+async function ocDelete(ids) {
+  // for good, in OpenCode on the home base: a session working now stops first
+  var picked = (S.oc.sessions || []).filter(function (s) { return ids.indexOf(s.id) >= 0; });
+  if (!picked.length || S.oc.deleting) return;
+  var busy = picked.filter(function (s) { return s.busy; }).length, one = picked.length === 1;
+  var ask = one ? L('Delete "' + picked[0].title + '" from OpenCode? Its messages are deleted for good.',
+                    "从 OpenCode 中删除“" + picked[0].title + "”？它的消息会被永久删除。")
+    : L("Delete " + picked.length + " OpenCode sessions? Their messages are deleted for good.",
+        "删除 " + picked.length + " 个 OpenCode 会话？它们的消息会被永久删除。");
+  if (busy) ask += " " + (one ? L("It's working right now, so this stops it.", "它正在工作，删除会让它停下。")
+    : L(busy + (busy > 1 ? " of them are" : " of them is") + " working right now, so this stops " + (busy > 1 ? "them." : "it."),
+        "其中 " + busy + " 个正在工作，删除会让它们停下。"));
+  if (!confirm(ask)) return;
+  unswipe();
+  S.oc.deleting = {done: 0, of: picked.length};
+  renderList();
+  var failed = [];
+  for (var i = 0; i < picked.length; i++) {
+    var s = picked[i];
+    try {
+      await hbFetch("DELETE", ocPath(s.id));
+      S.oc.sessions = (S.oc.sessions || []).filter(function (x) { return x.id !== s.id; });
+      if (S.oc.sel) delete S.oc.sel[s.id];
+      if (S.cur && S.cur.oc === s.id) { S.cur = null; renderAll(); }
+    } catch (e) { failed.push('"' + s.title + '": ' + homeErrText(e)); }
+    S.oc.deleting.done = i + 1;
+    renderList();
+  }
+  S.oc.deleting = null;
+  if (!failed.length) S.oc.sel = null;      // what wasn't deleted stays ticked, to try again
+  try { S.oc.sessions = (await hbFetch("GET", "/api/opencode/sessions")).data.sessions || []; } catch (e) {}
+  renderList();
+  var done = picked.length - failed.length;
+  if (!failed.length) toast(one ? L("Deleted.", "已删除。") : L("Deleted " + done + " sessions.", "已删除 " + done + " 个会话。"));
+  else toast((done ? L("Deleted " + done + ". ", "已删除 " + done + " 个。") : "") +
+             L("Not deleted: ", "没有删除：") + failed[0] + (failed.length > 1 ? L(" (and " + (failed.length - 1) + " more)", "（还有 " + (failed.length - 1) + " 个）") : ""));
 }
 function ocOpen(sid) {
   if (sid === "new") return ocNew();
@@ -3119,6 +3198,7 @@ $("#oc-on").addEventListener("change", async function () {
   try { S.oc = Object.assign(S.oc || {sessions: []}, (await hbFetch("PUT", "/api/opencode", {on: on})).data); }
   catch (e) { toast(L("Couldn't change it: ", "无法修改：") + homeErrText(e)); }
   if (!on && isOC(S.cur)) S.cur = null;
+  if (!on && S.oc) S.oc.sel = null;
   await ocLoad(); renderAll();
 });
 setInterval(function () {                 // the session list: busy, waiting for an OK or an answer, new sessions

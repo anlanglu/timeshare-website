@@ -527,7 +527,26 @@ body.in-everything .tool-row { display: none; }
 .oc-row .conv-open .muted { display: inline-flex; align-items: center; gap: 0.35rem; }
 .oc-badge { border-radius: 999px; padding: 0.05rem 0.45rem; background: var(--warn-tint); color: var(--text); font-size: 0.72rem; }
 .oc-busy { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent-soft); }
-.oc-more { margin: 0.1rem 0 0.25rem 2.8rem; }
+.oc-foot { display: flex; align-items: center; gap: 0.4rem; margin: 0.1rem 0.2rem 0.25rem 2.8rem; }
+.oc-foot .oc-select, .oc-foot .oc-sel-all { margin-left: auto; }
+/* Select: tick sessions, then Delete; the bar stays at the top while the list scrolls */
+.oc-selbar {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  min-height: 2.5rem; padding: 0.2rem 0.2rem 0.2rem 2.4rem; background: var(--panel);
+}
+.oc-selbar .muted { font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-sel-del:not(:disabled) { color: var(--bad); font-weight: 600; }
+.oc-selbar .linkish:disabled, .oc-foot .linkish:disabled { opacity: 0.4; cursor: default; }
+.oc-pick .conv-open { position: relative; }
+.oc-check {
+  position: absolute; left: 0.8rem; top: 50%; width: 1.3rem; height: 1.3rem; margin-top: -0.65rem; box-sizing: border-box;
+  border: 1.5px solid var(--muted); border-radius: 50%;
+}
+.picked .oc-check { background: var(--accent); border-color: var(--accent); }
+.picked .oc-check::after {
+  content: ""; position: absolute; left: 0.38rem; top: 0.17rem; width: 0.3rem; height: 0.6rem;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -667,7 +686,9 @@ body.in-opencode #browser-chip { display: none !important; }
   .conv-group { padding-left: 0; }
   .oc-head { padding: 0.8rem 0.4rem 0.8rem 0; border-radius: 0; font-size: 1.0625rem; box-shadow: inset 0 -0.5px 0 var(--line); }
   .oc-row .conv-open { padding-left: 2.1rem; }
-  .oc-more { margin-left: 2.1rem; }
+  .oc-foot { margin-left: 2.1rem; }
+  .oc-selbar { padding-left: 1.7rem; background: var(--bg); box-shadow: inset 0 -0.5px 0 var(--line); }
+  .oc-check { left: 0.2rem; }
   .side-foot { padding: 0.45rem 1rem 0; padding-bottom: max(0.45rem, env(safe-area-inset-bottom)); }
   .chat-head { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
   .log { padding-left: 0.85rem; padding-right: 0.85rem; }
