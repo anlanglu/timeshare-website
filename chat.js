@@ -137,7 +137,8 @@ var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
 var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
-                 "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-inkling-2-mini-optimized-quality"];
+                 "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-inkling-2-mini-optimized-quality"];
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 // The router's queue notice; older replies may contain it, so it is also removed from history.
 var QUEUE_NOTICE = /\[mtplx\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;

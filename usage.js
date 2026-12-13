@@ -88,7 +88,9 @@ var MODELS = {
   "mtplx-inkling":   { name: "Inkling 2 Mini",          color: "var(--m-inkling)",   port: 8003 },
   "mtplx-qwen4":     { name: "Qwen4 35B-A3B",           color: "var(--m-qwen4)",     port: 8008 },
   "mtplx-qwen4ou":   { name: "Qwen4 35B-A3B OpenUncensored", color: "var(--m-qwen4ou)", port: 8011 },
-  "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 }
+  "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
+  // qwen4's orange in stripes (app.css); `line` is the solid colour for strokes such as gauges
+  "mtplx-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", line: "var(--m-qwen4)", port: 8014 }
 };
 // Models removed from the host arrive from stats.json as one "retired" entry
 // (generate_dashboard.py counts every provider without a conf there).
@@ -103,7 +105,7 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["mtplx-qwen4ou", "mtplx-qwen4", "mtplx-qwen4ou8", "mtplx-inkling"];
+var CHAT_ORDER = ["mtplx-qwen4ou", "mtplx-qwen4", "mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-inkling"];
 var modelInfo = function (key) {
   if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
@@ -480,7 +482,7 @@ function render(d, mount) {
         '<td data-label="' + L("Writing Speed", "生成速度") + '"><div class="speed" data-tip="' +
           esc(mi.name + "|" + L("Typical " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · fastest 5% above " + Math.round(p.decode[1]) + " tok/s" : "") + " · dial 0–" + gaugeMax,
                                "典型 " + Math.round(p.decode[0]) + " tok/s" + (p.decode[1] ? " · 最快的 5% 超过 " + Math.round(p.decode[1]) + " tok/s" : "") + " · 刻度 0–" + gaugeMax)) + '">' +
-          gauge(p.decode[0], gaugeMax, mi.color, L(Math.round(p.decode[0]) + " tokens per second, on a 0 to " + gaugeMax + " scale",
+          gauge(p.decode[0], gaugeMax, mi.line || mi.color, L(Math.round(p.decode[0]) + " tokens per second, on a 0 to " + gaugeMax + " scale",
                                                   "每秒 " + Math.round(p.decode[0]) + " 个 token，刻度 0 到 " + gaugeMax)) +
           '<div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
         '<td data-label="' + L("Prompt Reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%;background:' + mi.color + '"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';

@@ -15,7 +15,10 @@
    ComfyUI). Each mode uses its own steps of the same hues, so a model keeps its colour; both
    passed validate_palette.js on the card colour (dark on #1c1c1e, light on #ffffff, 2026-12-12).
    In light mode aqua, yellow and pink are under 3:1 on white, so every chart that uses them keeps
-   a legend with names or a table view. Keep the order if you swap a colour. */
+   a legend with names or a table view. Keep the order if you swap a colour.
+   A ninth model gets no new hue (the palette has eight): qwen48, the 8-bit build of qwen4, is
+   qwen4's orange in diagonal stripes (2026-12-13), always named in a legend or table. It sits
+   next to qwen4 in the stacking order. When qwen4 is retired, qwen48 takes the solid orange. */
 :root {
   color-scheme: dark;
   --bg: #000000;                       /* page */
@@ -43,6 +46,7 @@
   --host-other: rgba(142, 142, 147, 0.32);   /* host charts: macOS and everything not a model or job */
   --fast: #22b8cf;                     /* a fast-lane model, if one is ever set again */
   --m-qwen4ou: #3987e5; --m-qwen4: #d95926; --m-qwen4ou8: #199e70; --m-inkling: #c98500;
+  --m-qwen48: repeating-linear-gradient(135deg, var(--m-qwen4) 0 3px, transparent 3px 5px);
   --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767;
   --wait-1: #3987e5; --wait-2: #86b6ef; --wait-3: #cde2fb;   /* a sequential ramp: started at once → waited longest */
   --dur-waited: #e6ebf5;
