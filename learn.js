@@ -39,7 +39,8 @@ var MODELS = [
   { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 65 },
   { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 150 },
   { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 56, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 134 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 }
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
+  { k: "qwen48",    name: "Qwen4 35B-A3B 8-bit",                base: 69, kib: 48, ctx: 458752, color: "var(--m-qwen48)",   pre: [5698, 3268], dec: 138 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
@@ -82,9 +83,9 @@ var NODES = [
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
     text: ["Every chat request goes through it, and every media job asks it for memory first. It checks your key, estimates the memory needed, keeps the line in order, and starts or stops models to make room. It streams the answer back and logs one line per request, without the message text.", "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它检查密钥、估算所需内存、维持排队秩序，并启动或停掉模型来腾出空间。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  { id: "models", label: ["Chat Models", "聊天模型"], sub: ["four language models", "四个语言模型"],
+  { id: "models", label: ["Chat Models", "聊天模型"], sub: ["five language models", "五个语言模型"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
-    text: ["Each model takes 34.5–68 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.", "每个模型占 34.5–68 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
+    text: ["Each model takes 34.5–69 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.", "每个模型占 34.5–69 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
   { id: "media", label: ["Media Tools", "媒体工具"], sub: ["image, video, 3D, ComfyUI", "图像、视频、3D、ComfyUI"],
     where: ["The host: separate services on the Mac’s GPU, one job at a time.", "在主机上：几个独立的服务，在 Mac 的 GPU 上一次运行一个任务。"],
