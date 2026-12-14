@@ -3506,11 +3506,19 @@ document.addEventListener("visibilitychange", function () {
 // changed. Taken over, a tap on the picture clicks the same spot on the page.
 
 var BV = {open: false, hash: "", timer: null, acting: false, data: null, polling: false};
+// A sheet starts with itself focused, not its first button. Browsers focus that button (Done), and
+// Safari then draws the keyboard focus ring around it even after a click (owner, 2026-12-13: "why does
+// this done button have a rectangle around it?"). Tab still goes straight to Done; Escape still closes.
+function openSheet(d) {
+  d.showModal();
+  d.tabIndex = -1;
+  d.focus({preventScroll: true});
+}
 function bvOpen() {
   if (!browserOK() || !S.browser || !S.browser.on) { toast(L("Turn the browser on first (Settings → Home base).", "请先打开浏览器（设置 → 家庭基地）。")); return; }
   if ($("#settings").open) $("#settings").close();
   var d = $("#browser-view");
-  if (!d.open) d.showModal();
+  if (!d.open) openSheet(d);
   BV.open = true; BV.hash = "";
   bvRender();
   bvPoll();
@@ -4617,7 +4625,7 @@ $("#open-settings").addEventListener("click", function () {
     : L("Start a chat first.", "请先开始一个对话。");
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
-  $("#settings").showModal();
+  openSheet($("#settings"));
   // renderHome above ran before the dialog was open, so it skipped these
   if (homeOn()) { renderSchedules(); pushLoad(true); }
 });
