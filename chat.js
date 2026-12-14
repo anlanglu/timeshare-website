@@ -136,9 +136,12 @@ function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; retu
 var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
-var PREFERRED = ["mtplx-qwen4-35b-a3b-openuncensored", "mtplx-qwen4-35b-a3b",
-                 "mtplx-qwen4-35b-a3b-openuncensored-8bit", "mtplx-qwen4-35b-a3b-8bit",
-                 "mtplx-inkling-2-mini-optimized-quality"];
+var PREFERRED = ["mtplx-qwen4-35b-a3b-8bit", "mtplx-qwen4-35b-a3b-openuncensored-8bit",
+                 "mtplx-inkling-2-mini-optimized-quality"];   // qwen48 is the default (2026-12-14)
+// The 6-bit Qwen4 packs were retired 2026-12-14: a chat or setting that still names one carries on
+// with its 8-bit successor (same base model and access class), as the host does.
+var SUCCESSOR = {"mtplx-qwen4-35b-a3b": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-qwen4-35b-a3b-openuncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit"};
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 // The router's queue notice; older replies may contain it, so it is also removed from history.
 var QUEUE_NOTICE = /\[mtplx\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;
@@ -978,12 +981,18 @@ async function pollStatus() {
 }
 
 function defaultModel() {
-  // the chosen model, else a loaded one, else the first preferred one; the fast
-  // lane is always loaded, so it is the default only when it is the only model
-  if (S.settings.model && S.byId[S.settings.model]) return S.settings.model;
+  // the chosen model (a retired one: its successor), else the first preferred one the key may
+  // use: qwen48 since 2026-12-14 (owner: "make qwen48 default"; it used to be whichever model was
+  // loaded), else a loaded one; the fast lane is the default only when it is the only model
+  var chosen = S.settings.model && (S.byId[S.settings.model] ? S.settings.model : SUCCESSOR[S.settings.model]);
+  if (chosen && S.byId[chosen]) return chosen;
   var big = S.models.filter(function (m) { return !m.fast; });
+  var first = big.find(function (m) { return PREFERRED.indexOf(m.id) >= 0; });
   var loaded = big.filter(function (m) { return isLoaded(m.id); });
-  return (loaded[0] || big[0] || S.models[0] || {}).id || "";
+  return (first || loaded[0] || big[0] || S.models[0] || {}).id || "";
+}
+function modelOf(conv) {        // a chat's model; one that names a retired model gets its successor
+  return S.byId[conv.model] || S.byId[SUCCESSOR[conv.model]];
 }
 
 // ---------------------------------------------------------------- Markdown (escape first)
@@ -1201,7 +1210,7 @@ function finishRename(save) {
 }
 function renderModels() {
   var sel = $("#model");
-  var cur = (S.cur && S.cur.model) || defaultModel();
+  var cur = (S.cur && modelOf(S.cur) && modelOf(S.cur).id) || defaultModel();
   sel.innerHTML = S.models.map(function (m) {
     return '<option value="' + esc(m.id) + '"' + (m.id === cur ? " selected" : "") + ">" +
       esc(m.name) + (isLoaded(m.id) ? " ●" : "") + "</option>";
@@ -1528,7 +1537,7 @@ function buildMessages(conv, upTo, through) {
     var m = conv.messages[i];
     if (m === upTo) break;
     if (m.role === "user") {
-      if (m.images && m.images.length && !(S.byId[conv.model] || {vision: true}).vision) {
+      if (m.images && m.images.length && !(modelOf(conv) || {vision: true}).vision) {
         // a text-only model: say a picture was there instead of sending it
         out.push({role: "user", content: (m.content || "") + "\n\n" +
           L("[" + m.images.length + " picture(s) were attached here; this model can't see them]",
@@ -1574,7 +1583,7 @@ function maybeCompact(conv) {
   });
   var chars = rest.reduce(function (n, m) { return n + msgChars(m); }, 0) +
               (conv.summary ? conv.summary.text.length : 0);
-  var model = S.byId[conv.model], ctx = (model && model.context) || 131072;
+  var model = modelOf(conv), ctx = (model && model.context) || 131072;
   if (!(usesTools(conv) ? chars > COMPACT_TOOLS_CHARS : estTokens(chars) > ctx * COMPACT_SHARE)) return;
   var cut = rest.length, tail = 0;        // keep the newest messages word for word
   while (cut > 0) {
@@ -1589,7 +1598,7 @@ function maybeCompact(conv) {
   startCompaction(conv, old[old.length - 1]);
 }
 async function startCompaction(conv, upTo) {
-  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return;
   // the same opening the model has been reading (so the host's cache is reused), then the ask
   var messages = buildMessages(conv, null, upTo).concat([{role: "user", content: summaryAsk()}]);
@@ -1727,7 +1736,7 @@ function sleepOr(ms, signal) {
   });
 }
 async function runReply(conv, msg) {
-  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
   conv.model = model.id; msg.model = model.id;
   await freshSummary(conv);
@@ -1837,7 +1846,7 @@ function agentTask(conv, msg, files) {
 }
 
 async function runAgent(conv, msg) {
-  var model = S.byId[conv.model] || S.byId[defaultModel()];
+  var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
   await freshSummary(conv);
   conv.model = model.id; msg.model = model.id; msg.kind = "agent";
@@ -1972,7 +1981,7 @@ function send() {
   if (S.busy) { toast(L("Another chat is still answering. Wait for it, or open it and press Stop.", "另一个对话还在回复中。请等它完成，或者打开那个对话点“停止”。")); return; }
   var input = $("#input"), text = input.value.trim();
   if (!text && !S.images.length) return;
-  var chosen = S.byId[$("#model").value || (S.cur && S.cur.model) || defaultModel()];
+  var chosen = S.byId[$("#model").value] || (S.cur && modelOf(S.cur)) || S.byId[defaultModel()];
   if (S.images.length && chosen && !chosen.vision) {
     toast(chosen.name + " " + L("reads text only. Pick another model to send pictures.", "只能处理文字。要发送图片，请换一个模型。")); return;
   }

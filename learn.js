@@ -37,8 +37,6 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 // the benchmark results; Inkling's from its probe). Long agent sessions write slower.
 var MODELS = [
   { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 65 },
-  { k: "qwen4",     name: "Qwen4 35B-A3B",                  base: 58, kib: 45, ctx: 458752, color: "var(--m-qwen4)",    pre: [5470, 3880], dec: 150 },
-  { k: "qwen4ou",   name: "Qwen4 35B-A3B OpenUncensored",   base: 56, kib: 45, ctx: 458752, color: "var(--m-qwen4ou)",  pre: [5662, 4339], dec: 134 },
   { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
   { k: "qwen48",    name: "Qwen4 35B-A3B 8-bit",                base: 69, kib: 48, ctx: 458752, color: "var(--m-qwen48)",   pre: [5698, 3268], dec: 138 }
 ];
@@ -83,7 +81,7 @@ var NODES = [
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
     text: ["Every chat request goes through it, and every media job asks it for memory first. It checks your key, estimates the memory needed, keeps the line in order, and starts or stops models to make room. It streams the answer back and logs one line per request, without the message text.", "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它检查密钥、估算所需内存、维持排队秩序，并启动或停掉模型来腾出空间。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  { id: "models", label: ["Chat Models", "聊天模型"], sub: ["five language models", "五个语言模型"],
+  { id: "models", label: ["Chat Models", "聊天模型"], sub: ["three language models", "三个语言模型"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
     text: ["Each model takes 34.5–69 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.", "每个模型占 34.5–69 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
@@ -330,9 +328,9 @@ function initMemory(root) {
     $("#memlog", root).innerHTML = S.log.length ? S.log.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") : '<li class="muted">' + esc(L("Send a request to begin.", "发一个请求，开始演示。")) + '</li>';
   }
   var stories = {
-    small: [["inkling", 0], ["qwen4ou", 700], ["inkling", 1400]],
-    big: [["inkling", 0], ["qwen4ou", 800], ["qwen4ou8", 4200]],
-    image: [["qwen4ou", 0], ["job:image", 5200], ["qwen4ou", 10500]]
+    small: [["inkling", 0], ["inkling", 700], ["inkling", 1400]],
+    big: [["inkling", 0], ["qwen48", 800], ["qwen4ou8", 4200]],
+    image: [["qwen48", 0], ["job:image", 5200], ["qwen48", 10500]]
   };
   root.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
@@ -354,7 +352,7 @@ function initMemory(root) {
 
 // ───────────────────────── 4. what a conversation costs ─────────────────────────
 function initContext(root) {
-  var cur = "qwen4ou";
+  var cur = "qwen48";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>' + esc(L("Conversation length: ", "对话长度：")) + '<b id="ctx-n"></b> ' + esc(L("tokens", "token")) + ' <small id="ctx-w"></small></span><input id="ctx-r" type="range" min="0" max="100" value="40" aria-label="' + esc(L("Conversation length", "对话长度")) + '"></label>' +
@@ -396,7 +394,7 @@ function initContext(root) {
 
 // ───────────────────────── 5. how long until the first word ─────────────────────────
 function initSpeed(root) {
-  var cur = "qwen4ou";
+  var cur = "qwen48";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>' + esc(L("Conversation so far: ", "到目前为止的对话：")) + '<b id="sp-n"></b> ' + esc(L("tokens", "token")) + '</span><input id="sp-r" type="range" min="0" max="100" value="55" aria-label="' + esc(L("Conversation length", "对话长度")) + '"></label>' +

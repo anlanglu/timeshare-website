@@ -86,11 +86,8 @@ var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1
 // Model display names stay English in both languages.
 var MODELS = {
   "mtplx-inkling":   { name: "Inkling 2 Mini",          color: "var(--m-inkling)",   port: 8003 },
-  "mtplx-qwen4":     { name: "Qwen4 35B-A3B",           color: "var(--m-qwen4)",     port: 8008 },
-  "mtplx-qwen4ou":   { name: "Qwen4 35B-A3B OpenUncensored", color: "var(--m-qwen4ou)", port: 8011 },
   "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
-  // qwen4's orange in stripes (app.css); `line` is the solid colour for strokes such as gauges
-  "mtplx-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", line: "var(--m-qwen4)", port: 8014 }
+  "mtplx-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", port: 8014 }
 };
 // Models removed from the host arrive from stats.json as one "retired" entry
 // (generate_dashboard.py counts every provider without a conf there).
@@ -105,7 +102,7 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["mtplx-qwen4ou", "mtplx-qwen4", "mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-inkling"];
+var CHAT_ORDER = ["mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-inkling"];   // the 6-bit qwen4/qwen4ou: "Retired" since 2026-12-14
 var modelInfo = function (key) {
   if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
