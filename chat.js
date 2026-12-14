@@ -1735,6 +1735,19 @@ function sleepOr(ms, signal) {
     if (signal) signal.addEventListener("abort", function () { clearTimeout(t); resolve(); }, {once: true});
   });
 }
+// A plain reply in a chat the agent has worked in (its logs, notes, charts) is told it has no tools, so it
+// doesn't claim it logged something (owner, 2026-12-14). Added to the new message only, so the cached prefix
+// still matches; mtplx-assist.py NO_TOOLS_NOTE sends the same words.
+var NO_TOOLS_NOTE = "\n\n[This reply runs without tools: you can't open or change files (such as the logs and notes this chat keeps), run code, look anything up or change schedules. If the request needs any of that, begin your reply with \"Not done: this needs Tools turned on.\" and never say or suggest you did it.]";
+function noToolsNote(conv, messages) {
+  if (!conv.messages.some(function (m) { return m.kind === "agent"; })) return messages;
+  var last = messages[messages.length - 1];
+  if (!last || last.role !== "user") return messages;
+  if (typeof last.content === "string") last.content += NO_TOOLS_NOTE;
+  else if (Array.isArray(last.content) && last.content[0] && last.content[0].type === "text")
+    last.content[0] = {type: "text", text: last.content[0].text + NO_TOOLS_NOTE};
+  return messages;
+}
 async function runReply(conv, msg) {
   var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
@@ -1742,7 +1755,7 @@ async function runReply(conv, msg) {
   await freshSummary(conv);
   var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
                              max_tokens: model.maxOut || 16384,
-                             messages: fitToWindow(buildMessages(conv, msg), model.context || 131072, msg)});
+                             messages: noToolsNote(conv, fitToWindow(buildMessages(conv, msg), model.context || 131072, msg))});
   var headers = authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
                              "x-mtplx-session-id": conv.id});
   var resumable = !!S.settings.resume;
