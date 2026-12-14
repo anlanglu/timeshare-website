@@ -613,6 +613,22 @@ async function memUndo(o) {
     await memSetProfile((cur + "\n" + addp.join("\n")).trim());
   }
 }
+// A note under a reply about what it changed (memory, schedules) is one line, cut short with "…"; a tap or
+// click on it shows all of it, and another folds it again (owner, 2026-12-14: "the action notes is long and
+// crowds the chat. Make these one liners, and have a click/touch to expand"). Undo stays at the end of the
+// line. Which are open is kept here, by message and line, so a repaint doesn't fold them.
+var OPEN_OPS = {};
+function opRow(m, kind, i, line, undo, cls) {
+  var k = m.id + ":" + kind + ":" + i, open = !!OPEN_OPS[k];
+  return '<div class="mem-op fold' + (open ? " open" : "") + (cls ? " " + cls : "") + '" data-k="' + esc(k) + '">' +
+    '<span class="op-text" role="button" tabindex="0" aria-expanded="' + open + '">' + line + "</span>" + (undo || "") + "</div>";
+}
+function toggleOp(row) {
+  var k = row.dataset.k, open = !OPEN_OPS[k];
+  if (open) OPEN_OPS[k] = true; else delete OPEN_OPS[k];
+  row.classList.toggle("open", open);
+  row.querySelector(".op-text").setAttribute("aria-expanded", String(open));
+}
 function memOpsHTML(m) {
   if (!m.memOps || !m.memOps.length) return "";
   return '<div class="mem-ops">' + m.memOps.map(function (o, i) {
@@ -636,8 +652,8 @@ function memOpsHTML(m) {
         undo = !!o.lines;
       }
     }
-    return '<div class="mem-op">' + line + (undo ? ' <button type="button" class="linkish mem-undo" data-i="' + i + '">' +
-      esc(L("Undo", "撤销")) + "</button>" : "") + "</div>";
+    return opRow(m, "mem", i, line, undo ? '<button type="button" class="linkish mem-undo" data-i="' + i + '">' +
+      esc(L("Undo", "撤销")) + "</button>" : "");
   }).join("") + "</div>";
 }
 
@@ -2290,8 +2306,17 @@ $("#conv-list").addEventListener("keydown", function (ev) {
 $("#conv-list").addEventListener("focusout", function (ev) {     // tapping elsewhere keeps the new name
   if (ev.target.classList.contains("conv-name") && S.renaming) finishRename(true);
 });
+$("#msgs").addEventListener("keydown", function (ev) {
+  var op = ev.target.closest && ev.target.closest(".op-text");
+  if (op && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); toggleOp(op.closest(".mem-op")); }
+});
 $("#msgs").addEventListener("click", function (ev) {
   var t = ev.target;
+  var op = t.closest(".op-text");
+  if (op) {                         // an action note: unfold or fold it (not when text was being selected)
+    if (!String(window.getSelection ? window.getSelection() : "")) toggleOp(op.closest(".mem-op"));
+    return;
+  }
   if (t.closest(".copy-code")) {
     var pre = t.closest(".code").querySelector("pre");
     navigator.clipboard.writeText(pre.textContent).then(function () { t.textContent = L("Copied", "已复制"); setTimeout(function () { t.textContent = L("Copy", "复制"); }, 1500); });
@@ -4384,7 +4409,7 @@ function schedOpsHTML(m) {
         esc(o.op === "add" ? L("Add", "添加") : L("Remove", "删除")) + '</button><button type="button" class="btn small sched-skip" data-i="' +
         i + '">' + esc(L("Skip", "跳过")) + "</button></div></div>";
     }
-    if (o.skipped) return '<div class="mem-op muted">' + esc(L("Skipped: ", "已跳过：")) + what + "</div>";
+    if (o.skipped) return opRow(m, "sched", i, esc(L("Skipped: ", "已跳过：")) + what, "", "muted");
     if (o.undone) line = o.op === "add" ? L("Undone: ", "已撤销：") + what + esc(o.replaced ? L(" is back as it was", " 已恢复原样")
                                                                                      : L(" isn't scheduled", " 不再定时运行"))
                                         : L("Undone: ", "已撤销：") + what + esc(L(" is scheduled again", " 已重新安排"));
@@ -4402,8 +4427,8 @@ function schedOpsHTML(m) {
     else if (o.many) line = esc(L("More than one schedule matches ", "有不止一个定时任务匹配 ")) + what + esc(L(": nothing removed", "：没有删除任何任务"));
     else if (o.removed) { line = esc(L("Removed the schedule ", "已删除定时任务 ")) + what + " (" + esc(whenText(o.removed.when)) + ")"; undo = true; }
     else line = esc(L("Removing the schedule…", "正在删除定时任务…"));
-    return '<div class="mem-op">' + line + (undo ? ' <button type="button" class="linkish sched-undo" data-i="' + i + '">' +
-      esc(L("Undo", "撤销")) + "</button>" : "") + "</div>";
+    return opRow(m, "sched", i, line, undo ? '<button type="button" class="linkish sched-undo" data-i="' + i + '">' +
+      esc(L("Undo", "撤销")) + "</button>" : "");
   }).join("") + "</div>";
 }
 

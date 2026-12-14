@@ -490,6 +490,13 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
 .mem-used li { margin: 0.15rem 0; }
 .mem-ops { margin-top: 0.45rem; font-size: 0.85rem; color: var(--text2); overflow-wrap: anywhere; }
 .mem-op { margin: 0.2rem 0; }
+/* an action note: one line, "…"; open, all of it (chat.js opRow). Undo sits right after the text. */
+.mem-op.fold { display: flex; align-items: baseline; gap: 0.5rem; }
+.mem-op.fold .op-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer; border-radius: 4px; }
+.mem-op.fold.open .op-text { white-space: normal; }
+.mem-op.fold .op-text:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.mem-op.fold > .linkish { flex: none; }
 .mem-where { margin: 0.35rem 0 0.6rem; color: var(--text2); padding: 0 0.15rem; }
 .mem-where.warn { color: var(--warn); }
 .mem-summary { margin: 0 0 0.4rem; color: var(--text); padding: 0 0.15rem; }
