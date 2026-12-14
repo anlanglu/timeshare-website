@@ -1105,6 +1105,7 @@ function convLabel(c) {
 // but does not move it. Chats from before conv.active existed use `updated`.
 function convTime(c) { return c.active || c.updated || 0; }
 function renderList() {
+  renderHead();                     // a rename, a first message or a sync can change the chat's name
   var list = $("#conv-list");
   // a name being typed: redraw later, or the box would lose what is typed
   if (S.renaming && list.querySelector(".conv-name")) return;
@@ -1208,7 +1209,13 @@ function finishRename(save) {
   }
   renderList();
 }
+// The header: the chat's name on top, the model under it (renderModels fills the model line)
+function renderHead() {
+  var t = $("#chat-title"), name = S.cur ? convLabel(S.cur) : L("New Chat", "新建对话");
+  if (t.textContent !== name) { t.textContent = name; t.title = name; }
+}
 function renderModels() {
+  renderHead();
   var sel = $("#model");
   var cur = (S.cur && modelOf(S.cur) && modelOf(S.cur).id) || defaultModel();
   sel.innerHTML = S.models.map(function (m) {
@@ -1217,10 +1224,14 @@ function renderModels() {
   }).join("");
   var st = $("#model-state"), hint = $("#hint");
   var m = S.byId[cur];
+  $("#model-name").textContent = m ? m.name : "";
   if (!m) { st.textContent = ""; hint.textContent = ""; return; }
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = cap(loaded ? statWord("ready") : statWord("not loaded"));
+  st.setAttribute("data-tip", loaded ? cap(statWord("ready")) + "|" + L("This model is loaded.", "这个模型已加载。")
+    : cap(statWord("not loaded")) + "|" + L("The first reply waits while it loads (often 15–60 s).",
+                                            "第一条回复要等它加载完（通常 15–60 秒）。"));
   var conns = (S.agent.connections || []).filter(function (c) {
     return typeof c === "string" || modelLevel(c, m.id) !== "none";
   }).map(function (c) { return typeof c === "string" ? c : c.name; });

@@ -243,17 +243,31 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   display: none; justify-self: start; align-items: center; gap: 0.3rem; background: none; border: 0; color: var(--accent-soft);
   font: inherit; font-size: max(16px, 1rem); padding: 0.3rem 0.5rem 0.3rem 0; min-height: 44px; cursor: pointer; position: relative;
 }
-.title-menu { grid-column: 2; display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: min(64vw, 30rem); }
-.title-menu select {
-  appearance: none; -webkit-appearance: none; max-width: 100%; min-width: 0; border: 0; cursor: pointer;
-  background: transparent var(--chevron-down) no-repeat right 0.1rem center / 10px 6px; color: var(--text);
-  font: inherit; font-size: max(16px, 1rem); font-weight: 600; padding: 0.1rem 1.1rem 0 0.2rem;
-  text-overflow: ellipsis; text-align: center; text-align-last: center;
+.title-menu { grid-column: 2; display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: min(58vw, 30rem); }
+/* The header names the chat (owner, 2026-12-14: "it would probably be more helpful for the top of the page
+   to show what topic we are working on"); under it, small, the model: a dot for loaded (green) or not
+   (orange), its name and a chevron. The real <select> lies invisibly over that line at 16px, so tapping it
+   opens the picker and iPhone doesn't zoom. */
+.chat-title {
+  max-width: 100%; min-width: 0; font-weight: 600; font-size: max(16px, 1rem); line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.model-state { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--muted); }
-.model-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-.model-state.ok::before { background: var(--good); }
-.model-state.off::before { background: var(--warn); }
+.model-row { display: flex; align-items: center; gap: 0.35rem; max-width: 100%; min-width: 0;
+  font-size: 0.75rem; color: var(--muted); }
+.model-pick { position: relative; display: flex; min-width: 0; border-radius: 6px; }
+.model-pick:focus-within { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.model-pick select {             /* a bigger target than the small line: 10px more below, 4px each side */
+  position: absolute; top: -2px; bottom: -10px; left: -4px; right: -4px; width: calc(100% + 8px);
+  opacity: 0; cursor: pointer; font-size: 16px; border: 0; appearance: none; -webkit-appearance: none;
+}
+.model-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 0.9rem;
+  background: var(--chevron-down) no-repeat right center / 8px 5px;
+}
+.model-state { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+  font-size: 0; overflow: hidden; }   /* the word (Ready, Not loaded) is for screen readers and the bubble */
+.model-state.ok { background: var(--good); }
+.model-state.off { background: var(--warn); }
 .model-state:empty { display: none; }
 #new-chat2 { display: none; grid-column: 3; justify-self: end; }
 
@@ -554,7 +568,7 @@ body.in-everything .tool-row { display: none; }
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.in-opencode #model, body.in-opencode #model-state, body.in-opencode #tools, body.in-opencode #mem-chip,
+body.in-opencode .chat-title, body.in-opencode .model-row, body.in-opencode #model, body.in-opencode #tools, body.in-opencode #mem-chip,
 body.in-opencode #browser-chip { display: none !important; }
 .oc-tool { margin: 0.4rem 0; padding: 0.45rem 0.75rem; border-radius: 10px; background: var(--fill); font-size: 0.88rem; }
 .oc-tool summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
