@@ -269,7 +269,14 @@ function mergeStored() {
     if (!sc || !sc.id || !Array.isArray(sc.messages) || (gone[sc.id] && gone[sc.id] >= (sc.updated || 0))) return;
     var lc = mine[sc.id];
     if (!lc) { S.convs.push(sc); changed = true; }
-    else if ((sc.updated || 0) > (lc.updated || 0) && !(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; }
+    else if ((sc.updated || 0) > (lc.updated || 0)) {
+      if (!(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; }
+      else if (sc.title !== lc.title || sc.named !== lc.named || sc.pinned !== lc.pinned) {
+        // a reply is being written here: its messages stay, but the other tab's new name or pin
+        // is taken, or this tab's save at the end of the reply would undo it (plausible list)
+        lc.title = sc.title; lc.named = sc.named; lc.pinned = sc.pinned; changed = true;
+      }
+    }
   });
   return changed;
 }
@@ -751,7 +758,9 @@ async function memMoveUp() {
   } catch (e) {}
 }
 async function homeGetChat(id) {
-  var r = await hbFetch("GET", "/api/chats/" + encodeURIComponent(id));
+  var r;
+  try { r = await hbFetch("GET", "/api/chats/" + encodeURIComponent(id)); }
+  catch (e) { if (e.status === 404) return null; throw e; }      // deleted meanwhile: not a failed sync
   return r.status === 200 && r.data && r.data.id === id ? r.data : null;
 }
 function replaceConv(old, fresh) {
@@ -778,7 +787,12 @@ async function homePush(c) {
     }
     return;
   }
-  if (S.busy && S.busy.conv === c) return;
+  if (S.busy && S.busy.conv === c) {
+    // a reply is being written here: this copy is pushed again when it ends (its updated moves);
+    // until then, no PUT after every save of any chat (plausible list)
+    S.home.pushed[c.id] = sent;
+    return;
+  }
   if (r.data.deleted) {                       // deleted on another device
     goneAdd(c.id);
     S.convs = S.convs.filter(function (x) { return x !== c; });
@@ -816,9 +830,15 @@ async function homeSync() {
       if (!keep) { if (S.cur === c) S.cur = null; changed = true; goneAdd(c.id); }
       return keep;
     });
-    var ids = Object.keys(remote);
+    var ids = Object.keys(remote), lgone = goneLoad();
     for (var i = 0; i < ids.length; i++) {
       var rc = remote[ids[i]], lc = S.convs.find(function (c) { return c.id === rc.id; });
+      if (!lc && lgone[rc.id] && lgone[rc.id] >= (rc.updated || 0)) {
+        // deleted here, but the delete never reached the home base (it is sent once, without
+        // waiting): send it again instead of bringing the chat back (review Q26)
+        homeDelete(rc.id);
+        continue;
+      }
       if (lc && ((lc.updated || 0) >= (rc.updated || 0) || (S.busy && S.busy.conv === lc))) continue;
       var fresh = await homeGetChat(rc.id);
       if (!fresh) continue;
@@ -1579,8 +1599,9 @@ async function startCompaction(conv, upTo) {
       headers: authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
                             "x-mtplx-session-id": conv.id}),
       body: JSON.stringify({model: model.id, messages: messages, max_tokens: 6000})});
-    if (r.status !== 202) { conv.compacting = null; saveConvs(); return; }
-    conv.compacting.job = (await r.json()).id;
+    var jv = r.status === 202 ? await r.json().catch(function () { return {}; }) : {};
+    if (!jv || typeof jv.id !== "string" || !jv.id) { conv.compacting = null; saveConvs(); return; }  // no job: not stuck "compacting"
+    conv.compacting.job = jv.id;
     saveConvs();
     if (conv === S.cur) renderModels();
     watchCompaction(conv);
@@ -1836,20 +1857,32 @@ async function runAgent(conv, msg) {
   var sys = [conv.memory && conv.memory.text, !canSched && conv.sched && conv.sched.text,
              conv.system && conv.system.trim()].filter(Boolean).join("\n\n");
   if (sys) body.system = sys;
+  // The POST is not aborted by Stop: a task the host already made would run on with nobody to
+  // cancel it. Stop ends the reply at once (b.stopped) and the task is cancelled once the host
+  // names it (review Q27).
   var ctrl = new AbortController();
-  S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true};
+  var b = S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true, posting: true};
   if (conv === S.cur) setBusyUI();
-  var r;
+  var r, v;
   try {
-    r = await fetch(TASKS + "/v1/agent/tasks", {method: "POST", signal: ctrl.signal,
+    r = await fetch(TASKS + "/v1/agent/tasks", {method: "POST",
       headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)});
+    v = r.ok ? await r.json() : null;
   } catch (e) {
-    return endReply(conv, msg, ctrl.signal.aborted ? "stopped" : "error",
-                    ctrl.signal.aborted ? "" : L("Couldn't reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
+    if (b.stopped) return;
+    return endReply(conv, msg, "error", L("Couldn't reach the host. Check your connection and try again.", "无法连接主机。请检查网络后再试。"));
+  }
+  b.posting = false;
+  if (b.stopped) {
+    if (v && v.id) fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(v.id), {method: "DELETE", headers: authHeaders()}).catch(function () {});
+    return;
   }
   if (r.status === 401) { endReply(conv, msg, "error", L("Your key wasn't accepted.", "密钥未通过验证。")); return signOutGone(); }
-  if (!r.ok) return endReply(conv, msg, "error", (await errText(r)) || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
-  var v = await r.json();
+  if (!r.ok) {
+    var why = await errText(r);
+    if (b.stopped) return;
+    return endReply(conv, msg, "error", why || L("The host answered " + r.status + ".", "主机返回了 " + r.status + "。"));
+  }
   msg.agent.id = v.id; msg.agent.recent = v.recent || [];
   conv.updated = Date.now();       // so the home base copy names the task (another device can follow it)
   saveConvs();
@@ -1916,6 +1949,11 @@ function stop() {
         b.msg.status = "interrupted"; S.busy = null;
         if (b.conv === S.cur) { paint(b.msg); setBusyUI(); }
       }
+    } else if (b.posting || b.msg.status === "waiting") {
+      // the host is still making the task: the reply ends now, and runAgent cancels the task
+      // as soon as the host names it (review Q27)
+      b.stopped = true;
+      endReply(b.conv, b.msg, "stopped");
     }
     return;
   }
@@ -3195,7 +3233,10 @@ function ocFieldHTML(form, f) {
     h += '<input type="number"' + (f.type === "integer" ? ' step="1"' : "") + ' class="oc-other"' + attrs +
       ' value="' + esc(v === undefined ? "" : v) + '">';
   } else if (f.type === "external") {
-    h += '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(L("Open", "打开")) + "</a>";
+    // only http(s), as Markdown links: a javascript: URL here would run on this page (review Q28)
+    if (/^https?:\/\//i.test(String(f.url || "")))
+      h += '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(L("Open", "打开")) + "</a>";
+    else h += '<span class="muted">' + esc(String(f.url || "")) + "</span>";
   } else {
     h += '<input type="text" class="oc-other"' + attrs + ' placeholder="' + esc(f.placeholder || "") + '" value="' + esc(v || "") + '">';
   }

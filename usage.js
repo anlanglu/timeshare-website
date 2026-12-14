@@ -316,7 +316,8 @@ function render(d, mount) {
   // --- queue wait
   var qv = (d.queue.hist || {}).values || [];
   var qTotal = qv.reduce(function (a, b) { return a + b; }, 0) || 1;
-  var instant = qv[0] || 0, longWait = qv[qv.length - 1] || 0;
+  // one bucket is "instant" only: it is not the long-wait bucket too (plausible list)
+  var instant = qv[0] || 0, longWait = qv.length > 1 ? qv[qv.length - 1] || 0 : 0;
   var shortWait = Math.max(0, qTotal - instant - longWait);
   var pctInstant = instant / qTotal * 100;
 
@@ -525,8 +526,11 @@ function render(d, mount) {
   var DUR_QUICK = "var(--series)", DUR_WAITED = "var(--dur-waited)";   // light and dark steps in app.css
   var split = !!(dur.quick && dur.waited && dur.quick.length === dvals.length);
   var durBy = dur.byModel, durKeys = {};
+  var durStep = (+dlabs[1] - +dlabs[0]) || 2;
   var durItems = dvals.map(function (v, i) {
-    var lo = +dlabs[i], last = i === dvals.length - 1, hi = lo + (+dlabs[1] - +dlabs[0] || 2);
+    // a stats.json without labels (or with fewer) would show "NaN s" (plausible list)
+    var lo = dlabs[i] !== undefined && dlabs[i] !== "" && isFinite(+dlabs[i]) ? +dlabs[i] : i * durStep;
+    var last = i === dvals.length - 1, hi = lo + durStep;
     var body = L(fmtInt(v) + " requests · " + (v / dtotal * 100).toFixed(1) + "%",
                  fmtInt(v) + " 个请求 · " + (v / dtotal * 100).toFixed(1) + "%");
     if (split) body += L(" · " + fmtInt(dur.quick[i]) + " started straight away, " + fmtInt(dur.waited[i]) + " waited in line first",
