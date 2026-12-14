@@ -652,6 +652,7 @@ function memOpsHTML(m) {
         undo = !!o.lines;
       }
     }
+    if (o.ro) undo = false;         // Everything's copy of a change made in the chat a request was filed in
     return opRow(m, "mem", i, line, undo ? '<button type="button" class="linkish mem-undo" data-i="' + i + '">' +
       esc(L("Undo", "撤销")) + "</button>" : "");
   }).join("") + "</div>";
