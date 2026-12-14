@@ -347,6 +347,7 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 #tip b { display: block; font-size: 0.8rem; margin-bottom: 0.1rem; }
 #tip span { color: var(--text2); }
 #tip { max-width: min(320px, 85vw); }
+#tip[popover] { inset: auto; margin: 0; overflow: visible; }   /* the chat page's bubble (chat.js) */
 /* Explanations live in bubbles, not paragraphs (owner, 2026-12-14: "those belong in a info bubble
    people can mouse over"). A term with one is underlined with dots; a lone (i) marks a note. */
 .tt { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; cursor: help; }

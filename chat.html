@@ -21,7 +21,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
-<link rel="stylesheet" href="app.css?v=20261214c">
+<link rel="stylesheet" href="app.css?v=20261214d">
 <link rel="stylesheet" href="chat.css?v=20261213s">
 <script src="i18n.js?v=20261214c"></script>
 </head>
@@ -115,13 +115,11 @@
     <div id="log" class="log">
       <div id="empty" class="empty">
         <h1 data-en="Ask Anything" data-zh="想问什么都可以">Ask Anything</h1>
-        <p class="muted" data-en="Replies come from the models on the shared Mac. The first reply after a model has been idle waits while it loads. Your chats stay in this browser, or on your own home base." data-zh="回复由共享 Mac 上的模型生成。模型闲置一段时间后，第一条回复要等它加载完才会开始。对话记录保存在这个浏览器里，或者你自己的家庭基地上。">Replies come from the models on the shared Mac. The first reply after a
-        model has been idle waits while it loads. Your chats stay in this browser, or on your own home base.</p>
+        <p class="muted"><span data-lang="en">Replies come from the models on the shared Mac. Your chats stay in this browser, or on your own home base.</span><span data-lang="zh">回复由共享 Mac 上的模型生成。对话保存在这个浏览器里，或你自己的家庭基地上。</span><span class="info" data-en-tip="The first reply|After a model has been idle, the first reply waits while it loads." data-zh-tip="第一条回复|模型闲置一段时间后，第一条回复要等它加载完才开始。"></span></p>
       </div>
       <div id="empty-ev" class="empty" hidden>
         <h1 data-en="Everything" data-zh="总管">Everything</h1>
-        <p class="muted" data-en="Ask about anything. Each request goes to the chat it belongs in and is answered there, with that chat's history, memory and files, and the answer shows here too. A request that fits no chat is answered here." data-zh="什么都可以问。每个请求都会被放进它所属的对话，并在那里结合那个对话的历史、记忆和文件来回答，回答也会显示在这里。不属于任何对话的请求就在这里回答。">Ask about anything. Each request goes to the chat it belongs in and is answered
-        there, with that chat's history, memory and files, and the answer shows here too. A request that fits no chat is answered here.</p>
+        <p class="muted"><span data-lang="en">Ask about anything. Each request is answered in the chat it belongs in, and shows here too.</span><span data-lang="zh">什么都可以问。每个请求都在它所属的对话里回答，也会显示在这里。</span><span class="info" data-en-tip="How it files|It is answered there with that chat&#x27;s history, memory and files. A request that fits no chat is answered here." data-zh-tip="怎么分配|在那个对话里结合它的历史、记忆和文件来回答。不属于任何对话的请求就在这里回答。"></span></p>
       </div>
       <div id="msgs"></div>
       <div id="oc-forms" class="oc-forms"></div>
@@ -224,28 +222,22 @@
         <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
       </select></div>
     </div>
-    <p class="note" data-en="Keep Replies Going: if you leave the page or lose the connection, a reply in progress is finished on the host, and the page picks it up when you come back. It's locked to your key and deleted 15 minutes after it reaches you." data-zh="开启后，即使手机锁屏，主机也会把正在生成的回复写完，你回到页面时会接着显示。回复用你的密钥加密，送达 15 分钟后删除。">Keep Replies Going: if you leave the page or lose the connection, a reply in
-    progress is finished on the host, and the page picks it up when you come back. It's locked to your key and
-    deleted 15 minutes after it reaches you.</p>
+    <p class="note"><span data-lang="en">The host finishes a reply if you leave or lose the connection.</span><span data-lang="zh">你离开或断线时，主机会把回复写完。</span><span class="info" data-en-tip="Privacy|It&#x27;s locked to your key and deleted 15 minutes after it reaches you." data-zh-tip="隐私|回复用你的密钥加密，送达 15 分钟后删除。"></span></p>
     <div class="group"><button type="button" id="delete-all" class="row-btn danger" data-en="Delete All Chats" data-zh="删除全部对话">Delete All Chats</button></div>
     </section>
     <section class="tab-panel" data-panel="memory" role="tabpanel">
     <div id="mem-box" class="connections mem-box">
-      <p class="muted small" data-en="What the models should know about you when a new chat starts. It stays in this browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type." data-zh="新对话开始时，模型应该了解的关于你的信息。它保存在这个浏览器里；如果你添加了家庭基地，就保存在家庭基地上。主机从不保存它：它只会出现在对话请求里，和你输入的其他内容一样。">What the models should know about you when a new chat starts. It stays in this
-      browser, or on your home base if you add one. The host never stores it: it only sees it inside a chat, like anything you type.</p>
+      <p class="muted small"><span data-lang="en">What the models should know about you in a new chat.</span><span data-lang="zh">新对话开始时，模型应该了解的关于你的信息。</span><span class="info" data-en-tip="Where it&#x27;s kept|In this browser, or on your home base. The host never stores it: it only sees it inside a chat, like anything you type." data-zh-tip="保存在哪里|保存在这个浏览器里或家庭基地上。主机从不保存：它只会出现在对话请求里，和你输入的其他内容一样。"></span></p>
       <div class="group"><label class="check toggle"><input type="checkbox" id="mem-on"><span data-lang="en">Use Memory in New Chats</span><span data-lang="zh">在新对话中使用记忆</span></label></div>
       <p class="small mem-where" id="mem-where"></p>
       <p class="small mem-summary" id="mem-summary"></p>
-      <p class="muted small" data-en="Memory is handled in the chat: the model saves what it learns about you, or what you ask it to remember, and forgets what you ask it to. Each change shows under its reply, with Undo. A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh="记忆在对话中管理：模型会保存它了解到的关于你的信息，或者你请它记住的内容，也会按你的要求忘掉内容。每次改动都会显示在它的回复下面，可以撤销。每个对话会一直使用它开始时的记忆，这样主机可以继续复用缓存。">Memory is handled in the chat: the model saves what it learns about you, or what you ask it to
-      remember, and forgets what you ask it to. Each change shows under its reply, with Undo. A chat keeps
-      the memory it started with, so the host can keep reusing its cache.</p>
+      <p class="muted small"><span data-lang="en">The model saves what it learns or what you ask it to remember. Each change shows under its reply, with Undo.</span><span data-lang="zh">模型会保存它了解到的、或你请它记住的内容。每次改动都显示在回复下面，可以撤销。</span><span class="info" data-en-tip="Per chat|A chat keeps the memory it started with, so the host can keep reusing its cache." data-zh-tip="按对话|每个对话一直使用它开始时的记忆，这样主机可以继续复用缓存。"></span></p>
       <p class="chat-error" id="mem-error" hidden></p>
     </div>
     </section>
     <section class="tab-panel" data-panel="home" role="tabpanel">
     <div id="home-box" class="connections home-box">
-      <p class="muted small" data-en="Optional: an always-on computer of yours, on your own Tailscale, that keeps your memory, chats and schedules so all your devices share them. Chats still go straight to the shared host." data-zh="可选：一台你自己的、一直开着的电脑（在你自己的 Tailscale 网络里），保存你的记忆、对话和定时任务，让你的所有设备共用。对话仍然直接发送给共享主机。">Optional: an always-on computer of yours, on your own Tailscale, that keeps your
-      memory, chats and schedules so all your devices share them. Chats still go straight to the shared host.</p>
+      <p class="muted small"><span data-lang="en">Optional: an always-on computer of yours that keeps your memory, chats and schedules for all your devices.</span><span data-lang="zh">可选：一台你自己的、一直开着的电脑，为你的所有设备保存记忆、对话和定时任务。</span><span class="info" data-en-tip="Where it lives|On your own Tailscale. Chats still go straight to the shared host." data-zh-tip="在哪里|在你自己的 Tailscale 网络里。对话仍然直接发送给共享主机。"></span></p>
       <p class="muted small"><span data-lang="en">Set one up with the separate home base installer: <a href="index.html#setup">Client Setup, step 6</a>.</span><span data-lang="zh">用单独的家庭基地安装脚本来设置：见<a href="index.html#setup">客户端设置第 6 步</a>。</span></p>
       <label for="home-url" data-en="Address" data-zh="地址">Address</label>
       <div class="home-row">
@@ -255,8 +247,7 @@
       <p class="small home-state" id="home-state"></p>
       <div id="home-join" class="home-join" hidden>
         <label for="home-invite" data-en="Invite Code" data-zh="邀请码">Invite Code</label>
-        <p class="muted small" data-en="If the owner of this home base invited you, enter the code they sent you. It keeps your own things apart: nobody else using it sees your memory, chats or schedules, and they are sealed with your key." data-zh="如果这个家庭基地的主人邀请了你，请输入他们发给你的邀请码。你的东西会和别人分开：用它的其他人看不到你的记忆、对话和定时任务，而且它们用你的密钥加密保存。">If the owner of this home base invited you, enter the code they sent you.
-        It keeps your own things apart: nobody else using it sees your memory, chats or schedules, and they are sealed with your key.</p>
+        <p class="muted small"><span data-lang="en">Invited to this home base? Enter the code you were sent.</span><span data-lang="zh">被邀请使用这个家庭基地？输入收到的邀请码。</span><span class="info" data-en-tip="Your things stay yours|Nobody else using it sees your memory, chats or schedules, and they are sealed with your key." data-zh-tip="你的东西只属于你|用它的其他人看不到你的记忆、对话和定时任务，而且它们用你的密钥加密保存。"></span></p>
         <div class="home-row">
           <input id="home-invite" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="mti_…">
           <button type="button" id="home-join-btn" class="btn small primary" data-en="Join" data-zh="加入">Join</button>
@@ -264,8 +255,7 @@
       </div>
       <div id="sched-box" class="sched-box" hidden>
         <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
-        <p class="muted small" data-en="They run on your home base at any hour (in its local time), in the host's background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick." data-zh="它们在你的家庭基地上按时运行（按家庭基地的本地时间），排在主机的后台队列里，所以不会让任何对话等待。每次的结果都会出现在一个对话里：每次一个新对话，或者你选定的对话。">They run on your home base at any hour (in its local time), in the host's
-        background queue, so they never make a chat wait. Each result shows up in a chat: a new one each time, or one you pick.</p>
+        <p class="muted small"><span data-lang="en">They run on your home base on time, and each result shows up in a chat.</span><span data-lang="zh">它们在你的家庭基地上按时运行，每次结果都会出现在一个对话里。</span><span class="info" data-en-tip="Details|In the home base&#x27;s local time, in the host&#x27;s background queue, so they never make a chat wait. Results go to a new chat each time, or one you pick." data-zh-tip="细节|按家庭基地的本地时间，排在主机的后台队列里，不会让任何对话等待。结果每次放进新对话，或你选定的对话。"></span></p>
         <div id="push-box" class="push-box">
           <label class="check toggle"><input type="checkbox" id="push-on"><span data-lang="en">Schedule Notifications</span><span data-lang="zh">定时任务完成时通知这台设备</span></label>
           <p class="small muted" data-en="Notify this device when a schedule finishes." data-zh="定时任务完成时通知这台设备。">Notify this device when a schedule finishes.</p>
@@ -293,9 +283,7 @@
       </div>
       <div id="browser-box" class="sched-box browser-box" hidden>
         <h3 data-en="Browser" data-zh="浏览器">Browser</h3>
-        <p class="muted small" data-en="Lets the agent (Tools) use Google Chrome on your home base, for things like booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that books, pays or cancels waits for your OK here." data-zh="让智能体（工具模式）使用你家庭基地上的 Google Chrome，比如帮你订餐厅。它只会打开下面列出的网站，从不输入密码或银行卡号；任何预订、付款或取消操作都要先在这里得到你的同意。">Lets the agent (Tools) use Google Chrome on your home base, for things like
-        booking a restaurant table. It stays on the sites below, never types passwords or card numbers, and anything that
-        books, pays or cancels waits for your OK here.</p>
+        <p class="muted small"><span data-lang="en">Lets the agent use Chrome on your home base, for things like booking a table. Anything that books, pays or cancels waits for your OK here.</span><span data-lang="zh">让智能体使用你家庭基地上的 Chrome，比如帮你订餐厅。任何预订、付款或取消都要先在这里得到你的同意。</span><span class="info" data-en-tip="Limits|It stays on the sites below and never types passwords or card numbers." data-zh-tip="限制|它只打开下面列出的网站，从不输入密码或银行卡号。"></span></p>
         <div class="group"><label class="check toggle"><input type="checkbox" id="browser-on"><span data-lang="en">Let the Agent Use the Browser</span><span data-lang="zh">允许智能体使用我家庭基地上的浏览器</span></label></div>
         <p class="small" id="browser-state"></p>
         <div id="browser-ok" class="approve-box" hidden></div>
@@ -317,9 +305,7 @@
       </div>
       <div id="ev-box" class="sched-box ev-box" hidden>
         <h3 data-en="Everything" data-zh="总管">Everything</h3>
-        <p class="muted small" data-en="Everything is the chat at the top of your list. It knows all your other chats: each request goes to the one it belongs in and is answered there. Your other AI agents, such as Claude Code or Codex, can ask it too, over MCP." data-zh="“总管”是列表最上面的那个对话。它了解你所有的其他对话：每个请求都会被放进它所属的对话，并在那里回答。你的其他 AI 智能体（比如 Claude Code 或 Codex）也可以通过 MCP 向它提问。">Everything is the chat at the top of your list. It knows all your other
-        chats: each request goes to the one it belongs in and is answered there. Your other AI agents, such as Claude Code or
-        Codex, can ask it too, over MCP.</p>
+        <p class="muted small"><span data-lang="en">Everything is the chat at the top of your list: it files each request into the chat it belongs in.</span><span data-lang="zh">“总管”是列表最上面的对话：它把每个请求放进所属的对话。</span><span class="info" data-en-tip="Other agents|Claude Code, Codex and other AI agents can ask it too, over MCP." data-zh-tip="其他智能体|Claude Code、Codex 等 AI 智能体也可以通过 MCP 向它提问。"></span></p>
         <p class="muted small" data-en="An agent with the key, or an app you sign in, can do what you can do in a chat, with your memory and your Tools, so let in only agents you trust." data-zh="拿到密钥的智能体或你登录的应用，能做你在对话里能做的事，包括使用你的记忆和工具，所以只让你信任的智能体进来。">An agent with the key, or an app you sign in, can do what you can do in a chat,
         with your memory and your Tools, so let in only agents you trust.</p>
         <div class="group"><label class="check toggle"><input type="checkbox" id="ev-agents"><span data-lang="en">Let Other Agents Ask</span><span data-lang="zh">允许其他智能体提问</span></label></div>
@@ -329,14 +315,12 @@
           <div class="home-row"><input id="ev-url" type="text" readonly spellcheck="false" autocomplete="off">
             <button type="button" id="ev-copy-url" class="btn small" data-en="Copy" data-zh="复制">Copy</button></div>
           <label data-en="claude.ai and Claude Desktop" data-zh="claude.ai 和 Claude 桌面版">claude.ai and Claude Desktop</label>
-          <p class="small ev-how" data-en="In Claude: Settings > Connectors > Add Custom Connector. Paste the address, then sign in with your mtplx key when asked. It does everything your mtplx host connector did, so you can remove that one." data-zh="在 Claude 里：设置 > 连接器 > 添加自定义连接器。粘贴上面的地址，按提示用你的 mtplx 密钥登录。它能做 mtplx 主机连接器做的所有事，所以那个可以删掉。">In Claude: Settings &gt; Connectors &gt; Add Custom Connector. Paste the address,
-          then sign in with your mtplx key when asked. It does everything your mtplx host connector did, so you can remove that one.</p>
+          <p class="small ev-how"><span data-lang="en">In Claude: Settings &gt; Connectors &gt; Add Custom Connector. Paste the address and sign in with your mtplx key.</span><span data-lang="zh">在 Claude 里：设置 &gt; 连接器 &gt; 添加自定义连接器。粘贴地址，用你的 mtplx 密钥登录。</span><span class="info" data-en-tip="Replaces the old one|It does everything your mtplx host connector did, so you can remove that one." data-zh-tip="取代旧连接器|它能做 mtplx 主机连接器做的所有事，所以那个可以删掉。"></span></p>
           <ul id="ev-apps" class="ev-apps" hidden></ul>
           <label data-en="Claude Code, Codex and Other Agents" data-zh="Claude Code、Codex 和其他智能体">Claude Code, Codex and Other Agents</label>
           <button type="button" id="ev-key" class="btn small" data-en="Make a Key" data-zh="生成密钥">Make a Key</button>
           <div id="ev-new" class="ev-new" hidden>
-            <p class="small" data-en="This command holds your new key, shown only this once. Run it in a terminal to add Everything to Claude Code. For other agents: the address above, with the header Authorization: Bearer and the key." data-zh="这条命令里有你的新密钥，只显示这一次。在终端里运行它，就能把“总管”加到 Claude Code。其他智能体：使用上面的地址，并加上请求头 Authorization: Bearer 和密钥。">This command holds your new key, shown only this once. Run it in a terminal
-            to add Everything to Claude Code. For other agents: the address above, with the header Authorization: Bearer and the key.</p>
+            <p class="small"><span data-lang="en">Run this in a terminal to add Everything to Claude Code. It holds your new key, shown only this once.</span><span data-lang="zh">在终端里运行这条命令，把“总管”加到 Claude Code。命令里有你的新密钥，只显示这一次。</span><span class="info" data-en-tip="Other agents|Use the address above with the header Authorization: Bearer and the key." data-zh-tip="其他智能体|使用上面的地址，并加上请求头 Authorization: Bearer 和密钥。"></span></p>
             <pre id="ev-cmd" class="ev-cmd"></pre>
             <button type="button" id="ev-copy" class="btn small primary" data-en="Copy the Command" data-zh="复制命令">Copy the Command</button>
           </div>
@@ -344,9 +328,7 @@
       </div>
       <div id="oc-box" class="sched-box oc-box" hidden>
         <h3 data-en="OpenCode" data-zh="OpenCode">OpenCode</h3>
-        <p class="muted small" data-en="Control the OpenCode sessions on your home base from this page: read them, send them messages, stop them and answer their permission requests. Nothing new goes on the internet: this page talks to your home base, and your home base to OpenCode on the same computer." data-zh="在这个页面上控制家庭基地上的 OpenCode 会话：查看它们、给它们发消息、停止它们、回答它们的权限请求。不会有新东西放到互联网上：这个页面只和你的家庭基地通信，家庭基地再和同一台电脑上的 OpenCode 通信。">Control the OpenCode sessions on your home base from this page: read them,
-        send them messages, stop them and answer their permission requests. Nothing new goes on the internet: this page talks to
-        your home base, and your home base to OpenCode on the same computer.</p>
+        <p class="muted small"><span data-lang="en">Control the OpenCode sessions on your home base from here: read, message, stop, and answer permission requests.</span><span data-lang="zh">在这里控制家庭基地上的 OpenCode 会话：查看、发消息、停止、回答权限请求。</span><span class="info" data-en-tip="Nothing new online|This page talks to your home base, and your home base to OpenCode on the same computer." data-zh-tip="不增加网络暴露|这个页面只和你的家庭基地通信，家庭基地再和同一台电脑上的 OpenCode 通信。"></span></p>
         <p class="muted small" data-en="With this on, anyone with your mtplx key can drive OpenCode, which can run commands on your home base computer." data-zh="开启后，任何拿到你 mtplx 密钥的人都能操控 OpenCode，而它可以在你的家庭基地电脑上运行命令。">With this on, anyone with your mtplx key can drive OpenCode, which can run
         commands on your home base computer.</p>
         <div class="group"><label class="check toggle"><input type="checkbox" id="oc-on"><span data-lang="en">Control OpenCode From Here</span><span data-lang="zh">在这里控制 OpenCode</span></label></div>
@@ -354,9 +336,7 @@
       </div>
       <div id="people-box" class="sched-box people-box" hidden>
         <h3 data-en="People" data-zh="共用的人">People</h3>
-        <p class="muted small" data-en="Let someone else use this home base with their own key. Each person sees only their own memory, chats, schedules and Everything, and everyone's files are sealed with their own key. OpenCode and the browser stay yours." data-zh="让别人用他们自己的密钥使用这个家庭基地。每个人只能看到自己的记忆、对话、定时任务和“总管”，每个人的文件都用各自的密钥加密保存。OpenCode 和浏览器仍然只归你用。">Let someone else use this home base with their own key. Each person sees only
-        their own memory, chats, schedules and Everything, and everyone's files are sealed with their own key. OpenCode and the
-        browser stay yours.</p>
+        <p class="muted small"><span data-lang="en">Let someone else use this home base with their own key. Each person sees only their own things; OpenCode and the browser stay yours.</span><span data-lang="zh">让别人用自己的密钥使用这个家庭基地。每个人只能看到自己的东西；OpenCode 和浏览器仍然只归你用。</span><span class="info" data-en-tip="Sealed per person|Everyone&#x27;s memory, chats, schedules and Everything are sealed with their own key." data-zh-tip="按人加密|每个人的记忆、对话、定时任务和“总管”都用各自的密钥加密保存。"></span></p>
         <ul id="people-list" class="ev-apps people-list" hidden></ul>
         <label for="people-name" data-en="Invite Someone" data-zh="邀请别人">Invite Someone</label>
         <div class="home-row">
@@ -419,17 +399,14 @@
     <section class="tab-panel" data-panel="key" role="tabpanel">
       <div id="keyreq-box" class="sched-box" hidden>
         <h3 data-en="Key Requests" data-zh="密钥申请">Key Requests</h3>
-        <p class="muted small" data-en="People asking for a key. Before approving, ask them directly (not in a group chat) for the check code on their screen: it must match the one here. Their key is made in their own browser, so you never see it." data-zh="正在申请密钥的人。同意之前，请私下（不要在群聊里）让对方告诉你他们屏幕上的核对码，必须和这里显示的一致。密钥是在对方自己的浏览器里生成的，所以你永远看不到它。">People asking for a key. Before approving, ask them directly (not in a group chat) for the check code
-        on their screen: it must match the one here. Their key is made in their own browser, so you never see it.</p>
+        <p class="muted small"><span data-lang="en">People asking for a key. Before approving, ask them privately for the check code on their screen: it must match.</span><span data-lang="zh">正在申请密钥的人。同意之前，请私下问对方屏幕上的核对码，必须一致。</span><span class="info" data-en-tip="You never see their key|It is made in their own browser. Ask directly, not in a group chat." data-zh-tip="你看不到对方的密钥|密钥在对方自己的浏览器里生成。请私下问，不要在群聊里问。"></span></p>
         <div id="keyreq-list"></div>
       </div>
       <div class="sched-box">
         <h3 data-en="Current Key" data-zh="你的密钥">Current Key</h3>
         <p class="small" id="key-who"></p>
         <h3 data-en="Replace Key" data-zh="更换密钥">Replace Key</h3>
-        <p class="muted small" data-en="Makes a new key in this browser and swaps it in for your current one, with the same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you before keys could be requested here." data-zh="在这个浏览器里生成一个新密钥，替换你现在的密钥，名字、权限和使用记录都不变。如果别人可能看到过你的密钥（比如它是在可以在这里申请密钥之前由别人替你生成的），就换一个。">Makes a new key in this browser and swaps it in for your current one, with the
-        same name, access and history. Do it if anyone else may have seen your key, for example if it was made for you
-        before keys could be requested here.</p>
+        <p class="muted small"><span data-lang="en">Makes a new key here and swaps it in, keeping your name, access and history.</span><span data-lang="zh">在这里生成一个新密钥并替换现在的，名字、权限和使用记录不变。</span><span class="info" data-en-tip="When to do it|If anyone else may have seen your key, for example if it was made for you before keys could be requested here." data-zh-tip="什么时候换|别人可能看到过你的密钥时，比如它是在可以在这里申请之前由别人替你生成的。"></span></p>
         <ul class="muted small key-after">
           <li data-en="This browser and your home base switch to the new key by themselves (do it from a device connected to your home base)." data-zh="这个浏览器和你的家庭基地会自动换成新密钥（请在已连接家庭基地的设备上操作）。">This browser and your home base switch to the new key by themselves (do it from a device connected to your home base).</li>
           <li data-en="Your other devices: sign in again with the new key." data-zh="你的其他设备：用新密钥重新登录。">Your other devices: sign in again with the new key.</li>
@@ -449,6 +426,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261214b"></script>
+<script src="chat.js?v=20261214c"></script>
 </body>
 </html>

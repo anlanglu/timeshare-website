@@ -4760,3 +4760,54 @@ MtplxI18n.onChange(function () {
   }
 })();
 })();
+
+// Explanations live in bubbles, as on the main site (owner, 2026-12-14: "those belong in a info
+// bubble people can mouse over"): any [data-tip="Title|Body"] (i18n.js fills it from
+// data-en-tip/data-zh-tip) shows one on hover, or on a tap for 4 s. The bubble is a popover, so
+// it shows above the settings sheet, a modal dialog in the top layer. A tap on an (i) inside a
+// switch's label doesn't flip the switch.
+(function () {
+  "use strict";
+  var tip = document.createElement("div"), timer = null, on = null;
+  tip.id = "tip";
+  tip.setAttribute("role", "tooltip");
+  var pop = typeof tip.showPopover === "function";
+  if (pop) tip.setAttribute("popover", "manual");
+  document.body.appendChild(tip);
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+  function show(e, el) {
+    var p = (el.getAttribute("data-tip") || "").split("|");
+    if (on !== el) tip.innerHTML = "<b>" + esc(p[0]) + "</b><span>" + esc(p[1] || "") + "</span>";
+    tip.style.display = "block";
+    if (pop && !tip.matches(":popover-open")) { try { tip.showPopover(); } catch (x) {} }
+    var w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 14, y = e.clientY - h - 12;
+    if (x + w > window.innerWidth - 6) x = e.clientX - w - 14;
+    if (y < 4) y = e.clientY + 18;
+    tip.style.left = Math.max(4, x) + "px";
+    tip.style.top = y + "px";
+    on = el;
+  }
+  function hide() {
+    if (!on) return;
+    if (pop && tip.matches(":popover-open")) { try { tip.hidePopover(); } catch (x) {} }
+    tip.style.display = "none";
+    on = null;
+  }
+  document.addEventListener("mousemove", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (el) show(e, el); else hide();
+  });
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el) { hide(); return; }
+    if (el.classList.contains("info")) e.preventDefault();      // not the label's switch
+    show(e, el);
+    clearTimeout(timer);
+    timer = setTimeout(hide, 4000);
+  });
+  document.addEventListener("scroll", hide, true);
+})();
