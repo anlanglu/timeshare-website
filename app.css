@@ -346,6 +346,15 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 }
 #tip b { display: block; font-size: 0.8rem; margin-bottom: 0.1rem; }
 #tip span { color: var(--text2); }
+#tip { max-width: min(320px, 85vw); }
+/* Explanations live in bubbles, not paragraphs (owner, 2026-12-14: "those belong in a info bubble
+   people can mouse over"). A term with one is underlined with dots; a lone (i) marks a note. */
+.tt { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; cursor: help; }
+.info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 0.35em;
+  border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font: italic 600 0.72em/1 Georgia, serif;
+  vertical-align: 0.12em; cursor: help; user-select: none; -webkit-user-select: none; }
+.info::before { content: "i"; }
+.info:hover { color: var(--text); border-color: var(--text); }
 
 /* ---- "How it works" tab ---- */
 .small { font-size: 0.78rem; }

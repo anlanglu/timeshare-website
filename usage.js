@@ -131,6 +131,13 @@ function aliases(names) {
   return out;
 }
 
+// Explanations go in bubbles, not paragraphs (owner, 2026-12-14): th(text, tip) is a header with
+// one, info(tip) a lone (i). tip = "Title|Body", already in the current language.
+function th(text, tip, cls) {
+  return '<th class="tt' + (cls ? " " + cls : "") + '" data-tip="' + esc(tip) + '">' + text + "</th>";
+}
+function info(tip) { return '<span class="info" data-tip="' + esc(tip) + '"></span>'; }
+
 // ───────────────────────────── tooltip ─────────────────────────────
 var tip = $("#tip");
 function showTip(e, title, body) {
@@ -492,19 +499,16 @@ function render(d, mount) {
   }).join("");
 
   html += '<div class="card"><header><h2>' + L("Models", "模型") + '</h2><div class="lede">' +
-    L("How chat requests and image, video, 3D and ComfyUI jobs split across the models, and how fast each one answers",
-      "聊天请求和图像、视频、3D、ComfyUI 任务在各个模型之间的分布，以及每个模型的回答速度") + '</div></header>' +
+    L("Requests and speed per model", "各模型的请求数和速度") +
+    info(L("Where the numbers come from|Speeds come from the model servers’ logs, request counts from the router.",
+           "数据来源|速度来自各模型服务器的日志，请求数来自路由器。")) + '</div></header>' +
     segmented(segs, true) + legend(segs) +
     '<div class="spacer"></div><table class="rt"><thead><tr>' +
-    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens Out", "输出 token") + '</th><th class="r">' + L("Typical Answer", "回复耗时（中位）") + '</th><th class="r">' + L("First Word", "首字时间") + '</th><th>' + L("Writing Speed", "生成速度") + '</th><th>' + L("Prompt Reuse", "提示词复用") + '</th>' +
-    '</tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<div class="foot"><b style="color:var(--text2)">' + L("First Word", "首字时间") + '</b>' +
-      L(": how long until the answer starts. ", "：回复开始前要等多久。") +
-      '<b style="color:var(--text2)">' + L("Writing Speed", "生成速度") + '</b>' +
-      L(": typical tokens per second once it starts. ", "：开始后每秒生成的 token 数（中位数）。") +
-      '<b style="color:var(--text2)">' + L("Prompt Reuse", "提示词复用") + '</b>' +
-      L(": the share of each prompt already cached, so not read again. ", "：每条提示词中已有缓存、无需重读的比例。") +
-      L("Speeds come from the model servers’ logs, request counts from the router.", "速度来自各模型服务器的日志，请求数来自路由器。") + '</div></div>';
+    '<th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Tokens Out", "输出 token") + '</th><th class="r">' + L("Typical Answer", "回复耗时（中位）") + '</th>' +
+    th(L("First Word", "首字时间"), L("First word|How long until the answer starts.", "首字时间|回复开始前要等多久。"), "r") +
+    th(L("Writing Speed", "生成速度"), L("Writing speed|Typical tokens per second once the answer starts.", "生成速度|开始后每秒生成的 token 数（中位数）。")) +
+    th(L("Prompt Reuse", "提示词复用"), L("Prompt reuse|The share of each prompt already cached, so not read again.", "提示词复用|每条提示词中已有缓存、无需重读的比例。")) +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
   // ================= responsiveness =================
   var waitSegs = [
@@ -560,18 +564,17 @@ function render(d, mount) {
 
   html += '<div class="twocol">' +
     '<div class="card"><header><h2>' + L("Waiting in Line", "排队等待") + '</h2><div class="lede">' +
-      L("How long a request waited before the host started on it", "请求在主机开始处理前等了多久") + '</div></header>' +
+      L("How long requests waited to start", "请求等了多久才开始") +
+      info(L("Why requests wait|Requests are served in order. One waits when its model is still loading or memory has to be freed first; the longest waits are mostly a model loading.",
+             "为什么要等|请求按顺序处理。所需模型还在加载、或要先腾出内存时，请求就要等；等得最久的大多是在等模型加载。")) + '</div></header>' +
       '<div class="bigstat">' + pctInstant.toFixed(0) + '%<small>' + L("started straight away", "立即开始") + '</small></div><div class="spacer"></div>' +
       segmented(waitSegs, false) + legend(waitSegs) +
       '<div class="facts"><span>' + L("Median wait ", "等待中位数 ") + '<b>' + esc(d.queue.p50) + '</b></span><span>' +
       L("Slowest 5% waited ", "最慢的 5% 等待了 ") + '<b>' + esc(d.queue.p95) +
-      '</b></span><span>' + L("Longest ", "最长 ") + '<b>' + esc(d.queue.max) + '</b></span></div>' +
-      '<div class="foot" style="margin-top:1rem">' +
-      L("Requests are served in order. One waits when its model is still loading or memory has to be freed first. The longest waits are mostly for a model to load.",
-        "请求按顺序处理。如果所需模型还在加载，或者要先腾出内存，请求就要等。等得最久的大多是在等模型加载。") + '</div></div>' +
+      '</b></span><span>' + L("Longest ", "最长 ") + '<b>' + esc(d.queue.max) + '</b></span></div></div>' +
     '<div class="card"><header><h2>' + L("How Long Answers Take", "回复需要多久") + '</h2><div class="lede">' +
-      (split ? L("Time from sending a request to its last word, including any wait in line · ", "从发出请求到收到最后一个字的时间（含排队等待）· ")
-             : L("Time for the model to finish one request · ", "模型完成一个请求所需的时间 · ")) +
+      (split ? L("Send to last word, wait included · ", "从发出到最后一个字（含排队）· ")
+             : L("Time to finish one request · ", "完成一个请求的时间 · ")) +
       Math.round(under10 / dtotal * 100) + L("% finish within 10 s", "% 在 10 秒内完成") + '</div></header>' +
       columns(durItems, { aria: L("Distribution of request durations", "请求时长分布") + (durBy ? L(", split by model", "，按模型拆分") : split ? L(", split by whether the request had to wait", "，按是否需要排队拆分") : ""), every: 5 }) +
       durLegend +
@@ -608,7 +611,7 @@ function render(d, mount) {
       L("Other models stopped to make room ", "为腾出空间而停掉其他模型 ") + '<b>' + fmtInt(cx.evictions) + '</b>' + L(" times", " 次") +
       '</span><span>' + L("Requests with images ", "带图片的请求 ") + '<b>' + fmtInt(cx.withImages) + '</b>' + L("", " 个") + '</span></div>' +
       '<details open><summary>' + L("By Model", "按模型") + '</summary><table class="rt"><thead><tr><th>' + L("Model", "模型") + '</th><th class="r">' + L("Requests", "请求数") + '</th><th class="r">' + L("Typical", "典型值") + '</th>' +
-      '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th><th class="r">' + L("Near Limit", "接近上限") + '</th><th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
+      '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th>' + th(L("Near Limit", "接近上限"), L("Near limit|Requests that used 80% or more of the model’s window. Zero means the window is bigger than anyone needs.", "接近上限|用掉模型窗口 80% 及以上的请求。为零说明窗口比任何人用到的都大。"), "r") + '<th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
       cxNames.map(function (m) {
         var x = cx.models[m], mi = modelInfo(m);
         return '<tr><td class="name title">' + esc(MODELS[m] || m === RETIRED ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
@@ -616,10 +619,7 @@ function render(d, mount) {
           '</td><td class="r" data-label="' + L("Largest", "最大值") + '">' + tk(x.max) + '</td><td class="r" data-label="' + L("Limit", "上限") + '">' + (x.limit == null ? "—" : tk(x.limit)) +
           '</td><td class="r" data-label="' + L("Near Limit", "接近上限") + '">' + (x.over80 == null ? "—" : fmtInt(x.over80)) +
           '</td><td class="r" data-label="' + L("Reused from cache", "缓存复用") + '">' + (x.cachePct == null ? "—" : x.cachePct + "%") + '</td></tr>';
-      }).join("") + '</tbody></table></details>' +
-      '<div class="foot" style="margin-top:1rem">' +
-      L("“Near limit” counts requests that used 80% or more of the model’s window. Zero means the window is bigger than anyone needs.",
-        "“接近上限”统计用掉模型窗口 80% 及以上的请求。为零说明窗口比任何人用到的都大。") + '</div></div>';
+      }).join("") + '</tbody></table></details></div>';
   }
 
   // ================= host load =================
@@ -677,7 +677,8 @@ function render(d, mount) {
         ' GB</b></span><span>' + L("Swap peak ", "交换空间峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +
         L("Memory-pressure warnings ", "内存压力告警 ") + '<b>' + fmtInt(sm.pressureSamples) + '</b></span></div></div>' +
       '<div class="card"><header><h2>' + L("GPU Busy", "GPU 占用") + '</h2><div class="lede">' +
-        L("Average % each hour, shared among what was running · busy with a request ", "每小时平均占用率，按当时运行的任务分摊 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在处理请求") + '</div></header>' +
+        L("Hourly average · busy ", "每小时平均 · 有 ") + sm.busyPct + L("% of the time", "% 的时间在忙") +
+        info(L("GPU busy|The average each hour, shared among what was running then.", "GPU 占用|每小时的平均值，按当时运行的任务分摊。")) + '</div></header>' +
         columns(gpuItems, { aria: L("GPU busy per hour", "每小时 GPU 占用"), every: every2 }) + hostLegend(hs.gpuParts) +
         '<div class="facts"><span>' + L("Router reservation peak ", "路由器预留峰值 ") + '<b>' + sm.reservedMax +
         (sm.budget ? L(" of ", " / ") + sm.budget : '') + ' GB</b></span><span>' + L("Throttled by heat ", "因高温降频 ") + '<b>' +

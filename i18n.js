@@ -15,7 +15,8 @@
      attributes — this file sets their textContent.
    - Attributes: data-en-title/data-zh-title (title), data-en-ph/data-zh-ph
      (placeholder), data-en-aria/data-zh-aria (aria-label), data-en-label/
-     data-zh-label (data-label, which drives the stacked .rt table cards).
+     data-zh-label (data-label, which drives the stacked .rt table cards),
+     data-en-tip/data-zh-tip (data-tip: the hover/tap bubble, "Title|Body").
    - JS-built strings: L("English", "中文") (window.L, or the local alias
      var L = MtplxI18n.L at the top of an IIFE). Data values (model names,
      user initials, numbers, model output) are NOT translated.
@@ -63,7 +64,8 @@
       ["data-en-title", "data-zh-title", "title"],
       ["data-en-ph", "data-zh-ph", "placeholder"],
       ["data-en-aria", "data-zh-aria", "aria-label"],
-      ["data-en-label", "data-zh-label", "data-label"]
+      ["data-en-label", "data-zh-label", "data-label"],
+      ["data-en-tip", "data-zh-tip", "data-tip"]          // the hover/tap bubble ("Title|Body", usage.js)
     ];
     for (i = 0; i < pairs.length; i++) {
       els = document.querySelectorAll("[" + pairs[i][0] + "],[" + pairs[i][1] + "]");
