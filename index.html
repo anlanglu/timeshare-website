@@ -118,7 +118,7 @@
     <div class="card">
       <header>
         <h2 data-en="Queue Right Now" data-zh="当前队列">Queue Right Now</h2>
-        <div class="lede"><span data-lang="en">Chats are answered in the order they arrive. Image, video, 3D and ComfyUI jobs run one at a time and take turns between people, so one person’s backlog never holds everyone up. Jobs are background work: while chats are going they wait, but no job is held back more than 15 minutes.</span><span data-lang="zh">聊天按到达顺序回答。图像、视频、3D 和 ComfyUI 任务一次只跑一个，并在不同的人之间轮流，所以某个人积压再多，也不会拖住所有人。任务属于后台任务：有聊天在进行时它们会等待，但任务最多只会被往后推 15 分钟。</span></div>
+        <div class="lede"><span data-lang="en">Chats are answered in the order they arrive. Image, video, 3D and ComfyUI jobs run one at a time and take turns between people, so one person’s backlog never holds everyone up. Jobs are background work: while chats are going they wait, but no job is held back more than 15 minutes. Agent tasks that other AIs hand over run two at a time per person and wait the same way.</span><span data-lang="zh">聊天按到达顺序回答。图像、视频、3D 和 ComfyUI 任务一次只跑一个，并在不同的人之间轮流，所以某个人积压再多，也不会拖住所有人。任务属于后台任务：有聊天在进行时它们会等待，但任务最多只会被往后推 15 分钟。其他 AI 交过来的智能体任务每人同时跑两个，也同样在后台等待。</span></div>
       </header>
       <div id="queue-table"><div class="empty"><span data-lang="en">No requests waiting — the queue is empty.</span><span data-lang="zh">没有请求在等待，队列是空的。</span></div></div>
     </div>
@@ -571,7 +571,7 @@ async function refresh() {
     // Full model names, as on the other tabs (the router's short key is shown small under it).
     function modelName(k) { var n = window.MtplxUsage && window.MtplxUsage.modelName && window.MtplxUsage.modelName(k); return n || k || ''; }
     // What kind of request: a media job, a chat, or (anything else) the raw path.
-    function kindOf(x) { return x.label ? L('job', '任务') : /chat\/completions|\/responses|\/messages/.test(x.path || '') ? L('chat', '聊天') : (x.path || ''); }
+    function kindOf(x) { return x.agent ? L('agent', '智能体') : x.label ? L('job', '任务') : /chat\/completions|\/responses|\/messages/.test(x.path || '') ? L('chat', '聊天') : (x.path || ''); }
     var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流') };
     // short names for the queue table's Position column (EN "Image #3", ZH "图像 #3")
     var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI') };
@@ -590,9 +590,24 @@ async function refresh() {
         else { row.pos = ++n; mediaQueued.push(row); }
       });
     });
+    // Agent tasks wait in the task server, not the router: a person's own Tools replies, and
+    // tasks other AIs hand over ("delegated"), which run two at a time per person and wait in the
+    // background while people's chats go first. Shown in the same tables, as "Agent #N".
+    var agentQueued = [], agentRunning = [];
+    // tasks name their model by id (mtplx-qwen4-...): find its router key for the display name
+    var byModelId = {};
+    Object.entries(data.models || {}).forEach(function(e) { if (e[1].model_id) byModelId[e[1].model_id] = e[0]; });
+    (data.agents || []).forEach(function(j) {
+      var row = { client: j.client, agent: true, mkey: 'agent', model: j.model,
+                  label: (j.delegated ? L('Agent task', '智能体任务') : L('Agent (Tools)', '智能体（工具）')) + (j.model ? ' · ' + modelName(byModelId[j.model] || j.model) : ''),
+                  age_s: j.age_s || 0, wait_s: j.wait_s, run_s: j.run_s, pos: j.position || 0 };
+      if (j.status === 'running') agentRunning.push(row); else agentQueued.push(row);
+    });
     var chatQ = data.queue || [];
-    var q = chatQ.concat(mediaQueued);
-    var waited = q.length ? Math.max.apply(null, q.map(function(x) { return x.waiting_s != null ? x.waiting_s : (x.age_s || 0); })) : 0;
+    // the badge and Longest Wait leave agent tasks out: waiting in the background is their job
+    var qb = chatQ.concat(mediaQueued);
+    var q = qb.concat(agentQueued);
+    var waited = qb.length ? Math.max.apply(null, qb.map(function(x) { return x.waiting_s != null ? x.waiting_s : (x.age_s || 0); })) : 0;
     var models = Object.values(data.models || {});
     var loading = models.some(function(m) { return m.status === 'loading'; });
     var running = models.reduce(function(t, m) { return t + (m.active || 0); }, 0) + mediaRunning.length;
@@ -601,14 +616,16 @@ async function refresh() {
     // load in progress is NOT idle, even with an empty queue.
     if (running > 0) setBadge('ok', L('Running — ', '运行中：') + running + L(' active', ' 个请求'));
     else if (loading) setBadge('warn', L('Loading a model…', '正在加载模型…'));
-    else if (q.length === 0) setBadge('ok', L('Idle — no queue', '空闲，无人排队'));
-    else if (waited > 120) setBadge('warn', L('Backed up (', '排队较多（') + q.length + L(' queued)', ' 个）'));
-    else setBadge('ok', L('Healthy — ', '正常：') + q.length + L(' queued', ' 个在排队'));
+    else if (qb.length === 0) setBadge('ok', L('Idle — no queue', '空闲，无人排队'));
+    else if (waited > 120) setBadge('warn', L('Backed up (', '排队较多（') + qb.length + L(' queued)', ' 个）'));
+    else setBadge('ok', L('Healthy — ', '正常：') + qb.length + L(' queued', ' 个在排队'));
 
     document.getElementById('queue-count').textContent = q.length;
     document.getElementById('queue-sub').textContent = !q.length ? L('nothing waiting', '无人排队')
-      : mediaQueued.length ? chatQ.length + L(' chat · ', ' 个聊天 · ') + mediaQueued.length + L(' media', ' 个媒体任务') : L('requests waiting', '个请求在排队');
-    document.getElementById('longest-wait').textContent = q.length ? fmtTime(waited) : '—';
+      : mediaQueued.length || agentQueued.length ? chatQ.length + L(' chat · ', ' 个聊天 · ') + mediaQueued.length + L(' media', ' 个媒体任务')
+        + (agentQueued.length ? L(' · ', ' · ') + agentQueued.length + L(' agent', ' 个智能体任务') : '')
+      : L('requests waiting', '个请求在排队');
+    document.getElementById('longest-wait').textContent = qb.length ? fmtTime(waited) : '—';
 
     var used = data.used_gb || 0, budget = data.budget_gb || 1;
     // The router's "used" counts every loaded model, including ones sitting idle that it
@@ -686,13 +703,14 @@ async function refresh() {
       qt.innerHTML = '<table class="rt"><thead><tr><th>' + L('Position', '排位') + '</th><th>' + L('User', '用户') + '</th><th>' + L('Model', '模型') + '</th><th class="r">' + L('Tokens', 'Tokens') + '</th><th class="r">' + L('Waiting', '已等待') + '</th></tr></thead><tbody>' +
         q.map(function(x, i) {
           var media = x.label != null;
-          return '<tr><td class="title" data-label="' + L('Position', '排位') + '">' + (media ? esc(MEDIA_SHORT[x.mkey] || x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1)) + '</td>' +
+          var pos = x.agent ? L('Agent', '智能体') + ' #' + x.pos : media ? esc(MEDIA_SHORT[x.mkey] || x.label.split(' ')[0]) + ' #' + x.pos : '#' + (i + 1);
+          return '<tr><td class="title" data-label="' + L('Position', '排位') + '">' + pos + '</td>' +
             '<td data-label="' + L('User', '用户') + '"><strong>' + esc(who(x)) + '</strong></td><td data-label="' + L('Model', '模型') + '">' + esc(media ? x.label : modelName(x.model)) + '</td>' +
             '<td class="r" data-label="' + L('Tokens', 'Tokens') + '">' + (media ? '—' : esc(x.tokens)) + '</td><td class="r" data-label="' + L('Waiting', '已等待') + '">' + fmtTime(media ? x.age_s : x.waiting_s) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
 
-    var active = (data.active || []).concat(mediaRunning);
+    var active = (data.active || []).concat(mediaRunning).concat(agentRunning);
     // Time in the queue before the request started (how busy the host was) is shown apart from
     // how long it has been running (how fast the host works).
     function waitedOf(x) { return x.label ? x.wait_s : x.waited_s; }
