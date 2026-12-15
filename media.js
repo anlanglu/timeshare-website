@@ -98,7 +98,7 @@ var TOOLS = {
     ],
     variants: [
       { v: "draft", label: ["Draft Preview", "草稿预览"], lease: 92, sec: 1000, note: ["MiniMax H3-Video at about half the size: about 15–20 minutes once running. Draft quality on purpose: for checking motion and framing before a full clip.", "MiniMax H3-Video，画面约为一半大小：开始运行后约 15–20 分钟。画质刻意是草稿级的，用来在做完整视频之前检查动作和构图。"] },
-      { v: "clip", label: ["Full 5-Second Clip", "完整 5 秒视频"], lease: 92, sec: 7200, note: ["MiniMax H3-Video. About 1.5–2.5 hours once running, plus any wait. It keeps 92 GB the whole time, so chat models are stopped while it runs.", "MiniMax H3-Video。开始运行后约 1.5–2.5 小时，另加排队时间。全程占用 92 GB，所以运行期间聊天模型会被停掉。"] }
+      { v: "clip", label: ["Full 5-Second Clip", "完整 5 秒视频"], lease: 92, sec: 7200, note: ["MiniMax H3-Video. About 1.5–2.5 hours once running, plus any wait. It needs 92 GB, so chat models are stopped while it runs; when someone’s chat needs the memory, it steps aside and carries on afterwards.", "MiniMax H3-Video。开始运行后约 1.5–2.5 小时，另加排队时间。需要 92 GB，所以运行期间聊天模型会被停掉；有人的聊天需要内存时，它会让路，之后接着做。"] }
     ]
   },
   comfy: {
