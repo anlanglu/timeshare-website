@@ -149,7 +149,7 @@ var LINKS = [
     label: ["memory, chats", "记忆、对话"], at: [292, 332], anchor: "end" },
   { id: "agents-every", kind: "token", d: "M240,514 C320,514 320,528 400,528", label: ["requests", "请求"], at: [318, 506] },
   { id: "hb-tasks", kind: "key", d: "M660,470 L1124,470 Q1138,470 1138,456 L1138,352", label: ["runs", "运行"], at: [720, 462] },
-  { id: "agents-tasks", kind: "token", d: "M130,550 L130,640 Q130,652 142,652 L1222,652 Q1236,652 1236,640 L1236,352", label: ["whole tasks, straight to the host", "整个任务，直接交给主机"], at: [600, 644] },
+  { id: "agents-tasks", kind: "token", d: "M130,550 L130,622 Q130,634 142,634 L1222,634 Q1236,634 1236,622 L1236,352", label: ["whole tasks, straight to the host", "整个任务，直接交给主机"], at: [560, 626] },
   // inside the host (grey): who calls whom
   { id: "router-models", kind: "inner", d: "M1036,124 L1094,124" },
   { id: "media-router", kind: "inner", d: "M918,280 L918,168", label: ["asks for memory", "申请内存"], at: [926, 230], anchor: "start" },
@@ -197,13 +197,13 @@ function mapSvg() {
   s += '<rect class="pm-zone hb" x="380" y="300" width="280" height="278" rx="16"/>' +
        '<text class="pm-zh" x="400" y="328">' + esc(L("Your Home Base", "你的家庭基地")) + '</text>' +
        '<text class="pm-zs" x="400" y="346">' + esc(L("optional · your always-on Mac or PC", "可选 · 你一直开着的 Mac 或电脑")) + '</text>';
-  s += '<rect class="pm-zone host" x="740" y="20" width="550" height="610" rx="16"/>' +
+  s += '<rect class="pm-zone host" x="740" y="20" width="550" height="642" rx="16"/>' +
        '<text class="pm-zh" x="800" y="52">' + esc(L("The Shared Host", "共享主机")) + '</text>' +
        '<text class="pm-zs" x="800" y="72">' + esc(L("MacBook Pro · M5 Max · 128 GB · the router is the hub", "MacBook Pro · M5 Max · 128 GB · 路由器是中枢")) + '</text>';
   // the funnel: the host's front door, tappable
   s += '<g class="pm-node pm-net" data-v="net" tabindex="0" role="button" aria-label="' + esc(T(PARTS.net.label)) + '">' +
-       '<rect x="752" y="92" width="26" height="520" rx="8"/>' +
-       '<text class="pm-bandtext" transform="translate(770 352) rotate(-90)" text-anchor="middle">' +
+       '<rect x="752" y="92" width="26" height="558" rx="8"/>' +
+       '<text class="pm-bandtext" transform="translate(770 371) rotate(-90)" text-anchor="middle">' +
        esc(L("Tailscale Funnel · one public HTTPS address", "Tailscale Funnel · 唯一的公开 HTTPS 地址")) + '</text></g>';
   // lines (under the boxes)
   LINKS.forEach(function (ln) {
