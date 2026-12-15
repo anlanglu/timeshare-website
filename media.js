@@ -47,8 +47,7 @@ function chips(items, cur) {
 var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
   { name: "Inkling 2 Mini",    gb: 34.5 },
-  { name: "Qwen4 OpenUncensored", def: true, gb: 56 },
-  { name: "Qwen4 35B-A3B",     gb: 58 },
+  { name: "Qwen4 35B-A3B 8-bit", def: true, gb: 69 },
   { name: "Qwen4 OpenUncensored 8-bit", gb: 68 }
 ];
 var TOOLS = {
@@ -117,6 +116,29 @@ var TOOLS = {
       { v: "video", label: ["Video Workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
     ]
   },
+  studio: {
+    label: ["Studio", "Studio"], tool: "studio · transcribe, speak, make_sound, make_music, read_text, look_at_video, smooth_video", status: "live",
+    give: ["What to do, and a file when it needs one: audio or video to transcribe, a text to speak, a description of a sound or song (with lyrics if you like), an image or PDF to read, a video to describe or smooth. Send local files with studio_upload; pass an earlier result by its handle.",
+           "要做什么，以及需要的文件：要转写的音频或视频、要朗读的文字、对声音或歌曲的描述（可附歌词）、要识别文字的图片或 PDF、要描述或补帧的视频。本地文件用 studio_upload 上传；之前的结果直接传句柄。"],
+    get: ["Text right away (a transcript, the text read, a description of the video), or audio and video files: WAV + MP3 for speech, sound and music, MP4 for smoothed video. studio_download saves them on your computer (default ~/.mtplx/studio-out/). Results are locked to your key on the host.",
+          "直接返回文字（转写稿、识别出的文字、视频描述），或返回音视频文件：语音、音效和音乐是 WAV + MP3，补帧视频是 MP4。studio_download 会把它们保存到你的电脑上（默认在 ~/.mtplx/studio-out/）。结果在主机上用你的密钥加密。"],
+    good: ["Meeting notes with who said what, a voice-over in a described voice, sound effects or a song for a video, text from a scan or screenshot, a quick summary of a clip.",
+           "带发言人的会议记录、用描述出来的声音配音、给视频配音效或歌曲、从扫描件或截图中提取文字、快速了解一段视频的内容。"],
+    tips: [
+      ["Give the language for speech that isn't in a European language, especially with speaker labels.", "如果语音不是欧洲语言，请注明语言，尤其是需要区分发言人时。"],
+      ["For tables, formulas or layout, ask for the paddle reader; the default is instant but reads tables column by column.", "表格、公式或排版内容请用 paddle 识别；默认识别很快，但会按列读取表格。"],
+      ["Everything runs on the Mac's GPU with MLX; your key needs restricted access.", "全部用 MLX 在 Mac 的 GPU 上运行；你的密钥需要有受限权限。"]
+    ],
+    variants: [
+      { v: "transcribe", label: ["Transcribe", "转写"], lease: 7, sec: 8, note: ["Parakeet or Whisper: a few minutes of speech in 2–12 seconds; who-spoke-when adds a few more (pyannote).", "Parakeet 或 Whisper：几分钟的语音只需 2–12 秒；区分发言人再多几秒（pyannote）。"] },
+      { v: "speak", label: ["Speak", "朗读"], lease: 20, sec: 10, note: ["Qwen3-TTS: a described voice, a copied voice or a plain one, faster than real time.", "Qwen3-TTS：描述出来的声音、复刻的声音或普通声音，比实时还快。"] },
+      { v: "sound", label: ["Sound", "音效"], lease: 12, sec: 2, note: ["Stable Audio 3: an effect, short instrumental music or a soundscape in a second or two.", "Stable Audio 3：一两秒生成音效、短器乐或环境声。"] },
+      { v: "music", label: ["Song", "歌曲"], lease: 30, sec: 30, note: ["ACE-Step 1.5: a 30-second song with your lyrics in about half a minute.", "ACE-Step 1.5：约半分钟生成一首 30 秒、用你歌词的歌。"] },
+      { v: "read", label: ["Read Text", "识别文字"], lease: 5, sec: 3, note: ["Apple Vision (instant) or PaddleOCR-VL (tables and formulas, a few seconds a page).", "Apple Vision（即时）或 PaddleOCR-VL（表格和公式，每页几秒）。"] },
+      { v: "look", label: ["Look at Video", "看视频"], lease: 7, sec: 35, note: ["8 frames and the transcript, read by the default chat model (already loaded, so nothing new loads).", "取 8 帧画面加转写稿，由默认聊天模型阅读（它已在内存中，不用加载新模型）。"] },
+      { v: "smooth", label: ["Smooth Video", "补帧"], lease: 12, sec: 20, note: ["RIFE doubles the frame rate: about 20 seconds for 12 seconds of 720p.", "RIFE 把帧率翻倍：12 秒的 720p 视频约 20 秒。"] }
+    ]
+  },
   review: {
     label: ["Review", "看图"], tool: "review_image", status: "live",
     give: ["A picture: a file path, or a ComfyUI handle as-is. Optionally a reference picture (to score likeness) or your own question.", "一张图片：文件路径，或直接传 ComfyUI 句柄。可选：一张参考图（用来评估相似度），或者你自己的问题。"],
@@ -129,7 +151,7 @@ var TOOLS = {
     ],
     variants: [
       { v: "loaded", label: ["A vision model is loaded", "已有视觉模型在内存中"], lease: 0, sec: 10, note: ["Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads.", "使用已经加载的视觉模型，通常就是你正在聊天的那个：只要几秒，不用加载新模型。"] },
-      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 56, sec: 40, note: ["Loads Qwen4 OpenUncensored (56 GB, the default chat model), about half a minute, then answers.", "加载 Qwen4 OpenUncensored（56 GB，默认聊天模型），约半分钟后给出回答。"] }
+      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 69, sec: 40, note: ["Loads Qwen4 35B-A3B 8-bit (69 GB, the default chat model), about half a minute, then answers.", "加载 Qwen4 35B-A3B 8-bit（69 GB，默认聊天模型），约半分钟后给出回答。"] }
     ]
   },
   "3d": {
@@ -540,8 +562,8 @@ function initPipes(root) {
 
 var JOBSTEPS = [
   [["Agent Calls a Tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
-  [["Job Joins the Line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs can't block everyone. Per person: 8 image, 8 3D, 2 video and 1 ComfyUI job at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频和 1 个 ComfyUI 任务。"]],
-  [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
+  [["Job Joins the Line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs can't block everyone. Per person: 8 image, 8 3D, 2 video, 1 ComfyUI and 8 Studio jobs at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频、1 个 ComfyUI 和 8 个 Studio 任务。"]],
+  [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, Studio 5–30 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，Studio 5–30 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
   [["The Mac Generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
   [["File Lands on Your Computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];

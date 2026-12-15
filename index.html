@@ -17,7 +17,7 @@
   i18n.js (EN/中文) loads first and translates this page: paired data-lang
   spans, data-en/data-zh attributes, and L("en","zh") in the inline script.
 -->
-<link rel="stylesheet" href="app.css?v=20261214d">
+<link rel="stylesheet" href="app.css?v=20261214e">
 <script src="i18n.js?v=20261214c"></script>
 </head>
 <body>
@@ -340,11 +340,11 @@ chmod +x mtplx-client-install.sh
   </section>
 
   <section class="panel" id="panel-media" hidden>
-    <div class="top"><h1 data-en="Media Tools" data-zh="媒体工具">Media Tools</h1><div class="range" data-en="images, video, 3D and ComfyUI, about five minutes" data-zh="图像、视频、3D 与 ComfyUI，大约五分钟">images, video, 3D and ComfyUI, about five minutes</div></div>
+    <div class="top"><h1 data-en="Media Tools" data-zh="媒体工具">Media Tools</h1><div class="range" data-en="images, video, 3D, ComfyUI and Studio, about five minutes" data-zh="图像、视频、3D、ComfyUI 与 Studio，大约五分钟">images, video, 3D, ComfyUI and Studio, about five minutes</div></div>
 
     <div class="card">
       <header><h2 data-en="Several Tools, One Way of Working" data-zh="几个工具，同一种用法">Several Tools, One Way of Working</h2></header>
-      <p><span data-lang="en">Your agent can <b>draw and edit pictures</b>, <b>upscale</b> them, <b>make short videos</b>, <b>turn a picture into 3D</b>, run <b>ComfyUI workflows</b> and <b>review a picture</b>. Just ask.</span><span data-lang="zh">智能体可以<b>画图和修图</b>、<b>放大</b>图片、<b>做短视频</b>、<b>把图片变成 3D</b>、运行 <b>ComfyUI 工作流</b>，还能<b>分析图片</b>。直接说就行。</span><span class="info" data-en-tip="Where it runs|On the host; the file is saved on your computer." data-zh-tip="在哪里运行|在主机上运行，文件保存到你自己的电脑上。"></span></p>
+      <p><span data-lang="en">Your agent can <b>draw and edit pictures</b>, <b>upscale</b> them, <b>make short videos</b>, <b>turn a picture into 3D</b>, run <b>ComfyUI workflows</b>, <b>review a picture</b>, and with <b>Studio</b> turn speech into text and text into speech, make sounds and songs, read text in pictures and PDFs, and describe videos. Just ask.</span><span data-lang="zh">智能体可以<b>画图和修图</b>、<b>放大</b>图片、<b>做短视频</b>、<b>把图片变成 3D</b>、运行 <b>ComfyUI 工作流</b>、<b>分析图片</b>；用 <b>Studio</b> 还能语音转文字、文字转语音、做音效和歌曲、识别图片和 PDF 里的文字、描述视频。直接说就行。</span><span class="info" data-en-tip="Where it runs|On the host; the file is saved on your computer." data-zh-tip="在哪里运行|在主机上运行，文件保存到你自己的电脑上。"></span></p>
       <div id="media-steps"></div>
       <p class="muted small" style="margin-top:.8rem"><span data-lang="en">These tools are <b>restricted</b>: ask Lucky or Sourdough for access.</span><span data-lang="zh">这些工具是<b>受限</b>的：请找 Lucky 或 Sourdough 开通。</span></p>
     </div>
@@ -397,7 +397,7 @@ chmod +x mtplx-client-install.sh
 
     <div class="card">
       <header><h2 data-en="Good to Know" data-zh="其他须知">Good to Know</h2></header>
-      <details><summary data-en="Where Do My Files Go?" data-zh="我的文件存在哪里？">Where Do My Files Go?</summary><p><span data-lang="en">On your computer: in <code>~/.mtplx/</code> (ComfyUI results in <code>~/.mtplx/comfy-out/</code>) or wherever you ask.</span><span data-lang="zh">保存在你自己的电脑上：<code>~/.mtplx/</code>（ComfyUI 结果在 <code>~/.mtplx/comfy-out/</code>），或者你指定的位置。</span><span class="info" data-en-tip="On the host meanwhile|Locked to your key, and deleted 1 hour after you download it or 48 hours after it finished." data-zh-tip="主机上怎么保存|用你的密钥加密，下载 1 小时后或完成 48 小时后删除。"></span></p></details>
+      <details><summary data-en="Where Do My Files Go?" data-zh="我的文件存在哪里？">Where Do My Files Go?</summary><p><span data-lang="en">On your computer: in <code>~/.mtplx/</code> (ComfyUI results in <code>~/.mtplx/comfy-out/</code>, Studio results in <code>~/.mtplx/studio-out/</code>) or wherever you ask.</span><span data-lang="zh">保存在你自己的电脑上：<code>~/.mtplx/</code>（ComfyUI 结果在 <code>~/.mtplx/comfy-out/</code>，Studio 结果在 <code>~/.mtplx/studio-out/</code>），或者你指定的位置。</span><span class="info" data-en-tip="On the host meanwhile|Locked to your key, and deleted 1 hour after you download it or 48 hours after it finished." data-zh-tip="主机上怎么保存|用你的密钥加密，下载 1 小时后或完成 48 小时后删除。"></span></p></details>
       <details><summary data-en="Can the Agent Improve My Prompt First?" data-zh="智能体能先帮我改进提示词吗？">Can the Agent Improve My Prompt First?</summary><p><span data-lang="en">Yes, if you ask (“improve my prompt first”): the agent rewrites it with your chat model and shows you.</span><span data-lang="zh">可以，只要你提出来（“先帮我改进提示词”）：智能体会用你的聊天模型改写，并给你看。</span><span class="info" data-en-tip="Details|If the rewrite fails it uses your words; for edits it writes a precise change instruction. Off unless you ask." data-zh-tip="细节|改写失败时用你的原话；修图时会写一条精确的修改指令。你不提就不会启用。"></span></p></details>
       <details><summary data-en="Can I Cancel a Job?" data-zh="能取消任务吗？">Can I Cancel a Job?</summary><p><span data-lang="en">Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</span><span data-lang="zh">可以。还在排队的任务会直接移除；正在运行的会被停止，并归还内存。让智能体取消即可，它会记住任务 ID。</span></p></details>
       <details><summary data-en="Why Did My Chat Get Slow When Someone Made an Image?" data-zh="为什么别人生成图片时，我的聊天变慢了？">Why Did My Chat Get Slow When Someone Made an Image?</summary><p><span data-lang="en">An image job needs 52 GB. A Qwen4 chat model doesn't fit beside it, so it is stopped and reloaded afterwards: 10–15 s on your next reply. Inkling 2 Mini fits, and keeps answering.</span><span data-lang="zh">一个图像任务需要 52 GB。Qwen4 聊天模型放不下，会被停掉，之后重新加载：你的下一条回复多等 10–15 秒。Inkling 2 Mini 放得下，可以继续回复。</span><span class="info" data-en-tip="When it happens|Jobs wait while a conversation is going (a reply in the last 2 minutes), up to 15 minutes, so mostly after a longer pause. A running job isn&#x27;t stopped." data-zh-tip="什么时候会发生|有对话在进行时（2 分钟内有回复），任务会等待，最多 15 分钟，所以多半发生在停顿较久之后。已经开始的任务不会被中断。"></span></p></details>
@@ -480,9 +480,9 @@ chmod +x mtplx-client-install.sh
 </main>
 
 <div id="tip" role="tooltip"></div>
-<script src="usage.js?v=20261214c"></script>
+<script src="usage.js?v=20261214d"></script>
 <script src="learn.js?v=20261214b"></script>
-<script src="media.js?v=20261212d"></script>
+<script src="media.js?v=20261214a"></script>
 <script src="privacy.js?v=20261212d"></script>
 <script>
 // ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
@@ -568,9 +568,9 @@ async function refresh() {
     function modelName(k) { var n = window.MtplxUsage && window.MtplxUsage.modelName && window.MtplxUsage.modelName(k); return n || k || ''; }
     // What kind of request: a media job, a chat, or (anything else) the raw path.
     function kindOf(x) { return x.host ? L('host work', '主机维护') : x.agent ? L('agent', '智能体') : x.label ? L('job', '任务') : /chat\/completions|\/responses|\/messages/.test(x.path || '') ? L('chat', '聊天') : (x.path || ''); }
-    var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流') };
+    var MEDIA_LABEL = { image: L('Image generation', '图像生成'), video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流'), studio: L('Studio tool', 'Studio 工具') };
     // short names for the queue table's Position column (EN "Image #3", ZH "图像 #3")
-    var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI') };
+    var MEDIA_SHORT = { image: L('Image', '图像'), video: L('Video', '视频'), '3d': L('3D', '3D'), comfy: L('ComfyUI', 'ComfyUI'), studio: L('Studio', 'Studio') };
     var mediaQueued = [], mediaRunning = [];
     Object.entries(data.media || {}).forEach(function(e) {
       var n = 0;
@@ -782,7 +782,8 @@ async function refresh() {
       'image': [L('Image generation', '图像生成'), 'MiniMax H3-Image'],
       'video': [L('Video generation', '视频生成'), 'MiniMax H3-Video'],
       '3d':    [L('3D generation', '3D 生成'), 'Microsoft TRELLIS.2-4B'],
-      'comfy': [L('ComfyUI workflows', 'ComfyUI 工作流'), L('a kit of 46 workflow tools', '46 个工作流工具')]
+      'comfy': [L('ComfyUI workflows', 'ComfyUI 工作流'), L('a kit of 46 workflow tools', '46 个工作流工具')],
+      'studio': [L('Studio', 'Studio'), L('speech, sound, music, text and video tools in MLX', 'MLX 语音、音效、音乐、文字和视频工具')]
     };
     // What a job sets aside while it runs (the services' lease sizes), and
     // how many a person may have queued or running.
@@ -790,7 +791,8 @@ async function refresh() {
       'image': ['52 GB <small>· ' + L('Qwen 11 GB, upscale 4–6 GB', 'Qwen 11 GB，放大 4–6 GB') + '</small>', '8'],
       'video': ['92 GB', '2'],
       '3d':    ['24–37 GB', '8'],
-      'comfy': ['32 GB <small>· ' + L('64 GB for video', '视频 64 GB') + '</small>', '1']
+      'comfy': ['32 GB <small>· ' + L('64 GB for video', '视频 64 GB') + '</small>', '1'],
+      'studio': ['5–30 GB <small>· ' + L('per step, only while it runs', '按步骤，只在运行时') + '</small>', '8']
     };
     mr.innerHTML += Object.entries(data.media || {}).map(function(e) {
       var key = e[0], m = e[1], info = MEDIA_NAMES[key] || [key, ''];

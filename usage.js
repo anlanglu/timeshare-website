@@ -98,7 +98,8 @@ var MEDIA = {
   "media-image": { en: "Images", zh: "图像", color: "var(--m-image)" },
   "media-video": { en: "Video", zh: "视频", color: "var(--m-video)" },
   "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" },
-  "media-comfy": { en: "ComfyUI", zh: "ComfyUI", color: "var(--m-comfy)" }
+  "media-comfy": { en: "ComfyUI", zh: "ComfyUI", color: "var(--m-comfy)" },
+  "media-studio": { en: "Studio", zh: "Studio", color: "var(--m-studio)" }
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).

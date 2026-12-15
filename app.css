@@ -46,7 +46,7 @@
   --fast: #22b8cf;                     /* a fast-lane model, if one is ever set again */
   --m-qwen4ou: #3987e5; --m-qwen4: #d95926; --m-qwen4ou8: #199e70; --m-inkling: #c98500;
   --m-qwen48: var(--m-qwen4);          /* qwen4's orange, which it took over on 2026-12-14 */
-  --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767;
+  --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767; --m-studio: #3987e5;   /* the blue slot, freed when qwen4ou retired; validated 2026-12-14 (dataviz, adjacent after ComfyUI) */
   --wait-1: #3987e5; --wait-2: #86b6ef; --wait-3: #cde2fb;   /* a sequential ramp: started at once → waited longest */
   --dur-waited: #e6ebf5;
 }
@@ -67,7 +67,7 @@
     --shadow: 0 10px 34px rgba(0, 0, 0, 0.12);
     --series: #2a78d6; --other: #aeaeb2; --m-retired: #8e8e93; --host-other: rgba(142, 142, 147, 0.3);
     --m-qwen4ou: #2a78d6; --m-qwen4: #eb6834; --m-qwen4ou8: #1baf7a; --m-inkling: #eda100;
-    --m-image: #e87ba4; --m-video: #008300; --m-3d: #6250d6; --m-comfy: #e34948;
+    --m-image: #e87ba4; --m-video: #008300; --m-3d: #6250d6; --m-comfy: #e34948; --m-studio: #2a78d6;
     --wait-1: #2a78d6; --wait-2: #5598e7; --wait-3: #86b6ef;
     --dur-waited: #aeaeb2;
   }
