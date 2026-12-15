@@ -396,6 +396,58 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 .pm-edge.hot path { stroke-width: 3.4; }
 .pm-steps { margin: 0.2rem 0 0 1.2rem; font-size: 0.9rem; color: var(--text2); }
 .pm-steps li + li { margin-top: 0.45rem; }
+/* Media Tools, "Inside the Workflows": boxes are HTML (text wraps in both languages); the wires are an SVG
+   drawn behind them from the boxes' measured positions (media.js initFlows). Solid grey, like the map's. */
+.wf-flows .pick { margin-bottom: 0.2rem; }
+.wf-stage { position: relative; margin-top: 0.7rem; }
+.wf-wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.wf-wire { fill: none; stroke: var(--pm-grey); stroke-width: 1.6; }
+.wf-wire.opt { stroke-dasharray: 5 4; }
+.wf-wire.hot { stroke: var(--accent); stroke-width: 2; }
+.wf-ah path { fill: var(--pm-grey); } .wf-ah.hot path { fill: var(--accent); }
+.wf-row { position: relative; display: grid; column-gap: 30px; }
+.wf-cap { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding-bottom: 0.35rem; }
+.wf-ion { display: flex; flex-direction: column; gap: 0.3rem; }
+.wf-col.g { grid-column: 1; grid-row: 2; } .wf-col.r { grid-column: 3; grid-row: 2; }
+.wf-hostbox { grid-column: 2; grid-row: 1 / 3; border: 1.5px solid var(--line); border-radius: 16px; position: relative; }
+.wf-head { grid-column: 2; grid-row: 1; padding: 0.8rem 1rem 0.3rem; }
+.wf-hh { font-size: 0.95rem; font-weight: 650; }
+.wf-hs { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; line-height: 1.4; }
+.wf-cols { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 30px; padding: 0.5rem 0.9rem 0.9rem; min-width: 0; }
+.wf-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; }
+.wf-col.io { align-self: center; padding: 0.5rem 0 0.9rem; }
+.wf-col.io .wf-or { padding: 0.1rem 0; }
+.wf-or { align-self: center; font-size: 0.72rem; color: var(--muted); line-height: 1; }
+.wf-node { display: block; width: 100%; text-align: left; background: var(--panel2); border: 1.2px solid var(--line); border-radius: 12px;
+  padding: 0.55rem 0.7rem; color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s; }
+.wf-col.io .wf-node { background: transparent; }
+.wf-node:hover, .wf-node:focus-visible { border-color: var(--accent-soft); outline: none; }
+.wf-node.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wf-node.opt { border-style: dashed; }
+.wf-node .t { display: block; font-size: 0.84rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.wf-node .s { display: block; font-size: 0.74rem; color: var(--muted); line-height: 1.3; margin-top: 0.2rem; }
+.wf-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.4rem; }
+.wf-pill { font-size: 0.66rem; line-height: 1.55; padding: 0 0.45rem; border-radius: 999px; background: var(--fill); color: var(--text2); max-width: 100%; overflow-wrap: anywhere; }
+.wf-pill.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; overflow-wrap: normal; border-radius: 6px; }
+.wf-pill.gb { font-weight: 650; color: var(--text); }
+/* narrow: the same grid stacked top to bottom; the steps of one column sit side by side */
+.vert .wf-row { grid-template-columns: minmax(0, 1fr) !important; }
+/* stacked, the wires run down the middle: the host's description goes above the graph (a wire would cross
+   it), the frame gets a short label on its border, and the captions go (top to bottom says it) */
+.vert .wf-head { grid-column: 1; grid-row: 1; padding: 0 0 0.9rem; }
+.vert .wf-col.g { grid-column: 1; grid-row: 2; margin-bottom: 26px; }
+.vert .wf-hostbox { grid-column: 1; grid-row: 3; } .vert .wf-cols { grid-column: 1; grid-row: 3; padding: 1.2rem 0.8rem 1.1rem; }
+.vert .wf-col.r { grid-column: 1; grid-row: 4; margin-top: 26px; }
+.vert .wf-cap { display: none; }
+.vert .wf-hostbox::before { content: attr(data-label); position: absolute; top: -0.7em; left: 12px; padding: 0 6px; background: var(--panel);
+  font-size: 0.78rem; font-weight: 650; color: var(--text2); line-height: 1.3; }
+.vert .wf-head .wf-hh { display: none; }
+.vert .wf-cols { flex-direction: column; align-items: stretch; gap: 26px; }
+.vert .wf-col { flex-direction: row; align-items: stretch; gap: 0.4rem; }
+.vert .wf-col.io { padding: 0; flex-direction: column; }
+.vert .wf-ion { flex-direction: row; }
+.vert .wf-col .wf-node { flex: 1 1 0; min-width: 0; }
+
 .explain { background: var(--panel2); border-radius: 12px; padding: 0.9rem 1.1rem; margin-top: 0.9rem; }
 .explain h3 { font-size: 0.98rem; font-weight: 650; margin-bottom: 0.35rem; }
 .explain p { font-size: 0.9rem; color: var(--text2); }

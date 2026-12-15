@@ -527,6 +527,343 @@ function initTurns(root) {
   reset(); draw();
 }
 
+// ───────────────────────── inside the workflows ─────────────────────────
+// What runs on the host between a request and its file, drawn as a graph. Checked against the code:
+// ComfyUI graphs in ~/.mtplx/comfyui-kit-v3/api_workflows (node names in the tags), Studio steps in
+// mtplx_studio_engine.py / mtplx-studio.py (STEPS: engine + lease GB). Times: comfy-usage.jsonl and
+// studio-usage.jsonl / STUDIO.md. Node: t title, s line, p tags (plain or [en, zh]), m more (on tap),
+// opt = runs only sometimes (dashed). Column: k "or" (one of) / "and" (both), n nodes.
+var LEVEL = function () {
+  return { t: ["Level and convert", "调整音量并转换"], s: ["peaks at −1 dB, then WAV and MP3", "峰值限制在 −1 dB，再输出 WAV 和 MP3"], p: ["ffmpeg"],
+           m: ["A limiter keeps the loudest moment at −1 dB so nothing clips, then the WAV is also saved as an MP3.", "限幅器把最响的地方控制在 −1 dB，避免爆音，然后把 WAV 另存一份 MP3。"] };
+};
+var FLOWS = {
+  comfy: {
+    label: ["ComfyUI", "ComfyUI"],
+    hh: ["Inside ComfyUI", "ComfyUI 内部"],
+    hs: ["One graph of nodes, run by PyTorch on the Mac’s GPU. The job sets aside 32 GB (video 64 GB) and hands it back within seconds when a chat needs it. The tags are the ComfyUI nodes.",
+         "一张由节点组成的图，由 PyTorch 在 Mac 的 GPU 上运行。任务预留 32 GB（视频 64 GB），聊天需要时几秒内就会归还。标签是 ComfyUI 的节点名。"],
+    flows: [
+      { v: "image", label: ["Make an Image", "生成图像"],
+        give: [{ t: ["Your prompt", "你的提示词"], s: ["plus size, steps and a seed", "以及尺寸、步数和种子"] }],
+        cols: [
+          { n: [{ t: ["Text encoder", "文本编码器"], s: ["a Qwen3-VL model reads your prompt", "由 Qwen3-VL 模型读取提示词"],
+                  m: ["Turns your prompt into numbers the image model follows. Fibo uses a 4B Qwen3-VL, Qwen Image an 8B one.", "把提示词变成图像模型能遵循的数字。Fibo 用 4B 的 Qwen3-VL，Qwen Image 用 8B 的。"] }] },
+          { k: "or", n: [
+            { t: ["Fibo 2.0 dev", "Fibo 2.0 dev"], s: ["the kit’s default: careful but slow, 50 steps", "套件默认：细致但慢，50 步"], p: ["KSampler"],
+              m: ["Starts from random noise (set by the seed) and removes it in 50 steps, following your prompt. The slowest here, minutes rather than seconds. Fibo likes a structured (JSON) prompt.", "从随机噪声开始（由种子决定），按提示词分 50 步去噪。这里最慢的模型，要几分钟。Fibo 喜欢结构化（JSON）的提示词。"] },
+            { t: ["Qwen Image 2.1", "Qwen Image 2.1"], s: ["turbo for speed, quality for detail", "turbo 求快，quality 求细"], p: ["SamplerCustomAdvanced"],
+              m: ["Turbo takes a few steps and is the fastest here; quality takes more steps for finer detail.", "turbo 步数少，是这里最快的；quality 步数多，细节更好。"] },
+            { t: ["Other models", "其他模型"], s: ["your agent can list the ones this Mac runs", "智能体可以列出这台 Mac 能跑的模型"],
+              m: ["The kit has more image models, but some ship in formats the Mac’s GPU can’t run. Your agent can list the ones that work here (list_model_profiles) and switch when you name one.", "套件里还有更多图像模型，但有些格式 Mac 的 GPU 跑不了。智能体可以列出这里能用的（list_model_profiles），你说出名字它就会切换。"] }] },
+          { n: [{ t: ["VAE decoder", "VAE 解码器"], s: ["turns the result into pixels", "把结果变成像素"], p: ["VAEDecode"],
+                  m: ["The model works in a small compressed space; the decoder turns its result into a full-size picture.", "模型在一个压缩过的小空间里工作；解码器把结果还原成全尺寸图片。"] }] }
+        ],
+        get: [{ t: ["A picture", "一张图片"], s: ["PNG, as a handle like job:<id>/<file>", "PNG，以 job:<id>/<文件> 句柄返回"] }],
+        sum: ["Most picture requests go to the built-in image tool. Ask for ComfyUI when you want one of these models or its settings.",
+              "大多数画图请求走内置的图像工具。想用这里的某个模型或它的设置时，再指定 ComfyUI。"],
+        ask: ["Use ComfyUI with Qwen Image turbo: a poster of a lighthouse at dusk.", "用 ComfyUI 的 Qwen Image turbo 画一张黄昏灯塔的海报。"] },
+      { v: "edit", label: ["Edit a Picture", "修改图片"],
+        give: [{ t: ["A picture", "一张图片"], s: ["uploaded, or an earlier result’s handle", "上传的图片，或之前结果的句柄"] },
+               { t: ["An instruction", "一句指令"], s: ["“make it a rainy evening”", "“改成雨夜”"] }],
+        cols: [
+          { n: [{ t: ["Encoder", "编码器"], s: ["reads the picture and the instruction together", "同时读取图片和指令"],
+                  m: ["A vision-language model looks at your picture and reads your instruction, so the edit model knows what to keep and what to change.", "视觉语言模型看图并读指令，让编辑模型知道哪些保留、哪些修改。"] }] },
+          { k: "or", n: [
+            { t: ["Fibo Edit", "Fibo Edit"], s: ["the kit’s default", "套件默认"], p: ["KSampler"] },
+            { t: ["Qwen Image 2.1 edit", "Qwen Image 2.1 edit"], s: ["turbo or quality; up to two pictures", "turbo 或 quality；最多两张图"], p: ["SamplerCustomAdvanced"] }] },
+          { n: [{ t: ["VAE decoder", "VAE 解码器"], s: ["turns the result into pixels", "把结果变成像素"], p: ["VAEDecode"] }] }
+        ],
+        get: [{ t: ["The edited picture", "修改后的图片"], s: ["PNG", "PNG"] }],
+        sum: ["The whole picture is redrawn following your instruction, so small things outside the change can shift too. To keep everything else exactly as it was, use Change One Thing.",
+              "整张图会按指令重画，所以改动之外的小细节也可能变。想让其他部分完全不变，请用“只改一处”。"],
+        ask: ["With ComfyUI, edit portrait.png: make it a rainy evening.", "用 ComfyUI 修改 portrait.png：改成雨夜。"] },
+      { v: "mask", label: ["Change One Thing", "只改一处"],
+        give: [{ t: ["A picture", "一张图片"], s: ["uploaded, or an earlier result’s handle", "上传的图片，或之前结果的句柄"] },
+               { t: ["What to change", "要改什么"], s: ["“the coat”, and what it should become", "比如“外套”，以及要改成什么"] }],
+        cols: [
+          { n: [{ t: ["Find and outline", "找到并描出轮廓"], s: ["Grounding DINO finds the coat, SAM traces its shape", "Grounding DINO 找到外套，SAM 描出它的形状"], p: ["LocalGroundedSAMMask"],
+                  m: ["Grounding DINO finds the thing you named and draws a box around it; SAM then traces its exact outline inside that box. The result is a mask: white where the coat is, black everywhere else.", "Grounding DINO 找到你说的东西并框出来；SAM 再在框里描出精确的轮廓。结果是一张蒙版：外套的位置是白色，其他地方是黑色。"] }] },
+          { n: [{ t: ["Soften the edge", "柔化边缘"], s: ["the mask grows a little and blurs, so no seam shows", "蒙版略微扩大并模糊，看不出接缝"], p: ["GrowMask", "ImageBlur"] }] },
+          { k: "or", n: [
+            { t: ["FLUX Fill", "FLUX Fill"], s: ["repaints only inside the mask, 24 steps", "只重画蒙版里面，24 步"], p: ["KSampler"],
+              m: ["FLUX Fill wants a description of the new thing (“a red wool coat matching the light”), not an instruction.", "FLUX Fill 需要描述新东西（“一件与光线相配的红色羊毛外套”），而不是一句指令。"] },
+            { t: ["Qwen Image edit", "Qwen Image edit"], s: ["the same, with an instruction", "同样的事，用指令来改"] }] },
+          { n: [{ t: ["Paste it back", "贴回原图"], s: ["through the same mask: nothing else changes", "按同一个蒙版贴回：其他地方不变"], p: ["ImageCompositeMasked"] }] }
+        ],
+        get: [{ t: ["The edited picture", "修改后的图片"], s: ["and the mask, to reuse for the next edit", "以及蒙版，下次修改可以复用"] }],
+        sum: ["The surest way to change one thing: only the masked part is repainted, and everything else is pasted back exactly as it was. These are the kit’s masked_fill and masked_qwen chains.",
+              "只改一处最稳妥的办法：只重画蒙版里的部分，其他地方原样贴回。对应套件里的 masked_fill 和 masked_qwen 流程。"],
+        ask: ["In photo.jpg, change only the coat to a red wool coat.", "把 photo.jpg 里的外套换成红色羊毛外套，其他都别动。"] },
+      { v: "animate", label: ["Animate a Picture", "让图片动起来"],
+        give: [{ t: ["A picture and the motion", "一张图片和动作描述"], s: ["the first frame; “the camera slowly pushes in”", "作为第一帧；“镜头缓缓推近”"] }],
+        cols: [
+          { n: [{ t: ["Text encoder", "文本编码器"], s: ["Gemma 12B reads the motion", "Gemma 12B 读取动作描述"], p: ["CLIPTextEncode"] }] },
+          { n: [{ t: ["LTX 2.5, first pass", "LTX 2.5 第一遍"], s: ["picture and sound together, at half size", "同时生成画面和声音，半尺寸"], p: ["SamplerCustomAdvanced"],
+                  m: ["LTX 2.5 (22B) starts from your picture and makes the frames and a matching soundtrack in one go, at half the final size to save time.", "LTX 2.5（22B）从你的图片出发，一次生成画面和相配的声音，先用一半尺寸以节省时间。"] }] },
+          { n: [{ t: ["Upscale, second pass", "放大，第二遍"], s: ["2× larger, then refined", "放大 2 倍再细化"], p: ["LTXVLatentUpsampler"] }] },
+          { n: [{ t: ["Decoders", "解码器"], s: ["frames and sound", "画面和声音"], p: ["VAEDecodeTiled", "LTXVAudioVAEDecode"] }] }
+        ],
+        get: [{ t: ["A video", "一段视频"], s: ["MP4 with sound", "带声音的 MP4"] }],
+        sum: ["The heaviest workflow: it sets aside 64 GB, so chat models may have to make room. Text to video works the same way, without the picture.",
+              "最重的工作流：预留 64 GB，聊天模型可能需要让出内存。文字生成视频也是同样的流程，只是没有图片。"],
+        ask: ["With ComfyUI, animate keyframe.png: the camera slowly pushes in as waves roll in.", "用 ComfyUI 让 keyframe.png 动起来：镜头缓缓推近，海浪涌来。"] },
+      { v: "sfx", label: ["Sound Effect", "音效"],
+        give: [{ t: ["A description", "一段描述"], s: ["what it sounds like, and how long", "听起来什么样，多长"] }],
+        cols: [
+          { n: [{ t: ["Text encoder", "文本编码器"], s: ["T5Gemma reads your description", "T5Gemma 读取你的描述"], p: ["CLIPTextEncode"] }] },
+          { k: "or", n: [
+            { t: ["Stable Audio 3 small-SFX", "Stable Audio 3 small-SFX"], s: ["sound effects, 8 steps", "音效，8 步"], p: ["KSampler"],
+              m: ["Starts from random noise and shapes it into your sound in 8 steps. The same seed and words give the same sound.", "从随机噪声开始，用 8 步变成你描述的声音。同样的种子和描述会得到同样的声音。"] },
+            { t: ["Stable Audio 3 medium", "Stable Audio 3 medium"], s: ["soundscapes: longer, layered", "环境声：更长、更多层次"], p: ["KSampler"] }] },
+          { n: [{ t: ["Audio decoder", "音频解码器"], s: ["turns the result into sound, then sets the volume", "把结果变成声音，再调整音量"], p: ["VAEDecodeAudio"] }] }
+        ],
+        get: [{ t: ["A sound", "一段声音"], s: ["a FLAC file", "FLAC 文件"] }],
+        sum: ["The most used ComfyUI workflow here: hundreds of jobs, about 2 seconds each. Studio’s Sound tool runs the same Stable Audio 3 models in MLX.",
+              "这里用得最多的 ComfyUI 工作流：已经跑了几百次，每次约 2 秒。Studio 的“音效”工具用 MLX 运行同样的 Stable Audio 3 模型。"],
+        ask: ["Use ComfyUI to make a 2-second sound of a coin dropping on a wooden table.", "用 ComfyUI 生成一段 2 秒的音效：硬币掉在木桌上。"] },
+      { v: "song", label: ["Song", "歌曲"],
+        give: [{ t: ["A style", "风格"], s: ["genre, instruments, voice", "曲风、乐器、嗓音"] }, { t: ["Lyrics", "歌词"], s: ["or none, for instrumental", "不写就是纯音乐"] }],
+        cols: [
+          { n: [{ t: ["Text encoder", "文本编码器"], s: ["reads the style and the lyrics together", "同时读取风格和歌词"] }] },
+          { n: [{ t: ["ACE-Step 1.5 turbo", "ACE-Step 1.5 turbo"], s: ["shapes music and singing from noise, 8 steps", "从噪声生成音乐和歌声，8 步"], p: ["KSampler"] }] },
+          { n: [{ t: ["Audio decoder", "音频解码器"], s: ["turns the result into sound, then sets the volume", "把结果变成声音，再调整音量"], p: ["VAEDecodeAudio"] }] }
+        ],
+        get: [{ t: ["A song", "一首歌"], s: ["a FLAC file", "FLAC 文件"] }],
+        sum: ["About 8 seconds here. Studio’s Song tool runs ACE-Step in MLX, with a planner that drafts the song first.",
+              "这里大约 8 秒。Studio 的“歌曲”工具用 MLX 运行 ACE-Step，还会先用规划模型起草歌曲。"],
+        ask: ["With ComfyUI, make a 30-second lo-fi song with these lyrics: …", "用 ComfyUI 做一首 30 秒的 lo-fi 歌曲，歌词是：……"] }
+    ]
+  },
+  studio: {
+    label: ["Studio", "Studio"],
+    hh: ["Inside Studio", "Studio 内部"],
+    hs: ["Each step is its own small program, mostly MLX on the Mac’s GPU. A step sets aside only the memory it needs (the GB tags) and gives it back as soon as it ends.",
+         "每一步都是单独的小程序，大多用 MLX 在 Mac 的 GPU 上运行。每步只预留自己需要的内存（标着 GB 的标签），结束就立刻归还。"],
+    flows: [
+      { v: "transcribe", label: ["Transcribe", "转写"],
+        give: [{ t: ["Audio or video", "音频或视频"], s: ["a meeting, a voice note, a clip", "会议录音、语音备忘、视频片段"] }],
+        cols: [
+          { n: [{ t: ["Pull out the sound", "提取声音"], s: ["16 kHz mono, what both speech models expect", "16 kHz 单声道，两种语音模型都用这个格式"], p: ["ffmpeg"],
+                  m: ["Any audio or video file becomes plain 16 kHz mono sound first. Video is fine: only its sound is used.", "任何音频或视频文件都先转成普通的 16 kHz 单声道声音。视频也可以：只用其中的声音。"] }] },
+          { k: "or", n: [
+            { t: ["Parakeet TDT 0.6B", "Parakeet TDT 0.6B"], s: ["European languages, and any speech with speakers", "欧洲语言，以及需要区分发言人的语音"], p: ["MLX", "7 GB"],
+              m: ["NVIDIA’s Parakeet TDT 0.6B v3: 25 European languages, very fast, with precise word timings. Used whenever you want speakers and don’t name a language.", "NVIDIA 的 Parakeet TDT 0.6B v3：支持 25 种欧洲语言，速度很快，词级时间很准。需要区分发言人又没注明语言时，就用它。"] },
+            { t: ["Whisper large-v3 turbo", "Whisper large-v3 turbo"], s: ["every other language: name it", "其他语言：请注明语言"], p: ["MLX", "7 GB"],
+              m: ["OpenAI’s Whisper large-v3 turbo: about 100 languages. Name the language for the best result, especially with speakers.", "OpenAI 的 Whisper large-v3 turbo：支持约 100 种语言。注明语言效果最好，尤其是需要区分发言人时。"] }] },
+          { n: [{ t: ["Who spoke when", "谁在什么时候说话"], s: ["pyannote, then each word goes to its speaker", "pyannote 分段，再把每个词分给对应的发言人"], p: ["PyTorch", "8 GB"], opt: true,
+                  m: ["Only when you ask for speakers. pyannote’s community-1 model marks who speaks from when to when; each word then goes to whoever was speaking at that moment, so a quick back-and-forth stays split correctly.", "只在你要求区分发言人时运行。pyannote 的 community-1 模型标出谁在什么时间段说话，然后把每个词分给当时正在说话的人，所以快速的你来我往也能分得准。"] }] }
+        ],
+        get: [{ t: ["A transcript", "转写稿"], s: ["text right away; .txt, .srt and .json with times", "立即返回文字；另有 .txt、.srt 和带时间的 .json"] }],
+        sum: ["A few minutes of speech takes 2–12 seconds; who-spoke-when adds a few more. The dashed step runs only when you ask for speakers.",
+              "几分钟的语音只需 2–12 秒；区分发言人再多几秒。虚线框的步骤只在你要求区分发言人时才运行。"],
+        ask: ["Transcribe meeting.m4a and label who is speaking.", "转写 meeting.m4a，并标出每段是谁在说话。"] },
+      { v: "speak", label: ["Speak", "朗读"],
+        give: [{ t: ["Your text and a voice", "文字和声音"], s: ["a voice described in words, or a short recording", "用文字描述声音，或给一段短录音"] }],
+        cols: [
+          { k: "or", n: [
+            { t: ["Qwen3-TTS VoiceDesign", "Qwen3-TTS VoiceDesign"], s: ["1.7B: makes the voice you describe", "1.7B：生成你描述的声音"], p: ["MLX", "20 GB"],
+              m: ["Describe the voice (age, tone, accent, mood) and the model makes it up.", "描述声音（年龄、音色、口音、情绪），模型就会生成这样的声音。"] },
+            { t: ["Qwen3-TTS Base", "Qwen3-TTS Base"], s: ["0.6B: copies a recording’s voice, or a plain one", "0.6B：复刻录音里的声音，或用普通声音"], p: ["MLX", "20 GB"],
+              m: ["Give a few seconds of a voice, ideally with what is said in it, and it reads your text in that voice. Only copy voices you have permission to use. With no recording it uses a plain voice.", "给几秒钟的录音（最好附上录音里说的话），它就用这个声音读你的文字。只复刻你有权使用的声音。没有录音时用普通声音。"] }] },
+          { n: [LEVEL()] }
+        ],
+        get: [{ t: ["Speech", "语音"], s: ["speech.wav + speech.mp3", "speech.wav + speech.mp3"] }],
+        sum: ["Faster than real time: 2–15 seconds for a paragraph.", "比实时还快：一段话 2–15 秒。"],
+        ask: ["Read this paragraph aloud in a calm, deep voice.", "用沉稳低沉的声音朗读这段话。"] },
+      { v: "sound", label: ["Sound", "音效"],
+        give: [{ t: ["A description", "一段描述"], s: ["and a length, up to 120 s", "以及时长，最长 120 秒"] }],
+        cols: [
+          { k: "or", n: [
+            { t: ["Stable Audio 3 small-SFX", "Stable Audio 3 small-SFX"], s: ["kind: effect (the default)", "类型：effect（默认）"], p: ["MLX", "12 GB"] },
+            { t: ["Stable Audio 3 small-music", "Stable Audio 3 small-music"], s: ["kind: music, instrumental", "类型：music，纯器乐"], p: ["MLX", "12 GB"] },
+            { t: ["Stable Audio 3 medium", "Stable Audio 3 medium"], s: ["kind: soundscape", "类型：soundscape（环境声）"], p: ["MLX", "12 GB"] }] },
+          { n: [LEVEL()] }
+        ],
+        get: [{ t: ["A sound", "一段声音"], s: ["WAV + MP3", "WAV + MP3"] }],
+        sum: ["About 1–2 seconds. The same Stable Audio 3 models as ComfyUI’s sound workflows, run in MLX.", "约 1–2 秒。和 ComfyUI 音效工作流是同样的 Stable Audio 3 模型，用 MLX 运行。"],
+        ask: ["Make a 6-second sound of a heavy wooden door creaking open, then slamming shut.", "做一段 6 秒的音效：沉重的木门吱呀打开，然后砰地关上。"] },
+      { v: "song", label: ["Song", "歌曲"],
+        give: [{ t: ["A style", "风格"], s: ["genre, instruments, voice", "曲风、乐器、嗓音"] }, { t: ["Lyrics", "歌词"], s: ["with [Verse] and [Chorus], or none", "带 [Verse]、[Chorus] 标记，或不写"] }],
+        cols: [
+          { n: [{ t: ["Planner", "规划模型"], s: ["1.7B: turns style and lyrics into a blueprint", "1.7B：把风格和歌词变成蓝图"], p: ["MLX", "30 GB"],
+                  m: ["ACE-Step’s 1.7B language model drafts the song first: tempo, key and structure, which the renderer then follows. The planner and the renderer share one 30 GB lease.", "ACE-Step 的 1.7B 语言模型先起草歌曲：速度、调性和结构，再交给生成模型照着做。规划模型和生成模型共用一份 30 GB 的预留。"] }] },
+          { n: [{ t: ["ACE-Step 1.5 turbo", "ACE-Step 1.5 turbo"], s: ["renders music and singing from the blueprint", "按蓝图生成音乐和歌声"], p: ["MLX"] }] },
+          { n: [LEVEL()] }
+        ],
+        get: [{ t: ["A song", "一首歌"], s: ["music.wav + music.mp3, 10–240 s", "music.wav + music.mp3，10–240 秒"] }],
+        sum: ["About as long as the song: a 30-second song takes about 30 seconds. Without lyrics it is instrumental.", "耗时和歌曲长度差不多：30 秒的歌大约 30 秒。不写歌词就是纯音乐。"],
+        ask: ["Write a 30-second cheerful folk song about coming home, with these lyrics: …", "写一首 30 秒、欢快的民谣，关于回家，歌词是：……"] },
+      { v: "read", label: ["Read Text", "识别文字"],
+        give: [{ t: ["An image or PDF", "图片或 PDF"], s: ["a scan, a screenshot, a photo of a page", "扫描件、截图、页面照片"] }],
+        cols: [
+          { n: [{ t: ["PDF pages to pictures", "PDF 页面转成图片"], s: ["only for PDFs, up to 30 pages", "仅 PDF，最多 30 页"], p: ["macOS"], opt: true }] },
+          { k: "or", n: [
+            { t: ["Apple Vision", "Apple Vision"], s: ["the default: instant, plain text", "默认：即时，纯文字"], p: ["macOS", "5 GB"],
+              m: ["The Mac’s own text recognition: instant and good for plain text, but it reads tables column by column.", "Mac 自带的文字识别：即时，适合普通文字，但表格会按列读取。"] },
+            { t: ["PaddleOCR-VL 1.6", "PaddleOCR-VL 1.6"], s: ["engine: paddle; tables, formulas, layout", "engine: paddle；表格、公式、排版"], p: ["MLX", "5 GB"],
+              m: ["A small vision-language model that writes the page as Markdown, keeping tables, formulas and layout. A few seconds a page.", "一个小型视觉语言模型，把页面写成 Markdown，保留表格、公式和排版。每页几秒。"] }] }
+        ],
+        get: [{ t: ["The text", "文字"], s: ["Markdown right away, and text.md", "立即返回 Markdown，另存 text.md"] }],
+        sum: ["Under a second to about 3 seconds a page. Ask for the paddle reader when tables or layout matter.", "每页不到 1 秒到约 3 秒。表格或排版重要时，请用 paddle。"],
+        ask: ["Read the table in invoice.pdf with the paddle reader.", "用 paddle 识别 invoice.pdf 里的表格。"] },
+      { v: "look", label: ["Look at Video", "看视频"],
+        give: [{ t: ["A video", "一段视频"], s: ["and, if you like, a question", "可以附一个问题"] }],
+        cols: [
+          { k: "and", n: [
+            { t: ["8 frames", "8 帧画面"], s: ["evenly spaced; up to 16", "均匀截取，最多 16 帧"], p: ["ffmpeg"] },
+            { t: ["The transcript", "转写稿"], s: ["Parakeet or Whisper, if it has sound", "有声音时用 Parakeet 或 Whisper"], p: ["MLX", "7 GB"] }] },
+          { n: [{ t: ["Qwen4 35B-A3B 8-bit", "Qwen4 35B-A3B 8-bit"], s: ["looks at the frames, reads the transcript, answers", "看画面、读转写稿，然后回答"], p: [["router", "路由器"]],
+                  m: ["The default chat model, asked through the router with your own key, like any chat. It is usually loaded already, so nothing new has to load.", "默认聊天模型，用你自己的密钥通过路由器提问，和普通聊天一样。它通常已经在内存里，不用加载新模型。"] }] }
+        ],
+        get: [{ t: ["An answer", "回答"], s: ["what happens and what is said; answer.md", "发生了什么、说了什么；answer.md"] }],
+        sum: ["About 30 seconds. Frames and transcript set aside 7 GB; the chat model needs nothing new.", "约 30 秒。截帧和转写预留 7 GB；聊天模型不需要额外内存。"],
+        ask: ["What happens in clip.mp4, and what does the narrator say?", "clip.mp4 里发生了什么？旁白说了什么？"] },
+      { v: "smooth", label: ["Smooth Video", "补帧"],
+        give: [{ t: ["A video", "一段视频"], s: ["up to 2,400 frames (100 s at 24 fps)", "最多 2400 帧（24 fps 下 100 秒）"] }],
+        cols: [
+          { n: [{ t: ["Read the frames", "读取画面"], s: ["its sound is kept for the end", "声音留到最后再用"], p: ["PyAV"] }] },
+          { n: [{ t: ["RIFE 4.25", "RIFE 4.25"], s: ["draws 1 or 3 new frames between each pair", "在每两帧之间画出 1 或 3 帧"], p: ["MLX", "12 GB"],
+                  m: ["RIFE estimates how everything moves between two frames and draws the frames in between: 1 for 2×, 3 for 4×.", "RIFE 估算两帧之间所有东西怎么移动，再画出中间的帧：2 倍画 1 帧，4 倍画 3 帧。"] }] },
+          { n: [{ t: ["Write the video", "写出视频"], s: ["2× or 4× the frame rate, with the original sound", "帧率变为 2 倍或 4 倍，保留原声"], p: ["PyAV"] }] }
+        ],
+        get: [{ t: ["A smoother video", "更流畅的视频"], s: ["smooth.mp4", "smooth.mp4"] }],
+        sum: ["About 10–25 seconds for 12 seconds of 720p.", "12 秒的 720p 视频约 10–25 秒。"],
+        ask: ["Make clip.mp4 smoother, at twice the frame rate.", "把 clip.mp4 补帧到两倍帧率，让它更流畅。"] }
+    ]
+  }
+};
+function initFlows(root) {
+  var eng = "comfy", cur = { comfy: "image", studio: "transcribe" }, sel = null, vert = null;
+  var NS = "http://www.w3.org/2000/svg";
+  function flow() { return FLOWS[eng].flows.filter(function (f) { return f.v === cur[eng]; })[0]; }
+  // the columns in order: what you give, the host's steps, what you get
+  function seq(f) { return [{ n: f.give, io: true, k: "and" }].concat(f.cols, [{ n: f.get, io: true, k: "and" }]); }
+  function node(nd, c, i) {
+    var pills = (nd.p || []).map(function (p) {
+      var txt = S(p), code = eng === "comfy" && !/GB$/.test(txt);
+      // a ComfyUI node name may only break between its words (LocalGrounded|SAMMask)
+      return '<span class="wf-pill' + (/GB$/.test(txt) ? " gb" : code ? " code" : "") + '">' + (code ? esc(txt).replace(/([a-z0-9])([A-Z])/g, "$1<wbr>$2") : esc(txt)) + '</span>';
+    }).join("");
+    var on = sel && sel[0] === c && sel[1] === i;
+    return '<button type="button" class="wf-node' + (nd.opt ? " opt" : "") + (on ? " on" : "") + '" data-c="' + c + '" data-i="' + i + '" aria-pressed="' + on + '">' +
+      '<span class="t">' + esc(T(nd.t)) + '</span>' + (nd.s ? '<span class="s">' + esc(T(nd.s)) + '</span>' : "") +
+      (pills ? '<span class="wf-pills">' + pills + '</span>' : "") + '</button>';
+  }
+  function col(cl, c, cls, cap) {
+    var sep = cl.k === "and" ? "+" : L("or", "或");
+    var boxes = cl.n.map(function (nd, i) { return (i ? '<span class="wf-or">' + esc(sep) + '</span>' : "") + node(nd, c, i); }).join("");
+    return '<div class="wf-col' + (cls ? " " + cls : "") + '">' + (cap ? '<div class="wf-cap">' + esc(cap) + '</div><div class="wf-ion">' + boxes + '</div>' : boxes) + '</div>';
+  }
+  function explain() {
+    var f = flow(), box = $(".explain", root);
+    if (sel) {
+      var nd = seq(f)[sel[0]].n[sel[1]];
+      box.innerHTML = '<h3>' + esc(T(nd.t)) + '</h3><p>' + esc(T(nd.m || nd.s || ["", ""])) + '</p>';
+    } else {
+      box.innerHTML = '<h3>' + esc(T(f.label)) + '</h3><p>' + esc(T(f.sum)) + '</p><p><b>' + esc(L("Try: ", "可以这样说：")) + '</b>' +
+        esc(L("“", "“")) + esc(T(f.ask)) + esc(L("”", "”")) + '</p>';
+    }
+  }
+  function draw() {
+    var F = FLOWS[eng], f = flow(), s = seq(f), last = s.length - 1;
+    root.innerHTML =
+      '<div class="pick"><span class="plabel">' + esc(L("Engine", "引擎")) + '</span>' +
+        chips(Object.keys(FLOWS).map(function (k) { return { v: k, label: T(FLOWS[k].label) }; }), eng).replace('<div class="pick">', "").replace(/<\/div>$/, "") + '</div>' +
+      '<div class="wf-flows">' + chips(F.flows.map(function (x) { return { v: x.v, label: T(x.label) }; }), cur[eng]) + '</div>' +
+      // a grid: row 1 holds the host's header, row 2 the boxes, so what you give and what you get line
+      // up with the steps; the host's frame spans both rows (stacked on phones)
+      '<div class="wf-stage"><svg class="wf-wires" aria-hidden="true"></svg>' +
+      '<div class="wf-row" style="grid-template-columns:minmax(0,1fr) minmax(0,' + (last - 1) + 'fr) minmax(0,1fr)">' +
+        col(s[0], 0, "io g", L("You give", "你提供")) +
+        '<div class="wf-hostbox" data-label="' + esc(T(F.hh)) + '"></div><div class="wf-head"><div class="wf-hh">' + esc(T(F.hh)) + '</div><div class="wf-hs">' + esc(T(F.hs)) + '</div></div>' +
+        '<div class="wf-cols">' + s.slice(1, last).map(function (cl, k) { return col(cl, k + 1); }).join("") + '</div>' +
+        col(s[last], last, "io r", L("You get", "你得到")) +
+      '</div></div><div class="explain"></div>';
+    root.querySelector(".pick").setAttribute("data-g", "eng");
+    explain(); wires();
+  }
+  // Wires: measured from the laid-out boxes, every box in a column to every box in the next one.
+  function wires() {
+    var stage = $(".wf-stage", root), svg = $(".wf-wires", root);
+    if (!stage || !stage.offsetWidth) return;
+    var v = root.clientWidth < 760;
+    if (v !== vert) { vert = v; root.classList.toggle("vert", v); }
+    var o = stage.getBoundingClientRect(), cols = [];
+    root.querySelectorAll(".wf-node").forEach(function (el) {
+      var r = el.getBoundingClientRect(), c = +el.dataset.c;
+      (cols[c] = cols[c] || []).push({ el: el, c: c, i: +el.dataset.i, l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top });
+    });
+    var out = '<defs><marker id="wf-ah" class="wf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>' +
+              '<marker id="wf-ahh" class="wf-ah hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
+    for (var c = 0; c + 1 < cols.length; c++) {
+      cols[c].forEach(function (a) {
+        cols[c + 1].forEach(function (b) {
+          var d, x1, y1, x2, y2, k;
+          if (vert) { x1 = (a.l + a.r) / 2; y1 = a.b; x2 = (b.l + b.r) / 2; y2 = b.t - 1.5; k = (y2 - y1) / 2; d = "M" + x1 + "," + y1 + " C" + x1 + "," + (y1 + k) + " " + x2 + "," + (y2 - k) + " " + x2 + "," + y2; }
+          else { x1 = a.r; y1 = (a.t + a.b) / 2; x2 = b.l - 1.5; y2 = (b.t + b.b) / 2; k = (x2 - x1) / 2; d = "M" + x1 + "," + y1 + " C" + (x1 + k) + "," + y1 + " " + (x2 - k) + "," + y2 + " " + x2 + "," + y2; }
+          var nodeA = seq(flow())[a.c].n[a.i], nodeB = seq(flow())[b.c].n[b.i];
+          var hot = sel && ((sel[0] === a.c && sel[1] === a.i) || (sel[0] === b.c && sel[1] === b.i));
+          out += '<path class="wf-wire' + (nodeA.opt || nodeB.opt ? " opt" : "") + (hot ? " hot" : "") + '" d="' + d + '" marker-end="url(#' + (hot ? "wf-ahh" : "wf-ah") + ')"/>';
+        });
+      });
+    }
+    // a column whose steps run only sometimes (dashed) also gets solid wires around it, for when it is skipped:
+    // over it or under it (left or right of it when stacked), whichever side the two ends lean to
+    for (c = 1; c + 1 < cols.length; c++) {
+      var sc = seq(flow())[c];
+      if (!sc.n.every(function (nd) { return nd.opt; })) continue;
+      var bx = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      cols[c].forEach(function (q) { bx.l = Math.min(bx.l, q.l); bx.r = Math.max(bx.r, q.r); bx.t = Math.min(bx.t, q.t); bx.b = Math.max(bx.b, q.b); });
+      cols[c - 1].forEach(function (a) {
+        cols[c + 1].forEach(function (b) {
+          var d, x1, y1, x2, y2, side;
+          if (vert) {
+            x1 = (a.l + a.r) / 2; y1 = a.b; x2 = (b.l + b.r) / 2; y2 = b.t - 1.5;
+            side = (x1 + x2) / 2 <= (bx.l + bx.r) / 2 ? bx.l - 9 : bx.r + 9;
+            d = "M" + x1 + "," + y1 + " C" + x1 + "," + (y1 + 14) + " " + side + "," + (y1 + 4) + " " + side + "," + (bx.t + 6) +
+                " L" + side + "," + (bx.b - 6) + " C" + side + "," + (y2 - 4) + " " + x2 + "," + (y2 - 14) + " " + x2 + "," + y2;
+          } else {
+            x1 = a.r; y1 = (a.t + a.b) / 2; x2 = b.l - 1.5; y2 = (b.t + b.b) / 2;
+            side = (y1 + y2) / 2 <= (bx.t + bx.b) / 2 ? Math.min(bx.t, y1, y2) - 12 : Math.max(bx.b, y1, y2) + 12;
+            d = "M" + x1 + "," + y1 + " C" + (x1 + 14) + "," + y1 + " " + (x1 + 4) + "," + side + " " + (bx.l + 6) + "," + side +
+                " L" + (bx.r - 6) + "," + side + " C" + (x2 - 4) + "," + side + " " + (x2 - 14) + "," + y2 + " " + x2 + "," + y2;
+          }
+          var hot = sel && ((sel[0] === a.c && sel[1] === a.i) || (sel[0] === b.c && sel[1] === b.i));
+          out += '<path class="wf-wire skip' + (hot ? " hot" : "") + '" d="' + d + '" marker-end="url(#' + (hot ? "wf-ahh" : "wf-ah") + ')"/>';
+        });
+      });
+    }
+    svg.setAttribute("width", o.width); svg.setAttribute("height", o.height);
+    svg.setAttribute("viewBox", "0 0 " + o.width + " " + o.height);
+    svg.innerHTML = out;
+  }
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest(".chip");
+    if (b) {
+      if (b.closest('[data-g="eng"]')) eng = b.dataset.v; else cur[eng] = b.dataset.v;
+      sel = null; draw(); return;
+    }
+    var n = e.target.closest(".wf-node"); if (!n) return;
+    var c = +n.dataset.c, i = +n.dataset.i;
+    sel = sel && sel[0] === c && sel[1] === i ? null : [c, i];
+    root.querySelectorAll(".wf-node").forEach(function (el) {
+      var on = !!sel && +el.dataset.c === sel[0] && +el.dataset.i === sel[1];
+      el.classList.toggle("on", on); el.setAttribute("aria-pressed", on);
+    });
+    explain(); wires();
+  });
+  var ro = new ResizeObserver(function () {
+    if (!root.isConnected) { ro.disconnect(); return; }
+    // the vertical layout changes the boxes' sizes: lay out first, then measure
+    var v = root.clientWidth < 760;
+    if (v !== vert) { vert = v; root.classList.toggle("vert", v); }
+    window.requestAnimationFrame(wires);
+  });
+  ro.observe(root);
+  draw();
+}
+
 // ───────────────────────── 6. pipelines ─────────────────────────
 // steps: [tool name (code, stays English), settings (pair or plain), what happens (pair)]
 var PIPES = {
@@ -587,6 +924,7 @@ var api = {
     if (started) return; started = true;
     initSteps($("#media-steps"));
     initTools($("#media-tools"));
+    initFlows($("#media-flows"));
     initRouter($("#media-router"));
     initStyles($("#media-styles"));
     initLoop($("#media-loop"));
@@ -601,7 +939,7 @@ window.MtplxMedia = api;
 // double-binds), reset the guard, and rebuild now if this tab is on screen.
 // If it is hidden, the next showTab() call to start() rebuilds it anyway.
 MtplxI18n.onChange(function () {
-  ["media-steps", "media-tools", "media-router", "media-styles", "media-loop", "media-turns", "media-pipes"].forEach(function (id) {
+  ["media-steps", "media-tools", "media-flows", "media-router", "media-styles", "media-loop", "media-turns", "media-pipes"].forEach(function (id) {
     var old = document.getElementById(id);
     if (old) old.parentNode.replaceChild(old.cloneNode(false), old);
   });
