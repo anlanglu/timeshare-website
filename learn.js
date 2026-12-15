@@ -46,6 +46,7 @@ var JOBS = {
   image: { name: ["Image Job", "图像任务"], short: ["Image", "图像"], gb: 52, ms: 4000 },
   "3d":  { name: ["3D Job", "3D 任务"],    short: ["3D", "3D"],    gb: 34, ms: 6000 },
   comfy: { name: ["ComfyUI Job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 32, ms: 5000 },
+  studio: { name: ["Studio Job", "Studio 任务"], short: ["Studio", "Studio"], gb: 12, ms: 2500 },   // 5–30 GB per step; 12 = a sound or a transcript
   video: { name: ["Video Job", "视频任务"], short: ["Video", "视频"], gb: 92, ms: 9000 }
 };
 // KV cache reservation the router makes for a conversation of n tokens.
@@ -57,92 +58,215 @@ function btnRow(items, cls) {
   }).join("") + '</div>';
 }
 
-// ───────────────────────── 1. the parts, and where each one lives ─────────────────────────
-// zone: where it runs. Facts about the host (chip, cores, memory) are from the
-// host's own hardware report; update them if the machine changes.
-var NODES = [
-  { id: "you", label: ["OpenCode", "OpenCode"], sub: ["editor and agent, with your files", "编辑器和智能体，带着你的文件"],
-    where: ["Your computer: Mac or Windows.", "你的电脑：Mac 或 Windows。"],
-    text: ["Your editor and agent run on your computer, next to your files. The installer adds the host’s models and tools (image, video, 3D, ComfyUI, image review). Only the conversation text and the replies travel, never your files.", "你的编辑器和智能体在你的电脑上运行，文件也在那里。安装脚本会加上主机的模型和工具（图像、视频、3D、ComfyUI、看图）。传输的只有对话文字和回复，你的文件不会离开电脑。"],
-    see: ["Client Setup tab.", "“客户端设置”页。"] },
-  { id: "chat", label: ["Chat Page", "聊天页面"], sub: ["any browser, no install", "任何浏览器，无需安装"],
-    where: ["Any browser, phones included.", "任何浏览器，包括手机。"],
-    text: ["A chat in your browser. You sign in with your key; the page talks to the router directly and keeps your conversations in that browser only. With Tools switched on, a message runs as an agent task on the host.", "浏览器里的聊天页面。用你的密钥登录；页面直接和路由器通信，对话只保存在当前浏览器里。打开“工具”后，每条消息会在主机上作为智能体任务运行。"],
+// ───────────────────────── 1. the parts, and how they connect ─────────────────────────
+// owner, 2026-12-14: "i dont see homebase on there, how the keys are passed around, how the homebase
+// interacts with the local client, and how that gets send to the host". Three places (your devices,
+// your home base, the shared host); every line says what it carries and what opens it: your key,
+// a code made from your key (the home base), or an agent's own token (line style AND colour, so it is
+// never colour alone). Tap a part for what it does; pick a journey to trace it step by step.
+// Facts: MEMORY_AND_SCHEDULES.md (client), SECURITY.md and STUDIO.md (host). Host hardware from its
+// own report; update both if they change.
+var PARTS = {
+  chat: { label: ["Chat Page", "聊天页面"], sub: ["a browser on any device", "任何设备上的浏览器"],
+    text: ["A chat in your browser, phones included. You sign in with your key. Messages go straight to the host's router, not through your home base; with Tools on, a message runs as an agent task on the host. Without a home base your chats and memory stay in that browser; with one, they are kept there and are the same on every device.",
+           "浏览器里的聊天页面，手机也能用。用你的密钥登录。消息直接发给主机的路由器，不经过家庭基地；打开“工具”后，消息会在主机上作为智能体任务运行。没有家庭基地时，对话和记忆只留在这个浏览器里；有了家庭基地，就保存在家庭基地上，每台设备都一样。"],
+    where: ["Your browser. The page itself comes from GitHub Pages.", "你的浏览器。页面本身来自 GitHub Pages。"],
     see: ["The Chat button at the top of this page.", "本页顶部的“聊天”按钮。"] },
-  { id: "agents", label: ["Other Agents", "其他智能体"], sub: ["Claude, Codex and others, over MCP", "Claude、Codex 等，通过 MCP"],
-    where: ["Wherever that agent runs: claude.ai, Claude Code and so on.", "那个智能体运行的地方：claude.ai、Claude Code 等。"],
-    text: ["Another AI agent can hand a whole task to the host’s task server, which works on it with these models and sends back the answer and any files.", "其他 AI 智能体可以把整个任务交给主机上的任务服务器，由它用这些模型完成，再把答案和文件发回来。"],
+  oc: { label: ["OpenCode", "OpenCode"], sub: ["on your computer, with your files", "在你的电脑上，带着你的文件"],
+    text: ["Your editor and agent run on your computer, next to your files. The client installer saves your key in OpenCode's settings and adds the host's models, the media tools (image, video, 3D), ComfyUI, Studio and the memory plugin. Only the conversation, and any file you hand a tool, travel to the host.",
+           "你的编辑器和智能体在你的电脑上运行，文件也在那里。客户端安装脚本把你的密钥存进 OpenCode 的设置，并加上主机的模型、媒体工具（图像、视频、3D）、ComfyUI、Studio 和记忆插件。只有对话内容，以及你交给工具的文件，才会传到主机。"],
+    where: ["Your Mac or Windows PC.", "你的 Mac 或 Windows 电脑。"],
+    see: ["Client Setup tab.", "“客户端设置”页。"] },
+  agents: { label: ["Claude and Other Agents", "Claude 等智能体"], sub: ["claude.ai, Claude Code, Codex…", "claude.ai、Claude Code、Codex…"],
+    text: ["Other AI agents can use your setup in two ways: ask Everything on your home base (the request is filed into your chats), or hand a whole task to the host's task server. Either way they sign in once with your key and get their own token; they never keep your key.",
+           "其他 AI 智能体有两种用法：向家庭基地上的“总管”提问（请求会归入你的对话），或者把整个任务交给主机的任务服务器。两种方式都只需用你的密钥登录一次，之后用它们自己的令牌，不会保存你的密钥。"],
+    where: ["Wherever that agent runs.", "那个智能体运行的地方。"],
     see: ["Client Setup tab, step 5.", "“客户端设置”页第 5 步。"] },
-  { id: "net", label: ["Tailscale Funnel", "Tailscale Funnel"], sub: ["one public HTTPS address", "一个公开的 HTTPS 地址"],
-    where: ["Tailscale’s network, in front of the host.", "Tailscale 的网络，位于主机前面。"],
-    text: ["Funnel publishes the host at one HTTPS address that works from anywhere. The real gate is your key: a request without a valid key is turned away (HTTP 401) before it reaches anything.", "Funnel 把主机发布在一个 HTTPS 地址上，在哪里都能访问。真正把关的是你的密钥：没有有效密钥的请求，在到达任何服务之前就会被拒绝（HTTP 401）。"],
+  store: { label: ["Memory and Chats", "记忆和对话"], sub: ["kept here, the same everywhere", "保存在这里，各处一致"],
+    text: ["What the models know about you (your profile and notes) and your chat history, kept on your home base so every device sees the same. Your devices open it with a code made from your key, not the key itself. The host never stores any of it: your memory travels inside each chat request, like anything you type.",
+           "模型对你的了解（个人资料和笔记）以及你的对话记录，保存在家庭基地上，所以每台设备看到的都一样。你的设备用一个由密钥算出的代码打开它，而不是密钥本身。主机从不保存这些：记忆随每次聊天请求一起发送，和你输入的内容一样。"],
+    where: ["Your home base: an always-on Mac or PC of yours, on your own Tailscale (or public, if you chose that).", "你的家庭基地：一台你自己的、一直开着的 Mac 或电脑，在你自己的 Tailscale 上（如果你选了公开，也可以从公网访问）。"],
+    see: ["Chat page → Settings → Home Base.", "聊天页面 → 设置 → 家庭基地。"] },
+  sched: { label: ["Schedules", "定时任务"], sub: ["run at any hour, notify you", "随时运行，完成后通知你"],
+    text: ["Tasks set to run at a time (“every morning at 7, sum up…”). Your home base runs them even when your other devices are off: it sends each run to the host's background queue with your key (chats go first), saves the result in a chat and sends your phone a notification.",
+           "按时间运行的任务（“每天早上 7 点，总结一下……”）。即使你的其他设备都关着，家庭基地也会运行它们：用你的密钥把每次运行发到主机的后台队列（聊天优先），把结果存进一个对话，并给你的手机发通知。"],
+    where: ["Your home base.", "你的家庭基地。"],
+    see: ["Chat page → Settings → Home Base → Schedules.", "聊天页面 → 设置 → 家庭基地 → 定时任务。"] },
+  every: { label: ["Everything", "总管"], sub: ["files a request in the right chat", "把请求放进合适的对话"],
+    text: ["The chat at the top of your list. It reads a short card for each of your chats, puts a request in the chat it belongs in and runs it there, with that chat's history and memory. Claude and other agents can ask it too, with their own token.",
+           "列表最上面的那个对话。它读取每个对话的简短卡片，把请求放进它所属的对话，并结合那个对话的历史和记忆来运行。Claude 等智能体也可以用它们自己的令牌向它提问。"],
+    where: ["Your home base.", "你的家庭基地。"],
+    see: ["The first chat in the chat page's list, once a home base is connected.", "连上家庭基地后，聊天页面列表里的第一个对话。"] },
+  net: { label: ["Tailscale Funnel", "Tailscale Funnel"], sub: ["the host's one public address", "主机唯一的公开地址"],
+    text: ["Funnel publishes the host at one HTTPS address that works from anywhere. The real gate is your key: a request without a valid key is turned away (HTTP 401) before it reaches anything.",
+           "Funnel 把主机发布在一个 HTTPS 地址上，在哪里都能访问。真正把关的是你的密钥：没有有效密钥的请求，在到达任何服务之前就会被拒绝（HTTP 401）。"],
+    where: ["Tailscale's network, in front of the host.", "Tailscale 的网络，位于主机前面。"],
     see: ["Client Setup tab: Troubleshooting.", "“客户端设置”页：故障排查。"] },
-  { id: "router", label: ["Router", "路由器"], sub: ["the front desk: every request and every memory claim", "总服务台：所有请求和内存申请都经过它"],
+  router: { label: ["Router", "路由器"], sub: ["checks keys, queues, loads models", "检查密钥、排队、加载模型"],
+    text: ["Every chat request goes through it, and every media job asks it for memory first. It checks your key against the fingerprints it keeps (never the keys themselves), estimates the memory needed, keeps the line in order, and starts or stops models to make room. It streams the answer back and logs one line per request, without the message text.",
+           "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它用保存的指纹核对你的密钥（从不保存密钥本身），估算所需内存，维持排队秩序，并启动或停掉模型来腾出空间。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
-    text: ["Every chat request goes through it, and every media job asks it for memory first. It checks your key, estimates the memory needed, keeps the line in order, and starts or stops models to make room. It streams the answer back and logs one line per request, without the message text.", "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它检查密钥、估算所需内存、维持排队秩序，并启动或停掉模型来腾出空间。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  { id: "models", label: ["Chat Models", "聊天模型"], sub: ["three language models", "三个语言模型"],
+  models: { label: ["Chat Models", "聊天模型"], sub: ["3 models, 34.5–69 GB", "3 个模型，34.5–69 GB"],
+    text: ["Each model takes 34.5–69 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.",
+           "每个模型占 34.5–69 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
-    text: ["Each model takes 34.5–69 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.", "每个模型占 34.5–69 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
-  { id: "media", label: ["Media Tools", "媒体工具"], sub: ["image, video, 3D, ComfyUI", "图像、视频、3D、ComfyUI"],
-    where: ["The host: separate services on the Mac’s GPU, one job at a time.", "在主机上：几个独立的服务，在 Mac 的 GPU 上一次运行一个任务。"],
-    text: ["Before each job they ask the router for a memory lease (11–92 GB), and the router stops idle chat models to make room. A waiting job lets chats go first, for up to 3 minutes. The finished file is locked to your key until you download it.", "每个任务开始前都要向路由器申请内存预留（11–92 GB），路由器会停掉闲置的聊天模型腾出空间。排队中的任务会让聊天先走，最多 3 分钟。完成的文件用你的密钥加密，等你下载。"],
-    see: ["Live tab: the last four rows of the Models table. Media tools tab.", "“实时状态”页：模型表格的最后四行。“媒体工具”页。"] },
-  { id: "tasks", label: ["Task Server", "任务服务器"], sub: ["agents that run on the host", "在主机上运行的智能体"],
-    where: ["The host, in a sandbox that can't read the rest of the machine.", "在主机上，运行在读不到机器其他部分的沙盒里。"],
-    text: ["Takes a task from another agent or from the chat page, runs an OpenCode agent on these models, and sends back the answer and files, locked to your key.", "接收其他智能体或聊天页面发来的任务，用这些模型运行一个 OpenCode 智能体，再把答案和文件发回去，用你的密钥加密。"],
+  media: { label: ["Media Tools", "媒体工具"], sub: ["image, video, 3D, ComfyUI, Studio", "图像、视频、3D、ComfyUI、Studio"],
+    text: ["Separate services on the Mac's GPU. Before each job they ask the router for memory (5–92 GB), and while chats are running a job waits (15 minutes at most). The finished files are locked to your key until you download them.",
+           "在 Mac 的 GPU 上运行的几个独立服务。每个任务开始前先向路由器申请内存（5–92 GB）；有聊天在进行时任务会等待（最多 15 分钟）。完成的文件用你的密钥加密，等你下载。"],
+    where: ["The host.", "主机。"],
+    see: ["Media Tools tab. Live tab: the media rows of the Models table.", "“媒体工具”页。“实时状态”页：模型表格里的媒体行。"] },
+  tasks: { label: ["Task Server", "任务服务器"], sub: ["agents run here, in a sandbox", "智能体在这里运行，有沙盒"],
+    text: ["Runs agent tasks with these models, in a sandbox that can't read the rest of the machine: chat-page messages with Tools on, runs from your home base, and tasks other agents hand it. Answers and files come back locked to your key.",
+           "用这些模型运行智能体任务，沙盒读不到机器的其他部分：打开“工具”的聊天消息、家庭基地发来的运行，以及其他智能体交来的任务。答案和文件用你的密钥加密后返回。"],
+    where: ["The host.", "主机。"],
     see: ["Client Setup tab, step 5. Privacy tab.", "“客户端设置”页第 5 步。“隐私与安全”页。"] },
-  { id: "site", label: ["Status Data", "状态数据"], sub: ["feeds this page", "为这个页面提供数据"],
-    where: ["The host: two scheduled jobs and a small file server.", "在主机上：两个定时任务和一个小型文件服务器。"],
-    text: ["One job writes the live status every minute, another rolls the logs up into usage numbers every hour, and a small server hands both files out. People appear as initials, and nothing here can change how the models behave.", "一个任务每分钟写一次实时状态，另一个每小时把日志汇总成用量统计，再由一个小服务器把这两个文件提供出去。用户只显示姓名首字母，这部分也无法改变模型的任何行为。"],
-    see: ["Live and Usage tabs.", "“实时状态”和“用量统计”页。"] },
-  { id: "page", label: ["This Website", "这个网站"], sub: ["luckysourdough.com", "luckysourdough.com"],
-    where: ["Your browser, on any device. The page itself is hosted on GitHub Pages.", "你的浏览器，任何设备都行。页面本身托管在 GitHub Pages 上。"],
-    text: ["Plain HTML and JavaScript. Your browser loads it from GitHub Pages, then reads the status and usage files from the host and draws everything here, including these simulations. It only reads; it can't change anything on the host.", "普通的 HTML 和 JavaScript。浏览器从 GitHub Pages 加载页面，再从主机读取状态和用量文件，画出这里的一切，包括这些模拟。它只读取，不能改动主机上的任何东西。"],
-    see: ["You are looking at it.", "你正在看的就是它。"] }
+  site: { label: ["Status Files", "状态文件"], sub: ["this website reads them", "本网站读取它们"],
+    text: ["Every minute a job writes the live status, and every hour another rolls the logs up into usage numbers. This website (plain HTML on GitHub Pages) reads both, with no key, and can't change anything. People appear as initials.",
+           "一个任务每分钟写一次实时状态，另一个每小时把日志汇总成用量统计。本网站（GitHub Pages 上的普通 HTML）读取这两个文件，不需要密钥，也不能改动任何东西。用户只显示姓名首字母。"],
+    where: ["The host.", "主机。"],
+    see: ["Live and Usage tabs.", "“实时状态”和“用量统计”页。"] }
+};
+// geometry, viewBox 1040 x 680: x, y, width, height
+var BOX = {
+  chat: [20, 70, 220, 72], oc: [20, 206, 220, 72], agents: [20, 478, 220, 72],
+  store: [400, 358, 240, 60], sched: [400, 428, 240, 60], every: [400, 498, 240, 60],
+  router: [786, 92, 224, 68], models: [786, 168, 224, 48], media: [786, 250, 224, 68],
+  site: [786, 340, 224, 50], tasks: [786, 470, 224, 68]
+};
+// kind: key (your key), code (a code made from your key), token (an agent's own token)
+var LINKS = [
+  { id: "chat-router", kind: "key", d: "M240,100 C520,100 520,118 786,118", label: ["chats", "聊天"], at: [512, 96] },
+  { id: "oc-router", kind: "key", d: "M240,232 C460,232 560,146 786,146", label: ["model requests", "模型请求"], at: [690, 139] },
+  { id: "oc-media", kind: "key", d: "M240,254 C460,254 560,284 786,284", label: ["media, ComfyUI, Studio jobs", "媒体、ComfyUI、Studio 任务"], at: [738, 271], anchor: "end" },
+  // both ways (read and write), in two channels so they never cross each other
+  { id: "chat-store", kind: "code", two: true, d: "M240,124 L316,124 Q330,124 330,138 L330,364 Q330,378 344,378 L400,378" },
+  { id: "oc-store", kind: "code", two: true, d: "M240,266 L286,266 Q300,266 300,280 L300,384 Q300,398 314,398 L400,398",
+    label: ["memory, chats", "记忆、对话"], at: [292, 332], anchor: "end" },
+  { id: "agents-every", kind: "token", d: "M240,514 C320,514 320,528 400,528", label: ["requests", "请求"], at: [318, 506] },
+  { id: "hb-tasks", kind: "key", d: "M660,470 C720,470 720,504 786,504", label: ["runs", "运行"], at: [722, 462] },
+  { id: "agents-tasks", kind: "token", d: "M130,550 L130,640 Q130,652 142,652 L886,652 Q898,652 898,640 L898,538", label: ["whole tasks, straight to the host", "整个任务，直接交给主机"], at: [512, 644] }
 ];
-function nodeBtn(id) {
-  var n = NODES.filter(function (x) { return x.id === id; })[0];
-  return '<button type="button" class="node" data-v="' + n.id + '"><b>' + esc(T(n.label)) + '</b><small>' + esc(T(n.sub)) + '</small></button>';
+var JOURNEYS = [
+  { v: "all", chip: ["All", "全部"], label: ["All Connections", "全部连接"] },
+  { v: "phone", chip: ["Phone Chat", "手机聊天"], label: ["Chat on Your Phone", "在手机上聊天"], links: ["chat-store", "chat-router"], parts: ["chat", "store", "router", "models", "net"],
+    steps: [["The chat page opens your home base with a code made from your key, and loads your memory and chat list. (Without a home base, they stay in this browser.)", "聊天页面用一个由你的密钥算出的代码打开家庭基地，载入你的记忆和对话列表。（没有家庭基地时，它们只留在这个浏览器里。）"],
+            ["You send a message: the page sends the conversation, with your memory, straight to the host, with your key. Your home base is not in the way.", "你发出消息：页面用你的密钥把对话连同你的记忆直接发给主机，不经过家庭基地。"],
+            ["The router checks the key, queues the request and streams the answer back from the model.", "路由器核对密钥、排队，并把模型的回答实时传回。"],
+            ["The page saves the finished chat to your home base, so your other devices see it. The host keeps nothing.", "页面把完成的对话存到家庭基地，你的其他设备也能看到。主机什么都不保存。"]] },
+  { v: "oc", chip: ["OpenCode", "OpenCode"], label: ["OpenCode on Your Computer", "电脑上的 OpenCode"], links: ["oc-store", "oc-router", "oc-media"], parts: ["oc", "store", "router", "models", "media", "net"],
+    steps: [["With /memory on, the memory plugin reads your memory from your home base (a code made from your key), or from files on this computer if you have no home base.", "打开 /memory on 后，记忆插件从家庭基地读取你的记忆（用由密钥算出的代码），没有家庭基地时从这台电脑上的文件读取。"],
+            ["Each turn, OpenCode sends the conversation to the router with your key, which the installer saved in OpenCode's settings.", "每一轮，OpenCode 用你的密钥把对话发给路由器；密钥是安装脚本存在 OpenCode 设置里的。"],
+            ["When the agent makes a picture, video or 3D model, or uses ComfyUI or Studio, that job goes to the host with the same key.", "当智能体生成图片、视频或 3D 模型，或使用 ComfyUI、Studio 时，任务用同一个密钥发给主机。"],
+            ["The results come back locked to your key, and the plugin saves them on your computer.", "结果用你的密钥加密后返回，插件把它们保存到你的电脑上。"]] },
+  { v: "claude", chip: ["Claude → Everything", "Claude → 总管"], label: ["Claude Asks Everything", "Claude 问总管"], links: ["agents-every", "hb-tasks"], parts: ["agents", "every", "store", "tasks", "router", "net"],
+    steps: [["Claude (claude.ai, Claude Code…) sends a request to Everything on your home base with its own token. You signed it in once with your key; it never kept the key.", "Claude（claude.ai、Claude Code……）用它自己的令牌向家庭基地上的“总管”发送请求。你曾用密钥给它登录过一次，它并没有保存密钥。"],
+            ["Everything picks the chat the request belongs in and runs it there, with that chat's history and memory.", "“总管”找出请求所属的对话，结合那个对话的历史和记忆来运行。"],
+            ["Your home base sends it to the host with your key (it keeps a copy for this), as a chat or an agent task.", "家庭基地用你的密钥（它为此保存了一份）把请求发给主机，作为聊天或智能体任务。"],
+            ["The answer goes back to Claude and is saved in that chat, where you see it on all your devices.", "回答返回给 Claude，同时存进那个对话，你在所有设备上都能看到。"]] },
+  { v: "sched", chip: ["A Schedule", "定时任务"], label: ["A Schedule Runs", "定时任务运行"], links: ["hb-tasks"], parts: ["sched", "store", "tasks", "router", "net"],
+    steps: [["At the set time your home base starts the run, even when your other devices are off.", "到了设定的时间，家庭基地开始运行，即使你的其他设备都关着。"],
+            ["It sends the run to the host's background queue with your key. Chats go first, so it never makes anyone wait.", "它用你的密钥把运行发到主机的后台队列。聊天优先，所以不会让任何人等待。"],
+            ["The result is saved in a chat on your home base, and your phone gets a notification.", "结果存进家庭基地上的一个对话，你的手机会收到通知。"]] },
+  { v: "handoff", chip: ["Agent → Task Server", "智能体 → 任务服务器"], label: ["An Agent Hands Off a Task", "智能体交出任务"], links: ["agents-tasks"], parts: ["agents", "tasks", "router", "net"],
+    steps: [["An agent connected to the host's task server sends it a whole task. It signed in once with your key and uses its own token from then on.", "连接到主机任务服务器的智能体把整个任务交给它。它曾用你的密钥登录过一次，之后都用自己的令牌。"],
+            ["The task server runs an OpenCode agent on the host's models, in a sandbox.", "任务服务器在沙盒里用主机的模型运行一个 OpenCode 智能体。"],
+            ["The answer and files go back to that agent, locked to your key until it fetches them.", "答案和文件返回给那个智能体，在它取走之前都用你的密钥加密。"]] }
+];
+var KIND = { key: ["your key", "你的密钥"], code: ["a code made from your key", "由密钥算出的代码"],
+             token: ["an agent's own token", "智能体自己的令牌"] };
+
+function mapSvg() {
+  var s = '<svg class="pmap" viewBox="0 0 1040 680" role="group" aria-label="' +
+    esc(L("How your devices, your home base and the shared host connect", "你的设备、家庭基地和共享主机如何连接")) + '">' +
+    '<defs>' + ["key", "code", "token"].map(function (k) {
+      return '<marker id="pm-ah-' + k + '" class="pm-ah ' + k + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>';
+    }).join("") + '</defs>';
+  // places
+  s += '<text class="pm-zh" x="20" y="34">' + esc(L("Your Devices", "你的设备")) + '</text>' +
+       '<text class="pm-zs" x="20" y="54">' + esc(L("phone or computer, anywhere", "任何地方的手机或电脑")) + '</text>';
+  s += '<rect class="pm-zone hb" x="380" y="300" width="280" height="278" rx="16"/>' +
+       '<text class="pm-zh" x="400" y="328">' + esc(L("Your Home Base", "你的家庭基地")) + '</text>' +
+       '<text class="pm-zs" x="400" y="346">' + esc(L("optional · an always-on Mac or PC of yours", "可选 · 你自己一直开着的 Mac 或电脑")) + '</text>';
+  s += '<rect class="pm-zone host" x="740" y="20" width="290" height="600" rx="16"/>' +
+       '<text class="pm-zh" x="786" y="52">' + esc(L("The Shared Host", "共享主机")) + '</text>' +
+       '<text class="pm-zs" x="786" y="72">' + esc(L("MacBook Pro · M5 Max · 128 GB", "MacBook Pro · M5 Max · 128 GB")) + '</text>';
+  // the funnel: the host's front door, tappable
+  s += '<g class="pm-node pm-net" data-v="net" tabindex="0" role="button" aria-label="' + esc(T(PARTS.net.label)) + '">' +
+       '<rect x="748" y="92" width="26" height="520" rx="8"/>' +
+       '<text class="pm-bandtext" transform="translate(766 352) rotate(-90)" text-anchor="middle">' +
+       esc(L("Tailscale Funnel · one public HTTPS address", "Tailscale Funnel · 唯一的公开 HTTPS 地址")) + '</text></g>';
+  // lines (under the boxes)
+  LINKS.forEach(function (ln) {
+    s += '<g class="pm-edge ' + ln.kind + '" data-l="' + ln.id + '"><path d="' + ln.d + '" marker-end="url(#pm-ah-' + ln.kind + ')"' +
+         (ln.two ? ' marker-start="url(#pm-ah-' + ln.kind + ')"' : '') + '/>' +
+         (ln.label ? '<text x="' + ln.at[0] + '" y="' + ln.at[1] + '" text-anchor="' + (ln.anchor || "middle") + '">' + esc(T(ln.label)) + '</text>' : '') + '</g>';
+  });
+  s += '<path class="pm-tie" d="M898,160 L898,168"/>';     // router ↔ models
+  Object.keys(BOX).forEach(function (id) {
+    var b = BOX[id], p = PARTS[id];
+    s += '<g class="pm-node" data-v="' + id + '" tabindex="0" role="button" aria-label="' + esc(T(p.label)) + '">' +
+         '<rect x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" rx="12"/>' +
+         '<text class="t" x="' + (b[0] + 14) + '" y="' + (b[1] + (b[3] > 56 ? 29 : 22)) + '">' + esc(T(p.label)) + '</text>' +
+         '<text class="s" x="' + (b[0] + 14) + '" y="' + (b[1] + (b[3] > 56 ? 50 : 40)) + '">' + esc(T(p.sub)) + '</text></g>';
+  });
+  return s + '</svg>';
+}
+function legend() {
+  return '<div class="pm-legend">' + ["key", "code", "token"].map(function (k) {
+    return '<span><svg width="34" height="10" aria-hidden="true"><line class="pm-sample ' + k + '" x1="1" y1="5" x2="33" y2="5"/></svg>' +
+      esc(T(KIND[k])) + '</span>';
+  }).join("") + '</div>';
 }
 function initMap(root) {
-  var html =
-    '<div class="zones">' +
-      '<div class="zone z-you"><div class="zone-h"><b>' + esc(L("Your Devices", "你的设备")) + '</b><small>' + esc(L("a computer or phone, anywhere", "任何地方的电脑或手机")) + '</small></div>' +
-        '<div class="zone-b three">' + nodeBtn("you") + nodeBtn("chat") + nodeBtn("agents") + '</div></div>' +
-      '<div class="link"><span class="vline" aria-hidden="true"></span>' + nodeBtn("net") + '<span class="vline" aria-hidden="true"></span></div>' +
-      '<div class="zone z-host"><div class="zone-h"><b>' + esc(L("The Host", "主机")) + '</b><small>' + esc(L("a MacBook Pro · Apple M5 Max", "一台 MacBook Pro · Apple M5 Max")) + '</small>' +
-        '<div class="specs"><span>' + esc(L("18 CPU cores", "18 个 CPU 核心")) + '</span><span>' + esc(L("40-core GPU", "40 核 GPU")) + '</span><span>' + esc(L("128 GB memory, shared", "128 GB 共享内存")) + '</span></div></div>' +
-        '<div class="zone-b wide">' + nodeBtn("router") + '</div>' +
-        '<div class="hostlink" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
-        '<div class="zone-b">' + nodeBtn("models") + nodeBtn("media") + nodeBtn("tasks") + nodeBtn("site") + '</div>' +
-        '<div class="mempool" aria-label="' + esc(L("128 GB of memory: up to 100 GB for models and jobs, the rest for macOS", "128 GB 内存：最多 100 GB 用于模型和任务，其余留给 macOS")) + '"><div class="mp-m" style="flex:100"><span>' + esc(L("up to 100 GB: models and jobs", "最多 100 GB：模型和任务")) + '</span></div><div class="mp-o" style="flex:28"><span>macOS</span></div></div>' +
-      '</div>' +
-      '<div class="link"><span class="vline" aria-hidden="true"></span><span class="linknote">' + esc(L("live data, read only", "实时数据，只读")) + '</span><span class="vline" aria-hidden="true"></span></div>' +
-      '<div class="zone z-browser"><div class="zone-h"><b>' + esc(L("Your Browser", "你的浏览器")) + '</b><small>' + esc(L("on any device", "任何设备")) + '</small></div>' +
-        '<div class="zone-b one">' + nodeBtn("page") + '</div></div>' +
-    '</div><div class="explain" id="map-out"></div>';
-  root.insertAdjacentHTML("beforeend", html);
+  root.insertAdjacentHTML("beforeend",
+    btnRow(JOURNEYS.map(function (j, i) { return { v: j.v, label: esc(T(j.chip)), on: i === 0 }; }), "pm-journeys") +
+    legend() +
+    '<p class="muted small pm-swipe">' + esc(L("Swipe sideways to see the whole picture.", "左右滑动查看完整图。")) + '</p>' +
+    '<div class="pmap-wrap">' + mapSvg() + '</div>' +
+    '<div class="explain" id="map-out"></div>');
+  var svg = root.querySelector(".pmap"), out = $("#map-out", root);
+  function trace(v) {
+    var j = JOURNEYS.filter(function (x) { return x.v === v; })[0];
+    root.querySelectorAll(".pm-journeys .chip").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); });
+    svg.classList.toggle("focus", !!j.links);
+    svg.querySelectorAll(".pm-edge").forEach(function (e) { e.classList.toggle("hot", !!j.links && j.links.indexOf(e.dataset.l) >= 0); });
+    svg.querySelectorAll(".pm-node").forEach(function (n) { n.classList.toggle("hot", !!j.parts && j.parts.indexOf(n.dataset.v) >= 0); n.classList.remove("on"); });
+    if (!j.steps) {
+      out.innerHTML = '<h3>' + esc(L("Three places", "三个地方")) + '</h3><p>' +
+        esc(L("Your devices talk to the shared host for anything a model does, and to your home base (if you have one) for your memory, chats and schedules. Your home base also talks to the host, for schedules and Everything. Each line shows what opens it. Tap a part, or pick a journey above.",
+              "你的设备在需要模型做事时和共享主机通信，在需要记忆、对话和定时任务时和家庭基地（如果有）通信。家庭基地也会为定时任务和“总管”和主机通信。每条线都标明了用什么打开。点一个部分，或在上面选一条路线。")) + '</p>';
+      return;
+    }
+    out.innerHTML = '<h3>' + esc(T(j.label)) + '</h3><ol class="pm-steps">' + j.steps.map(function (st) { return '<li>' + esc(T(st)) + '</li>'; }).join("") + '</ol>';
+  }
   function show(id, scroll) {
-    var n = NODES.filter(function (x) { return x.id === id; })[0];
-    var out = $("#map-out", root);
-    out.innerHTML = '<h3>' + esc(T(n.label)) + '</h3><p>' + esc(T(n.text)) + '</p><p class="muted small"><b>' + esc(L("Where it lives:", "运行位置：")) + '</b> ' + esc(T(n.where)) + '</p><p class="muted small"><b>' + esc(L("Where to see it:", "在本站哪里看：")) + '</b> ' + esc(T(n.see)) + '</p>';
-    root.querySelectorAll(".node").forEach(function (b) { b.classList.toggle("on", b.dataset.v === id); });
-    root.querySelectorAll(".zone").forEach(function (z) { z.classList.toggle("lit", z.contains(root.querySelector('.node.on'))); });
+    var p = PARTS[id];
+    svg.querySelectorAll(".pm-node").forEach(function (n) { n.classList.toggle("on", n.dataset.v === id); });
+    out.innerHTML = '<h3>' + esc(T(p.label)) + '</h3><p>' + esc(T(p.text)) + '</p><p class="muted small"><b>' + esc(L("Where it lives:", "运行位置：")) + '</b> ' + esc(T(p.where)) + '</p><p class="muted small"><b>' + esc(L("Where to see it:", "在本站哪里看：")) + '</b> ' + esc(T(p.see)) + '</p>';
     if (scroll && window.innerWidth < 760 && out.scrollIntoView) out.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-  root.addEventListener("click", function (e) { var b = e.target.closest(".node"); if (b) show(b.dataset.v, true); });
-  show("router", false);
+  root.addEventListener("click", function (e) {
+    var c = e.target.closest(".pm-journeys .chip");
+    if (c) { trace(c.dataset.v); return; }
+    var n = e.target.closest(".pm-node");
+    if (n) show(n.dataset.v, true);
+  });
+  root.addEventListener("keydown", function (e) {
+    var n = e.target.closest && e.target.closest(".pm-node");
+    if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(n.dataset.v, false); }
+  });
+  trace("all");
 }
 
 // ───────────────────────── 2. follow a request ─────────────────────────
 var STEPS = [
-  { stage: 0, t: ["You Press Enter", "你按下回车"], p: ["OpenCode sends the whole conversation to the host over HTTPS. A long agent session sends a lot of text every time, which is why request sizes matter later.", "OpenCode 通过 HTTPS 把整段对话发送给主机。智能体会话很长时，每次都要发送大量文本，所以请求的大小在后面的步骤里很关键。"] },
-  { stage: 1, t: ["The Key Is Checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video, 3D and ComfyUI tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D 和 ComfyUI 工具只对特定的密钥开放。"] },
+  { stage: 0, t: ["You Press Enter", "你按下回车"], p: ["OpenCode (or the chat page) sends the whole conversation to the host over HTTPS, with your key. A long agent session sends a lot of text every time, which is why request sizes matter later.", "OpenCode（或聊天页面）带着你的密钥，通过 HTTPS 把整段对话发送给主机。智能体会话很长时，每次都要发送大量文本，所以请求的大小在后面的步骤里很关键。"] },
+  { stage: 1, t: ["The Key Is Checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video, 3D, ComfyUI and Studio tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D、ComfyUI 和 Studio 工具只对特定的密钥开放。"] },
   { stage: 2, t: ["The Router Sizes the Request", "路由器估算请求大小"], p: ["It estimates the tokens (about one per 2.8 characters, on the high side) and adds room for the answer. Memory needed ≈ the model’s weights, if it isn't loaded yet, plus “conversation memory” (KV cache) that grows with every token.", "它估算 token 数（大约每 2.8 个字符一个，故意偏多），再为回答留出空间。所需内存 ≈ 模型权重（如果还没加载）加上随 token 增长的“对话记忆”（KV 缓存）。"] },
   { stage: 3, t: ["You Wait Your Turn", "排队等待"], p: ["Requests are served strictly first-in first-out; nobody can skip ahead. While you wait the router keeps the connection alive, so the client shows “queued” instead of failing. It gives up after an hour.", "请求严格按先来后到处理，谁也不能插队。等待期间，路由器会保持连接，所以客户端显示的是“排队中”，而不是报错。最多等一小时。"] },
-  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. The biggest model, Qwen4 OpenUncensored 8-bit (68 GB), usually means the other idle models must go.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。最大的模型 Qwen4 OpenUncensored 8-bit（68 GB）一来，其他闲置模型通常都得让位。"] },
+  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. The biggest model, Qwen4 35B-A3B 8-bit (69 GB), usually means the other idle models must go.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。最大的模型 Qwen4 35B-A3B 8-bit（69 GB）一来，其他闲置模型通常都得让位。"] },
   { stage: 5, t: ["The Model Reads, Then Writes", "模型先读后写"], p: ["First it reads your prompt (“prefill”), which is quick if the same conversation was read a moment ago and cached. Then it writes the answer one token at a time (“decode”), and each token is passed back to you as soon as it is written.", "它先读取你的提示词（“预填充”）；如果同一段对话刚刚读过、还有缓存，这一步会很快。然后它一个 token 一个 token 地写出回答（“解码”），每生成一个 token 就立即传回给你。"] },
   { stage: 6, t: ["Memory is released and the request is logged", "释放内存并记录日志"], p: ["The conversation memory is freed and the next request can start. One log line records who (initials on this site), which model, how big, how long it waited and how fast it ran. The Usage tab is built from these lines.", "对话记忆被释放，下一个请求就可以开始了。一行日志记下用户（本站只显示首字母）、模型、请求大小、等待时长和运行速度。“用量统计”页就是用这些日志生成的。"] }
 ];

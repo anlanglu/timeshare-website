@@ -17,7 +17,7 @@
   i18n.js (EN/中文) loads first and translates this page: paired data-lang
   spans, data-en/data-zh attributes, and L("en","zh") in the inline script.
 -->
-<link rel="stylesheet" href="app.css?v=20261214e">
+<link rel="stylesheet" href="app.css?v=20261214f">
 <script src="i18n.js?v=20261214c"></script>
 </head>
 <body>
@@ -266,12 +266,27 @@ chmod +x mtplx-client-install.sh
 
     <div class="card">
       <header><h2 data-en="One Mac, Many Models" data-zh="一台 Mac，许多模型">One Mac, Many Models</h2></header>
-      <p><span data-lang="en">Everything runs on one Mac with 128 GB of memory, shared fairly between everyone’s models. Tap the pieces below to see how.</span><span data-lang="zh">一切都运行在一台 128 GB 内存的 Mac 上，大家的模型公平地共用这份内存。点一点下面的部件，看看是怎么做到的。</span></p>
+      <p><span data-lang="en">The models run on one shared Mac with 128 GB of memory, shared fairly between everyone. Your memory, chats and schedules stay on your own devices, or your home base if you have one.</span><span data-lang="zh">模型运行在一台 128 GB 内存的共享 Mac 上，大家公平地共用这份内存。你的记忆、对话和定时任务留在你自己的设备上，有家庭基地的话就在家庭基地上。</span></p>
     </div>
 
     <div class="card">
-      <header><h2 data-en="The Parts, and Where Each One Lives" data-zh="各个部件，以及它们在哪里运行">The Parts, and Where Each One Lives</h2><div class="lede"><span data-lang="en">Tap a part to see what it does and where it runs.</span><span data-lang="zh">点一个部件，看看它做什么、在哪里运行。</span></div></header>
+      <header><h2 data-en="How It Fits Together" data-zh="各部分如何连接">How It Fits Together</h2><div class="lede"><span data-lang="en">Your devices, your home base and the shared host, and what opens each connection. Tap a part, or pick a journey.</span><span data-lang="zh">你的设备、家庭基地和共享主机，以及每条连接用什么打开。点一个部分，或选一条路线。</span></div></header>
       <div id="learn-map"></div>
+    </div>
+
+    <div class="card">
+      <header><h2 data-en="Where Your Key Goes" data-zh="你的密钥去了哪里">Where Your Key Goes</h2><div class="lede"><span data-lang="en">One key (<code>mtr_…</code>) per person. It is made in your own browser and shown to you once.</span><span data-lang="zh">每人一个密钥（<code>mtr_…</code>），在你自己的浏览器里生成，只给你看一次。</span><span class="info" data-en-tip="Requesting a key|On the chat page, Request one makes the key in your browser and sends the host only a fingerprint. Lucky or Sourdough approve it after checking a code on your screen; they never see the key." data-zh-tip="申请密钥|在聊天页面点“申请”，密钥在你的浏览器里生成，只把指纹发给主机。Lucky 或 Sourdough 核对你屏幕上的代码后批准，他们看不到密钥。"></span></div></header>
+      <table class="rt keytable">
+        <thead><tr><th data-en="Where" data-zh="在哪里">Where</th><th data-en="What it keeps" data-zh="保存什么">What it keeps</th><th data-en="Why" data-zh="为什么">Why</th></tr></thead>
+        <tbody>
+          <tr><td class="title" data-en="Your browser (chat page)" data-zh="你的浏览器（聊天页面）">Your browser (chat page)</td><td class="span" data-en-label="What it keeps" data-zh-label="保存什么" data-en="The key, for this tab, or saved with “Remember me”" data-zh="密钥，只在当前标签页，或勾选“记住我”后保存">The key, for this tab, or saved with “Remember me”</td><td class="span" data-en-label="Why" data-zh-label="为什么" data-en="To send chats to the host and open your home base" data-zh="向主机发送聊天，并打开家庭基地">To send chats to the host and open your home base</td></tr>
+          <tr><td class="title" data-en="OpenCode on each computer" data-zh="每台电脑上的 OpenCode">OpenCode on each computer</td><td class="span" data-en-label="What it keeps" data-zh-label="保存什么" data-en="The key, in its settings (the installer puts it there)" data-zh="密钥，存在它的设置里（安装脚本放进去的）">The key, in its settings (the installer puts it there)</td><td class="span" data-en-label="Why" data-zh-label="为什么" data-en="For model requests and the media, ComfyUI and Studio tools" data-zh="用于模型请求以及媒体、ComfyUI 和 Studio 工具">For model requests and the media, ComfyUI and Studio tools</td></tr>
+          <tr><td class="title" data-en="Your home base" data-zh="你的家庭基地">Your home base</td><td class="span" data-en-label="What it keeps" data-zh-label="保存什么" data-en="The key" data-zh="密钥">The key</td><td class="span" data-en-label="Why" data-zh-label="为什么" data-en="To run schedules and Everything for you while your devices are off" data-zh="在你的设备关着时，替你运行定时任务和“总管”">To run schedules and Everything for you while your devices are off</td></tr>
+          <tr><td class="title" data-en="The shared host" data-zh="共享主机">The shared host</td><td class="span" data-en-label="What it keeps" data-zh-label="保存什么" data-en="Only a fingerprint (a hash), never the key" data-zh="只有指纹（哈希），从不保存密钥">Only a fingerprint (a hash), never the key</td><td class="span" data-en-label="Why" data-zh-label="为什么" data-en="To check each request; your results are locked to your key" data-zh="核对每个请求；你的结果用你的密钥加密">To check each request; your results are locked to your key</td></tr>
+          <tr><td class="title" data-en="Claude and other agents" data-zh="Claude 等智能体">Claude and other agents</td><td class="span" data-en-label="What it keeps" data-zh-label="保存什么" data-en="Their own token, never your key" data-zh="它们自己的令牌，不是你的密钥">Their own token, never your key</td><td class="span" data-en-label="Why" data-zh-label="为什么" data-en="You sign them in once; you can remove them any time" data-zh="你给它们登录一次，随时可以移除">You sign them in once; you can remove them any time</td></tr>
+        </tbody>
+      </table>
+      <p class="muted small" style="margin-top:.7rem"><span data-lang="en">Your devices open your home base with a code made from your key, not the key itself.</span><span data-lang="zh">你的设备用由密钥算出的代码打开家庭基地，而不是密钥本身。</span><span class="info" data-en-tip="If your key leaks|Chat page → Settings → Key → Replace my key. Your home base and OpenCode on that computer switch to the new one by themselves." data-zh-tip="如果密钥泄露|聊天页面 → 设置 → 密钥 → 更换密钥。家庭基地和那台电脑上的 OpenCode 会自动换成新密钥。"></span></p>
     </div>
 
     <div class="card">
@@ -295,10 +310,11 @@ chmod +x mtplx-client-install.sh
     </div>
 
     <div class="card">
-      <header><h2 data-en="Images, Video, 3D and ComfyUI" data-zh="图像、视频、3D 与 ComfyUI">Images, Video, 3D and ComfyUI</h2><div class="lede"><span data-lang="en">Jobs, not chats: start one, wait, get a file back. They need far more memory.</span><span data-lang="zh">这些是任务，不是聊天：发起、等待、拿回文件。它们占用的内存多得多。</span></div></header>
+      <header><h2 data-en="Images, Video, 3D, ComfyUI and Studio" data-zh="图像、视频、3D、ComfyUI 与 Studio">Images, Video, 3D, ComfyUI and Studio</h2><div class="lede"><span data-lang="en">Jobs, not chats: start one, wait, get a file back. They need far more memory.</span><span data-lang="zh">这些是任务，不是聊天：发起、等待、拿回文件。它们占用的内存多得多。</span></div></header>
       <div class="cast">
         <div class="cast-i"><b data-en="Image" data-zh="图像">Image</b><span class="muted small" data-en="20–35 s once running" data-zh="开始运行后 20–35 秒">20–35 s once running</span><p data-en="Draws or edits a picture from a description. Sets aside 52 GB while it runs (11 GB with the fast Qwen model)." data-zh="根据描述画图或修图。运行时预留 52 GB（用快速的 Qwen 模型只要 11 GB）。">Draws or edits a picture from a description. Sets aside 52 GB while it runs (11 GB with the fast Qwen model).</p></div>
         <div class="cast-i"><b data-en="ComfyUI" data-zh="ComfyUI">ComfyUI</b><span class="muted small" data-en="half a minute to several minutes" data-zh="半分钟到几分钟">half a minute to several minutes</span><p data-en="A kit of extra workflows: edits, masks, upscales, audio, video. Sets aside 32 GB (64 GB for video) and hands it back when someone else needs it." data-zh="一套额外的工作流：编辑、蒙版、放大、音频、视频。预留 32 GB（视频 64 GB），别人需要时会让出来。">A kit of extra workflows: edits, masks, upscales, audio, video. Sets aside 32 GB (64 GB for video) and hands it back when someone else needs it.</p></div>
+        <div class="cast-i"><b data-en="Studio" data-zh="Studio">Studio</b><span class="muted small" data-en="1–30 s for most jobs" data-zh="多数任务 1–30 秒">1–30 s for most jobs</span><p data-en="Speech to text and back, sound effects and songs, text in pictures and PDFs, describing and smoothing videos. Sets aside 5–30 GB, only while each step runs." data-zh="语音转文字和文字转语音、音效和歌曲、识别图片和 PDF 里的文字、描述视频和补帧。只在每一步运行时预留 5–30 GB。">Speech to text and back, sound effects and songs, text in pictures and PDFs, describing and smoothing videos. Sets aside 5–30 GB, only while each step runs.</p></div>
         <div class="cast-i"><b data-en="3D" data-zh="3D">3D</b><span class="muted small" data-en="3–7 min" data-zh="3–7 分钟">3–7 min</span><p data-en="Turns a picture of one object into a 3D model file. Sets aside 24–37 GB, depending on the detail you pick." data-zh="把一张单个物体的图片变成 3D 模型文件。根据所选精度，预留 24–37 GB。">Turns a picture of one object into a 3D model file. Sets aside 24–37 GB, depending on the detail you pick.</p></div>
         <div class="cast-i"><b data-en="Video" data-zh="视频">Video</b><span class="muted small" data-en="draft 15–20 min, full clip hours" data-zh="草稿 15–20 分钟，完整视频几个小时">draft 15–20 min, full clip hours</span><p data-en="A 5-second clip with sound. The heaviest by far: 92 GB for the whole run, so chat models are stopped while it works." data-zh="一段 5 秒、带声音的视频。最吃资源：整个过程占用 92 GB，所以运行期间聊天模型会被停掉。">A 5-second clip with sound. The heaviest by far: 92 GB for the whole run, so chat models are stopped while it works.</p></div>
       </div>
@@ -481,7 +497,7 @@ chmod +x mtplx-client-install.sh
 
 <div id="tip" role="tooltip"></div>
 <script src="usage.js?v=20261214d"></script>
-<script src="learn.js?v=20261214b"></script>
+<script src="learn.js?v=20261214c"></script>
 <script src="media.js?v=20261214a"></script>
 <script src="privacy.js?v=20261212d"></script>
 <script>
