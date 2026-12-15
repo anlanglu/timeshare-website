@@ -29,6 +29,7 @@
   --text: #ffffff;
   --text2: rgba(235, 235, 245, 0.8);
   --muted: rgba(235, 235, 245, 0.6);
+  --pm-grey: #98989f;                  /* --muted as it looks on a card, but solid: the map's grey lines and their arrowheads (a see-through grey shows two tints where they overlap) */
   --fill: rgba(118, 118, 128, 0.24); --fill2: rgba(120, 120, 128, 0.36); --field: rgba(118, 118, 128, 0.24);
   --accent: #0a84ff; --accent-soft: #3d9bff; --accent-fill: #0071e3;
   --accent-tint: rgba(10, 132, 255, 0.2); --accent-faint: rgba(10, 132, 255, 0.07);
@@ -56,7 +57,7 @@
     --bg: #f2f2f7; --panel: #ffffff; --panel2: #f2f2f7;
     --sheet: #f2f2f7; --group: #ffffff; --sel: #e3e3e8;
     --line: rgba(60, 60, 67, 0.2); --grid: rgba(60, 60, 67, 0.13);
-    --text: #000000; --text2: #3c3c43; --muted: #6c6c70;
+    --text: #000000; --text2: #3c3c43; --muted: #6c6c70; --pm-grey: #6c6c70;
     --fill: rgba(118, 118, 128, 0.12); --fill2: rgba(120, 120, 128, 0.2); --field: #ffffff;
     --accent: #007aff; --accent-soft: #0066cc; --accent-fill: #0071e3;
     --accent-tint: rgba(0, 122, 255, 0.12); --accent-faint: rgba(0, 122, 255, 0.05);
@@ -73,7 +74,7 @@
   }
 }
 @media (prefers-contrast: more) {
-  :root { --line: rgba(142, 142, 147, 0.9); --muted: var(--text2); }
+  :root { --line: rgba(142, 142, 147, 0.9); --muted: var(--text2); --pm-grey: var(--text2); }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
@@ -387,8 +388,8 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 .pm-edge.code path, .pm-sample.code { stroke: var(--m-3d); stroke-dasharray: 7 5; }
 .pm-edge.token path, .pm-sample.token { stroke: var(--m-qwen48); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 2.8; }
 .pm-ah.key path { fill: var(--accent); } .pm-ah.code path { fill: var(--m-3d); } .pm-ah.token path { fill: var(--m-qwen48); }
-.pm-edge.inner path, .pm-sample.inner { stroke: var(--muted); stroke-width: 1.6; }
-.pm-ah.inner path { fill: var(--muted); }
+.pm-edge.inner path, .pm-sample.inner { stroke: var(--pm-grey); stroke-width: 1.8; }
+.pm-ah.inner path { fill: var(--pm-grey); }
 .pm-edge.inner text { font-size: 12px; fill: var(--muted); }
 .pmap.focus .pm-edge, .pmap.focus .pm-node { opacity: 0.22; transition: opacity .2s; }
 .pmap.focus .pm-edge.hot, .pmap.focus .pm-node.hot, .pmap.focus .pm-node.on { opacity: 1; }
