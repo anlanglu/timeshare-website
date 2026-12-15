@@ -726,7 +726,7 @@ async function homeConnect(url) {
   if (S.home.ok) await memMoveUp();
   await memLoad();
   renderHome(); renderModels();
-  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); }
+  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); prefsLoad(); }
   if (everythingOK()) { everythingConv(); renderList(); }
   deskWatch();
   browserLoad();
@@ -998,9 +998,12 @@ async function pollStatus() {
 }
 
 function defaultModel() {
-  // the chosen model (a retired one: its successor), else the first preferred one the key may
+  // the model new chats start with: the default chosen in Settings (kept on the home base when there
+  // is one, see prefsLoad; a retired one: its successor), else the first preferred one the key may
   // use: qwen48 since 2026-12-14 (owner: "make qwen48 default"; it used to be whichever model was
-  // loaded), else a loaded one; the fast lane is the default only when it is the only model
+  // loaded), else a loaded one; the fast lane is the default only when it is the only model.
+  // Each chat keeps its own model after that (owner, 2026-12-14: "let each channel select their
+  // preferred model"): the picker at the top changes that chat only.
   var chosen = S.settings.model && (S.byId[S.settings.model] ? S.settings.model : SUCCESSOR[S.settings.model]);
   if (chosen && S.byId[chosen]) return chosen;
   var big = S.models.filter(function (m) { return !m.fast; });
@@ -2266,10 +2269,45 @@ $("#previews").addEventListener("click", function (ev) {
   if (b) { S.images.splice(+b.dataset.i, 1); renderPreviews(); }
 });
 $("#model").addEventListener("change", function () {
-  S.settings.model = this.value; saveSettings();
-  if (S.cur) { S.cur.model = this.value; saveSoon(); }
+  // this chat's model only; new chats start with the default in Settings (see defaultModel)
+  if (!S.cur) { newConv(); renderList(); }
+  S.cur.model = this.value; S.pickedFor = S.cur.id; saveSoon();
   renderModels();
 });
+function fillDefaultModel() {
+  var sel = $("#default-model"), cur = defaultModel();
+  sel.innerHTML = S.models.map(function (m) {
+    return '<option value="' + esc(m.id) + '"' + (m.id === cur ? " selected" : "") + ">" + esc(m.name) + "</option>";
+  }).join("");
+  sel.disabled = !S.models.length;
+}
+// The default for new chats changed: an empty chat that is still on the old default follows it
+// (one whose model was picked by hand keeps that).
+function defaultChanged() {
+  if (S.cur && !S.cur.messages.length && S.pickedFor !== S.cur.id && !isEverything(S.cur)) S.cur.model = defaultModel();
+  renderModels();
+}
+$("#default-model").addEventListener("change", function () {
+  S.settings.model = this.value; saveSettings(); defaultChanged();
+  if (prefsOK()) hbFetch("PUT", "/api/prefs", {default_model: this.value}).catch(function () {
+    toast(L("Saved in this browser; your home base didn't take it.", "已保存在这个浏览器里，但家庭基地没有保存。"));
+  });
+});
+// With a home base the default lives there too: the same on every device, and Everything and
+// schedules use it for chats that have no model yet (mtplx-assist.py, prefs). The home base's wins;
+// one this browser had before the home base kept any is handed to it once.
+function prefsOK() { return homeOn() && (S.home.features || []).indexOf("prefs") >= 0; }
+async function prefsLoad() {
+  if (!prefsOK()) return;
+  try {
+    var v = (await hbFetch("GET", "/api/prefs")).data || {};
+    if (v.default_model) {
+      if (v.default_model !== S.settings.model) { S.settings.model = v.default_model; saveSettings(); defaultChanged(); }
+    } else if (S.settings.model) {
+      await hbFetch("PUT", "/api/prefs", {default_model: S.settings.model});
+    }
+  } catch (e) {}
+}
 function newChatClick() {
   if (S.cur && !isOC(S.cur) && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
   newConv(); closeSide(); renderAll(); $("#input").focus();
@@ -4726,6 +4764,7 @@ $("#open-settings").addEventListener("click", function () {
     : L("Start a chat first.", "请先开始一个对话。");
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
+  fillDefaultModel();
   openSheet($("#settings"));
   // renderHome above ran before the dialog was open, so it skipped these
   if (homeOn()) { renderSchedules(); pushLoad(true); }

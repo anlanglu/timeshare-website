@@ -107,7 +107,7 @@
         <div id="chat-title" class="chat-title"></div>
         <div class="model-row">
           <span id="model-state" class="model-state" aria-live="polite"></span>
-          <span class="model-pick"><span id="model-name" class="model-name" aria-hidden="true"></span><select id="model" aria-label="Model" data-en-aria="Model" data-zh-aria="模型"></select></span>
+          <span class="model-pick"><span id="model-name" class="model-name" aria-hidden="true"></span><select id="model" aria-label="This chat's model" data-en-aria="This chat's model" data-zh-aria="本对话的模型"></select></span>
         </div>
         <div id="oc-title" class="oc-title" hidden><span class="t"></span><span class="sub"></span></div>
       </div>
@@ -217,6 +217,11 @@
     <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
     <div class="group"><textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
               data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea></div>
+    <div class="group">
+      <div class="row-value"><label for="default-model" data-en="Default Model for New Chats" data-zh="新对话的默认模型">Default Model for New Chats</label>
+      <select id="default-model"></select></div>
+    </div>
+    <p class="note"><span data-lang="en">Each chat keeps its own model; change it at the top of the chat.</span><span data-lang="zh">每个对话保留自己的模型；在对话顶部更改。</span><span class="info" data-en-tip="With a home base|This default is kept there, so it&#x27;s the same on every device. Everything and schedules use it for chats that don&#x27;t have a model yet." data-zh-tip="有家庭基地时|这个默认模型保存在家庭基地上，所以每台设备都一样。“总管”和定时任务也会把它用于还没有模型的对话。"></span></p>
     <div class="group">
       <label class="check toggle"><input type="checkbox" id="resume"><span data-lang="en">Keep Replies Going</span><span data-lang="zh">离开页面或断网时，让回复在主机上继续生成</span></label>
       <div class="row-value"><label for="minutes" data-en="Time Limit with Tools On" data-zh="开启工具时，每条消息的时间上限">Time Limit with Tools On</label>
@@ -429,6 +434,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261214g"></script>
+<script src="chat.js?v=20261214h"></script>
 </body>
 </html>
