@@ -506,7 +506,7 @@ function memHas(text, fact) {
   return String(text || "").split("\n").some(function (l) { return memNorm(l) === memNorm("- " + fact); });
 }
 async function memSaveFact(fact, note) {
-  memCheck(fact, 500);
+  memCheck(fact, MEM_NOTE_MAX);   // no limit of its own: a fact only has to fit where it goes
   if (S.home.url) {
     if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
     var r = (await hbFetch("POST", "/api/memory/save", {fact: fact, note: note || ""})).data;
