@@ -48,7 +48,8 @@ var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
   { name: "Inkling 2 Mini",    gb: 34.5 },
   { name: "Qwen4 35B-A3B 8-bit", def: true, gb: 69 },
-  { name: "Qwen4 OpenUncensored 8-bit", gb: 68 }
+  { name: "Qwen4 OpenUncensored 8-bit", gb: 68 },
+  { name: "Gemma 4 Uncensored", gb: 58.5 }
 ];
 var TOOLS = {
   image: {
