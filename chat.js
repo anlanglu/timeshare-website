@@ -541,36 +541,106 @@ function memReplace(text, fact, replaces) {
   });
   return {rest: keep.join("\n").trim(), gone: gone};
 }
-async function memSaveFact(fact, note, replaces) {
+async function memSaveFact(fact, note, replaces, model) {
   memCheck(fact, MEM_NOTE_MAX);   // no limit of its own: a fact only has to fit where it goes
   if (S.home.url) {
     if (!(await homeEnsure())) throw homeDownErr();
-    var body = {fact: fact, note: note || ""};
-    if (replaces) body.replaces = replaces;      // an older home base ignores it: a plain save, as before
+    // a full note is tidied by the home base (with this chat's model) before the save; an older home base
+    // ignores replaces, tidy and model: a plain save, as before
+    var body = {fact: fact, note: note || "", tidy: true, model: model || ""};
+    if (replaces) body.replaces = replaces;
     var r = (await hbFetch("POST", "/api/memory/save", body)).data;
     await memLoad();
     return r;
   }
   if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
-  var out = {ok: true}, x;
+  var out = {ok: true}, x, full;
   if (!note) {
     var cur = (S.mem.profile || "").trim();
     x = memReplace(cur, fact, replaces);
     if (x.gone.length) out.replaced = x.gone;
     if (memHas(x.rest, fact)) { if (x.gone.length) await memSetProfile(x.rest); out.already = true; return out; }
     var next = (x.rest ? x.rest + "\n" : "") + "- " + fact;
-    if (next.length > MEM_PROFILE_MAX) return {ok: false, full: "profile", size: cur.length, max: MEM_PROFILE_MAX};
-    await memSetProfile(next);
-    return out;
+    if (next.length <= MEM_PROFILE_MAX) { await memSetProfile(next); return out; }
+    full = {ok: false, full: "profile", size: cur.length, max: MEM_PROFILE_MAX};
+    return memTidySave(full, null, cur, x, fact, model, out, function (t) { return memSetProfile(t); },
+                       function () { return (S.mem.profile || "").trim(); });
   }
   var n = memFindNote(note) || {title: note, text: ""};
   x = memReplace(n.text, fact, replaces);
   if (x.gone.length) out.replaced = x.gone;
   if (memHas(x.rest, fact)) { if (x.gone.length) await memPutNote(n.title, x.rest); out.already = true; return out; }
   var text = (x.rest ? x.rest + "\n" : "") + "- " + fact;
-  if (text.length > MEM_NOTE_MAX) return {ok: false, full: n.title, size: n.text.trim().length, max: MEM_NOTE_MAX};
-  await memPutNote(n.title, text);
+  if (text.length <= MEM_NOTE_MAX) { await memPutNote(n.title, text); return out; }
+  full = {ok: false, full: n.title, size: n.text.trim().length, max: MEM_NOTE_MAX};
+  return memTidySave(full, n.title, n.text.trim(), x, fact, model, out, function (t) { return memPutNote(n.title, t); },
+                     function () { var m = memFindNote(n.title); return m ? m.text.trim() : ""; });
+}
+
+// A full note is tidied by a model, then the save goes in (owner, 2026-12-18: "when the note would be too big,
+// it should have an auto clean up and compaction, instead of just hard failure"). The home base does this for
+// its memory (mem_tidy); browser-only memory asks the host here, with the same words. Undo puts the whole note
+// back as it was (tidied.before).
+var MEM_TIDY_SHARE = 0.6;
+function memTidyAsk(title, text, fact, budget) {
+  return [{role: "system", content: ("You tidy one of a person's saved memory notes so that a new fact fits. Rewrite the note's lines, shorter. " +
+    "Keep every fact that is still true and lasting: rules, decisions, names, numbers and dates. Where the note " +
+    "has several versions of the same thing (a list or a status saved again and again), keep only the newest " +
+    "(lines are oldest first); drop lines the new fact makes out of date; merge lines that say the same thing; " +
+    "shorten the wording. Never add anything that is not in the note. Don't include the new fact: it is added " +
+    "after your lines. Answer with only the lines, each starting with \"- \", %d characters at most in all.").replace("%d", budget)},
+    {role: "user", content: (title === null ? "Their profile" : 'The note "' + title + '"') + " (oldest lines first):\n" +
+      text.trim() + "\n\nThe new fact being saved:\n- " + fact}];
+}
+function memTidyLines(answer, room) {
+  var lines = String(answer || "").replace(/```\w*/g, "").split("\n").map(function (l) { return l.trim(); })
+    .filter(function (l) { return l.indexOf("- ") === 0 && l.length > 2; }).map(function (l) { return l.replace(/\s+/g, " "); });
+  var out = lines.join("\n");
+  if (!out) throw bErr("the tidied version came back empty", "整理后的版本是空的");
+  if (SECRET.test(out)) throw bErr("the tidied version had something that looks like a secret", "整理后的版本里有像是机密的内容");
+  if (out.length > room) { var long = bErr("the tidied version was still too long", "整理后的版本还是太长"); long.tooLong = true; throw long; }
   return out;
+}
+async function memAskModel(model, messages) {
+  // one reply from the host, as a chat job (the page's own chats stream; this one is waited on)
+  var r = await fetch(API + "/v1/chat/jobs", {method: "POST",
+    headers: authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web"}),
+    body: JSON.stringify({model: model, messages: messages, max_tokens: 6000})});
+  var jv = r.status === 202 ? await r.json().catch(function () { return {}; }) : {};
+  if (!jv || !jv.id) throw bErr("the host didn't take the request", "主机没有接受这个请求");
+  var url = API + "/v1/chat/jobs/" + encodeURIComponent(jv.id), end = Date.now() + 10 * 60000;
+  try {
+    while (Date.now() < end) {
+      var sr = await fetch(url + "?wait=25", {headers: authHeaders()});
+      if (sr.status === 404) throw bErr("the host lost the request", "主机丢失了这个请求");
+      var st = sr.ok ? await sr.json() : {};
+      if (st.status === "queued" || st.status === "running" || !sr.ok) { if (!sr.ok) await sleep(5000); continue; }
+      if (st.status !== "done") throw bErr("the request ended as " + st.status, "请求结束状态：" + st.status);
+      var res = await (await fetch(url + "/result", {headers: authHeaders()})).json();
+      return ((((res.choices || [])[0] || {}).message || {}).content || "");
+    }
+    throw bErr("the host took too long", "主机花的时间太长");
+  } finally { fetch(url, {method: "DELETE", headers: authHeaders()}).catch(function () {}); }
+}
+async function memTidySave(full, title, cur, x, fact, model, out, write, reread) {
+  var limit = full.max, room = limit - ("\n- " + fact).length;
+  try {
+    if (room < 200) throw bErr("the new fact alone nearly fills it", "单是这条新信息就差不多占满了");
+    var m = (model && S.byId[model]) ? model : (modelOf(S.cur) || S.byId[defaultModel()] || {}).id;
+    if (!m) throw bErr("no model to tidy it with", "没有可以用来整理的模型");
+    var budget = Math.max(200, Math.min(room, Math.floor(limit * MEM_TIDY_SHARE) - fact.length - 3)), short = "", why = null;
+    for (var k = 0; k < 2 && !short; k++) {
+      try { short = memTidyLines(await memAskModel(m, memTidyAsk(title, x.rest, fact, k ? Math.max(200, Math.floor(budget / 2)) : budget)), room); }
+      catch (e) { why = e; if (!e.tooLong) throw e; }
+    }
+    if (!short) throw why;
+    if (short.length >= x.rest.length) throw bErr("the tidied version wasn't any shorter", "整理后的版本没有变短");
+    if (reread() !== cur) throw bErr("it changed while it was being tidied", "整理时它被改动了");
+    var text = short + "\n- " + fact;
+    await write(text);
+    out.tidied = {before: cur, size: cur.length, to: text.length};
+    return out;
+  } catch (e) { full.tidy_error = homeErrText(e); return full; }
 }
 async function memForgetFact(match, note) {
   var m = String(match || "").trim().toLowerCase();
@@ -613,29 +683,53 @@ async function memApply(conv, msg) {
   if (!ops.length) return;
   msg.memOps = ops;                         // claimed at once, so it is never applied twice
   if (conv === S.cur) paint(msg);
-  for (var i = 0; i < ops.length; i++) {
-    var o = ops[i];
-    try {
-      var r = o.op === "remember" ? await memSaveFact(o.text, o.note, o.replaces) : await memForgetFact(o.text, o.note);
-      if (o.op === "remember") {
-        if (r.ok) { o.done = true; if (r.already) o.already = true; if (r.replaced && r.replaced.length) o.replaced = r.replaced; }
-        else { o.full = r.full || "profile"; if (r.size != null) { o.size = r.size; o.max = r.max; } }
-      } else {
-        o.done = true; o.removed = r.removed || 0;
-        if (r.missing) o.missing = true;
-        if (r.deleted) { o.deleted = r.deleted; o.restore = r.text || ""; }
-        if (r.lines && r.lines.length) o.lines = r.lines;
-      }
-    } catch (e) { o.error = homeErrText(e); }
-  }
+  for (var i = 0; i < ops.length; i++) await memRunOp(ops[i], msg.model || conv.model);
   conv.updated = Date.now();
   saveConvs();
   renderMemChip();
   if (conv === S.cur) paint(msg);
 }
+async function memRunOp(o, model) {
+  try {
+    var r = o.op === "remember" ? await memSaveFact(o.text, o.note, o.replaces, model) : await memForgetFact(o.text, o.note);
+    if (o.op === "remember") {
+      if (r.ok) {
+        o.done = true; if (r.already) o.already = true;
+        if (r.replaced && r.replaced.length) o.replaced = r.replaced;
+        if (r.tidied) o.tidied = r.tidied;
+      } else {
+        o.full = r.full || "profile";
+        if (r.size != null) { o.size = r.size; o.max = r.max; }
+        if (r.tidy_error) o.tidy_error = r.tidy_error;
+      }
+    } else {
+      o.done = true; o.removed = r.removed || 0;
+      if (r.missing) o.missing = true;
+      if (r.deleted) { o.deleted = r.deleted; o.restore = r.text || ""; }
+      if (r.lines && r.lines.length) o.lines = r.lines;
+    }
+  } catch (e) { o.error = homeErrText(e); }
+}
+async function memRetry(conv, msg, o) {
+  // a change that failed (a full note, the home base out of reach), tried again (owner, 2026-12-18)
+  ["full", "size", "max", "tidy_error", "error", "done"].forEach(function (k) { delete o[k]; });
+  o.retrying = true;
+  if (conv === S.cur) paint(msg);
+  await memRunOp(o, msg.model || conv.model);
+  delete o.retrying;
+  conv.updated = Date.now();
+  saveConvs(); renderMemChip();
+  if (conv === S.cur) paint(msg);
+}
 async function memUndo(o) {
   await memLoad();
   if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
+  if (o.op === "remember" && o.tidied && typeof o.tidied.before === "string") {
+    // a save that tidied the note first: the note as it was before (the replaced lines are in it)
+    if (o.note) { var tn = memFindNote(o.note); await memPutNote(tn ? tn.title : o.note, o.tidied.before); }
+    else await memSetProfile(o.tidied.before);
+    return;
+  }
   if (o.op === "remember") {
     var want = "- " + o.text, old = (o.replaced || []).filter(function (l) { return l.trim(); });
     var undo = function (text) {   // without the new line (unless it was already there), with what it replaced
@@ -688,15 +782,27 @@ function memOpsHTML(m) {
   return '<div class="mem-ops">' + m.memOps.map(function (o, i) {
     var where = o.note ? L('the note "' + o.note + '"', "笔记“" + o.note + "”") : L("your profile", "你的个人资料");
     var what = "“" + esc(o.text || o.note) + "”", line, undo = false;
+    var retry = !o.ro && !o.undone && !o.retrying && (o.error || o.full);
     if (o.undone) line = L("Undone: ", "已撤销：") + what;
+    else if (o.retrying) line = esc(L("Trying again… ", "正在重试… ")) + what;
     else if (o.error) line = esc(L("Not changed in memory: ", "记忆没有改动：")) + what + esc(L(". ", "。") + o.error);   // says what it was (owner, 2026-12-18)
     else if (o.op === "remember") {
       if (!o.done && !o.full) line = esc(L("Saving to memory…", "正在保存到记忆…"));
       else if (o.full) {
-        // there's no memory editor in Settings (owner's call, 2026-12-10): the next reply is told (memNote)
+        // there's no memory editor in Settings (owner's call, 2026-12-10): it was tidied automatically and that
+        // failed, or (an older home base) not tried; Retry tries again, and the next reply is told (memNote)
         var how = o.size != null ? L(" (" + (+o.size).toLocaleString() + " of " + (+o.max).toLocaleString() + " characters)", "（" + (+o.size).toLocaleString() + "/" + (+o.max).toLocaleString() + " 个字符）") : "";
-        line = esc(L("Not saved, " + where + " is full" + how + ". Ask to tidy it up: ",
-                     "没有保存，" + where + "已满" + how + "。可以让它整理一下：")) + what;
+        line = o.tidy_error
+          ? esc(L("Not saved, " + where + " is full" + how + " and tidying it didn't work (" + o.tidy_error + "): ",
+                  "没有保存，" + where + "已满" + how + "，自动整理也没成功（" + o.tidy_error + "）：")) + what
+          : esc(L("Not saved, " + where + " is full" + how + ": ", "没有保存，" + where + "已满" + how + "：")) + what;
+      }
+      else if (o.tidied && !o.already) {
+        line = esc(L("Saved to " + where + " after tidying it to make room (" + (+o.tidied.size).toLocaleString() + " → " +
+                     (+o.tidied.to).toLocaleString() + " characters): ",
+                     "已保存到" + where + "，先自动整理腾出了空间（" + (+o.tidied.size).toLocaleString() + " → " +
+                     (+o.tidied.to).toLocaleString() + " 个字符）：")) + what;
+        undo = true;
       }
       else if (o.already && !(o.replaced && o.replaced.length)) line = esc(L("Already in " + where + ": ", "已经在" + where + "里了：")) + what;
       else if (o.replaced && o.replaced.length) {
@@ -720,7 +826,8 @@ function memOpsHTML(m) {
     }
     if (o.ro) undo = false;         // Everything's copy of a change made in the chat a request was filed in
     return opRow(m, "mem", i, line, undo ? '<button type="button" class="linkish mem-undo" data-i="' + i + '">' +
-      esc(L("Undo", "撤销")) + "</button>" : "");
+      esc(L("Undo", "撤销")) + "</button>" : retry ? '<button type="button" class="linkish mem-retry" data-i="' + i + '">' +
+      esc(L("Retry", "重试")) + "</button>" : "");
   }).join("") + "</div>";
 }
 
@@ -1985,10 +2092,11 @@ function memNote(m) {
     if (o.error) return "a change to " + where + " failed";
     if (o.op === "remember") {
       if (o.full) return "NOT saved to " + where + ": it is full" + (o.size != null ? " (" + o.size + " of " + o.max + " characters)" : "") +
-        ". To make room, save the new version with replaces=\"...\" or forget its out-of-date lines";
+        (o.tidy_error ? " and tidying it failed" : "") + ". To make room, save the new version with replaces=\"...\" or forget its out-of-date lines";
       if (!o.done) return "";
-      var n = (o.replaced || []).length;
-      return (o.already ? "already in " : "saved to ") + where + (n ? ", replacing " + n + " older line" + (n === 1 ? "" : "s") : "");
+      var n = (o.replaced || []).length, td = o.tidied;
+      return (o.already ? "already in " : "saved to ") + where + (n ? ", replacing " + n + " older line" + (n === 1 ? "" : "s") : "") +
+        (td ? " after tidying it to make room (" + td.size + " to " + td.to + " characters)" : "");
     }
     if (!o.done) return "";
     if (o.deleted) return 'deleted the note "' + o.deleted + '"';
@@ -2535,6 +2643,12 @@ $("#msgs").addEventListener("click", function (ev) {
       so.undone = true; S.cur.updated = Date.now(); saveConvs(); paint(sm);
       if ($("#settings").open) renderSchedules();
     }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
+  } else if (t.closest(".mem-retry")) {
+    var rm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    var ro = rm && rm.memOps && rm.memOps[+t.closest(".mem-retry").dataset.i];
+    if (!ro || ro.retrying || ro.undone) return;
+    t.disabled = true;
+    memRetry(S.cur, rm, ro);
   } else if (t.closest(".mem-undo")) {
     var um = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     var uo = um && um.memOps && um.memOps[+t.closest(".mem-undo").dataset.i];
