@@ -725,10 +725,16 @@ async function memUndo(o) {
   await memLoad();
   if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
   if (o.op === "remember" && o.tidied && typeof o.tidied.before === "string") {
-    // a save that tidied the note first: the note as it was before (the replaced lines are in it)
-    if (o.note) { var tn = memFindNote(o.note); await memPutNote(tn ? tn.title : o.note, o.tidied.before); }
-    else await memSetProfile(o.tidied.before);
-    return;
+    // a save that tidied the note first: the note as it was before (the replaced lines are in it), but only
+    // while the note is still as the tidy left it (same length, the fact last). Once something else was saved
+    // or forgotten there, putting the old note back would lose that: then only this fact comes out, below.
+    var tn = o.note ? memFindNote(o.note) : null;
+    var now = (o.note ? (tn ? tn.text : "") : (S.mem.profile || "")).trim(), nl = now.split("\n");
+    if (now.length === +o.tidied.to && memNorm(nl[nl.length - 1]) === memNorm("- " + o.text)) {
+      if (o.note) await memPutNote(tn ? tn.title : o.note, o.tidied.before);
+      else await memSetProfile(o.tidied.before);
+      return;
+    }
   }
   if (o.op === "remember") {
     var want = "- " + o.text, old = (o.replaced || []).filter(function (l) { return l.trim(); });
