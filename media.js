@@ -149,7 +149,8 @@ var TOOLS = {
     tips: [
       ["If your chat model can see pictures (every Qwen4 model can), it can just look for itself.", "如果你的聊天模型本身就能看图（所有 Qwen4 模型都可以），让它直接看就行。"],
       ["The same question about the same picture within 10 minutes returns the first answer.", "10 分钟内对同一张图提出同样的问题，会直接返回第一次的答案。"],
-      ["Not a job: it doesn't wait in the image line.", "它不算任务：不用在图像队列里排队。"]
+      ["Not a job: it doesn't wait in the image line.", "它不算任务：不用在图像队列里排队。"],
+      ["The ComfyUI tools have the same review_image, for ComfyUI results and uploads.", "ComfyUI 工具里也有同样的 review_image，用于 ComfyUI 的结果和上传的图片。"]
     ],
     variants: [
       { v: "loaded", label: ["A vision model is loaded", "已有视觉模型在内存中"], lease: 0, sec: 10, note: ["Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads.", "使用已经加载的视觉模型，通常就是你正在聊天的那个：只要几秒，不用加载新模型。"] },
