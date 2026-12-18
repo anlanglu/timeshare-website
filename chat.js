@@ -508,7 +508,7 @@ function memHas(text, fact) {
 async function memSaveFact(fact, note) {
   memCheck(fact, MEM_NOTE_MAX);   // no limit of its own: a fact only has to fit where it goes
   if (S.home.url) {
-    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
+    if (!(await homeEnsure())) throw homeDownErr();
     var r = (await hbFetch("POST", "/api/memory/save", {fact: fact, note: note || ""})).data;
     await memLoad();
     return r;
@@ -533,7 +533,7 @@ async function memForgetFact(match, note) {
   var m = String(match || "").trim().toLowerCase();
   if (m && Array.from(m).length < (/[　-鿿가-힯]/.test(m) ? 2 : 3)) return {removed: 0};
   if (S.home.url) {
-    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
+    if (!(await homeEnsure())) throw homeDownErr();
     var r = (await hbFetch("POST", "/api/memory/forget", {match: m, note: note || ""})).data;
     await memLoad();
     return r;
@@ -635,7 +635,7 @@ function memOpsHTML(m) {
     var where = o.note ? L('the note "' + o.note + '"', "笔记“" + o.note + "”") : L("your profile", "你的个人资料");
     var what = "“" + esc(o.text || o.note) + "”", line, undo = false;
     if (o.undone) line = L("Undone: ", "已撤销：") + what;
-    else if (o.error) line = esc(L("Not changed in memory: ", "记忆没有改动：") + o.error);
+    else if (o.error) line = esc(L("Not changed in memory: ", "记忆没有改动：")) + what + esc(L(". ", "。") + o.error);   // says what it was (owner, 2026-12-18)
     else if (o.op === "remember") {
       if (!o.done && !o.full) line = esc(L("Saving to memory…", "正在保存到记忆…"));
       else if (o.full) line = esc(L("Not saved, " + where + " is full (Settings → Memory): ", "没有保存，" + where + "已满（设置 → 记忆）：")) + what;
@@ -708,21 +708,75 @@ function homeErrText(e) {
     "这台设备必须在你的 Tailscale 网络里（打开 Tailscale）；如果用的是 Chrome，还需要允许这个网站访问本地网络（地址栏左边的图标）。");
   return String((e && e.message) || e);
 }
+// The home base is checked when the page opens. That check used to be the only one: a reply picked
+// up after a reload (resumeAgent/resumeChat) could finish before it answered, and a phone waking up
+// without network yet failed it for good, so memory said "isn't reachable" until a reload (owner,
+// 2026-12-18: three saves after a 10-minute reply, home base up). Now anything that needs the home
+// base waits for the check in progress (homeEnsure), and a check that failed for want of a network
+// (never a refused key: wrong keys count toward the home base's lockout) is tried again: after
+// 5 s, 15 s, 30 s, then each minute, when the page is shown again or back online, and before a save.
+var HOME_WAIT = {p: null, busy: false, n: 0, timer: 0, seq: 0};
+var HOME_RETRY_MS = [5000, 15000, 30000, 60000];
+var HOME_CHECK_MS = 20000;
+function homeRetryable(e) {
+  return !!(e && (e.timeout || isNetworkFailure(e) || (e.status >= 500 && e.status < 600)));
+}
+function homeRetryLater(url) {
+  clearTimeout(HOME_WAIT.timer);
+  var ms = HOME_RETRY_MS[Math.min(HOME_WAIT.n, HOME_RETRY_MS.length - 1)];
+  HOME_WAIT.n++;
+  HOME_WAIT.timer = setTimeout(function () { homeRetryNow(url); }, ms);
+}
+function homeRetryNow(url) {
+  // only the same home base, still unreached, still signed in, and not while a check runs
+  if (!S.key || !url || S.home.url !== url || S.home.ok || !S.home.retry || HOME_WAIT.busy) return;
+  homeConnect(url);
+}
+function homeDownErr() {
+  // why a save can't reach the home base: its own answer when it gave one (a refused key, say),
+  // else the short line (the long how-to stays in Settings)
+  if (S.home.error && !S.home.retry) return new Error(S.home.error);
+  return bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
+}
+async function homeEnsure() {
+  if (!S.home.url) return false;
+  if (!S.home.ok && HOME_WAIT.busy && HOME_WAIT.p) await HOME_WAIT.p;
+  if (!S.home.ok && S.home.retry) {             // a network failure fails fast: just ask again
+    homeRetryNow(S.home.url);
+    if (HOME_WAIT.p) await HOME_WAIT.p;
+  }
+  return homeOn();
+}
 async function homeConnect(url) {
-  clearTimeout(S.home.timer);
-  S.home = {url: url, ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
+  clearTimeout(S.home.timer); clearTimeout(HOME_WAIT.timer);
+  var me = S.home = {url: url, ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   renderHome();
+  // waiters (homeEnsure) are always let go; only the newest connect clears `busy`
+  var checked, seq = ++HOME_WAIT.seq; HOME_WAIT.p = new Promise(function (r) { checked = r; });
+  HOME_WAIT.busy = !!url;
   if (url) {
     try {
-      var v = (await hbFetch("GET", "/api/info")).data;
+      var slow = new Promise(function (_, no) {
+        setTimeout(function () { var e = bErr("Your home base didn't answer.", "家庭基地没有回应。"); e.timeout = true; no(e); }, HOME_CHECK_MS);
+      });
+      var v = (await Promise.race([hbFetch("GET", "/api/info"), slow])).data;
       if (v.app !== "mtplx-home") throw bErr("That address isn't an MTPLX home base.", "这个地址不是 MTPLX 家庭基地。");
-      S.home.ok = true;
+      if (S.home !== me) return;                      // another connect (or sign out) came first
+      S.home.ok = true; HOME_WAIT.n = 0;
       S.home.tz = v.tz || ""; S.home.utcOffset = typeof v.utc_offset === "number" ? v.utc_offset : null;
       S.home.features = Array.isArray(v.features) ? v.features : [];
       // a home base shared with others (mtplx-assist.py, "people"): whose place this is
       S.home.person = v.person && typeof v.person === "object" ? v.person : {owner: true};
-    } catch (e) { S.home.error = homeErrText(e); S.home.invite = !!(e && e.invite); }
-  }
+    } catch (e) {
+      if (S.home !== me) return;
+      S.home.error = homeErrText(e); S.home.invite = !!(e && e.invite);
+      S.home.retry = homeRetryable(e);
+      if (S.home.retry) homeRetryLater(url);
+    } finally {
+      if (HOME_WAIT.seq === seq) HOME_WAIT.busy = false;
+      checked();
+    }
+  } else { checked(); }
   if (S.home.ok) await memMoveUp();
   await memLoad();
   renderHome(); renderModels();
@@ -3639,6 +3693,11 @@ setInterval(function () {
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && browserOK()) browserLoad();
 });
+// a home base that couldn't be reached (a phone waking up, a moment offline): try again at once
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") homeRetryNow(S.home && S.home.url);
+});
+window.addEventListener("online", function () { homeRetryNow(S.home && S.home.url); });
 
 // ---------------------------------------------------------------- watch or take over the browser
 // A picture of the page (JPEG at the page's CSS size) about once a second, only sent again when it
@@ -4385,7 +4444,7 @@ async function schedAdd(conv, msg, o) {
   // the person pressed Add (or Remove) on one suggestion
   o.pending = false; o.error = "";
   try {
-    if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
+    if (!(await homeEnsure())) throw homeDownErr();
     if (o.op === "add") {
       var same = (await schedList()).filter(function (x) { return x.name.toLowerCase() === o.name.toLowerCase(); });
       var body = {when: o.when, task: o.task, tools: o.tools, model: o.model, name: o.name};
@@ -4424,7 +4483,7 @@ async function schedAdd(conv, msg, o) {
   if ($("#settings").open) renderSchedules();
 }
 async function schedUndo(o) {
-  if (!homeOn()) throw bErr("Your home base isn't reachable right now.", "现在连不上你的家庭基地。");
+  if (!(await homeEnsure())) throw homeDownErr();
   if (o.op === "add") {
     await hbFetch("DELETE", "/api/schedules/" + encodeURIComponent(o.id));
     for (var i = 0; i < (o.replaced || []).length; i++) await hbFetch("POST", "/api/schedules", o.replaced[i]);
