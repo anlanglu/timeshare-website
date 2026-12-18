@@ -416,18 +416,35 @@ function memSnapshot(firstText) {
   });
   var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; don't mention it unless asked.",
                                                    "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
-  return {text: text + MEM_HOWTO(),
+  return {text: text + MEM_HOWTO(), v: MEM_TEXT_V,
           save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
           at: Date.now()};
 }
-function MEM_HOWTO() {
-  return L("You can save short facts about this person for their future chats. To save one, end your reply with " +
+// v2 (2026-12-18) added replaces=: an agent had saved a new copy of a running list each day until its note was
+// full, and the newest copy wasn't saved. A chat keeps its memory text word for word, so memRenew gives an
+// older one the current instructions in place of its old ones, once (the home base does the same: mem_text).
+var MEM_TEXT_V = 2, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
+function memRenew(conv) {
+  var m = conv.memory;
+  if (!m || !m.save || !m.text || m.v === MEM_TEXT_V) return;
+  for (var k = 0; k < 2; k++) {
+    var i = m.text.indexOf(MEM_HOWTO_START[k]);
+    if (i >= 0) { m.text = m.text.slice(0, i) + MEM_HOWTO(k ? "zh" : "en"); break; }
+  }
+  m.v = MEM_TEXT_V;
+}
+function MEM_HOWTO(lang) {
+  var pick = lang ? function (en, zh) { return lang === "zh" ? zh : en; } : L;
+  return pick("You can save short facts about this person for their future chats. To save one, end your reply with " +
     "a line like <remember>Vegetarian</remember>, or <remember note=\"Garden\">Tomatoes are in bed 2</remember> for " +
     "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
     "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
     "project and its key decisions. Do not save one-off requests, guesses or things already saved; never passwords, " +
     "keys or other secrets. At most 2 per " +
-    "reply, each one short. When they ask you to forget something, end your reply with <forget>words from that " +
+    "reply, each one short. When something you saved has changed (a plan, a status, a list), don't add another " +
+    "copy: save the new version with replaces=\"words from the old line\", like <remember note=\"Garden\" " +
+    "replaces=\"bed 2\">Tomatoes moved to bed 3</remember>, and it takes the old line's place. A note holds 4,000 " +
+    "characters, the profile 1,600. When they ask you to forget something, end your reply with <forget>words from that " +
     "fact</forget> (add note=\"...\" for a project note). The page hides these tags, shows the person what was saved " +
     "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
     "from their next chat.",
@@ -436,13 +453,21 @@ function MEM_HOWTO() {
     "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
     "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测或已经保存过的内容；" +
     "绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
+    "如果已保存的内容有了变化（计划、状态、清单），不要再存一份：用 replaces=\"旧的那一行里的词\" 保存新版本，例如 " +
+    "<remember note=\"花园\" replaces=\"二号床\">番茄移到了三号床</remember>，它就会取代旧的那一行。" +
+    "每个笔记最多 4,000 个字符，个人资料最多 1,600 个。" +
     "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是项目笔记，加上 note=\"...\"）。" +
     "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
     "保存的信息从用户的下一个对话开始生效。");
 }
 
 // Saving from a reply: the tags, applied once, shown with Undo.
-var MEM_TAG = /<(remember|forget)(?:\s+note\s*=\s*["“]([^"”]*)["”])?\s*>([\s\S]*?)<\/\1\s*>/gi;
+var MEM_TAG = /<(remember|forget)((?:\s+(?:note|replaces)\s*=\s*["“][^"”]*["”])*)\s*>([\s\S]*?)<\/\1\s*>/gi;
+function memAttrs(s) {
+  var out = {}, re = /(note|replaces)\s*=\s*["“]([^"”]*)["”]/gi, m;
+  while ((m = re.exec(s || ""))) out[m[1].toLowerCase()] = m[2].replace(/\s+/g, " ").trim();
+  return out;
+}
 // A tag counts only outside code, and only at the start of a line or at the very end of the reply
 // (nothing after it but other tags): a reply that explains the tags, or shows one in an example,
 // keeps its text and saves nothing (audit 2026-12-11, W2).
@@ -505,29 +530,47 @@ function memHas(text, fact) {
   // the same rule as the plugin and the home base: "- fact" already a line, ignoring case and spacing
   return String(text || "").split("\n").some(function (l) { return memNorm(l) === memNorm("- " + fact); });
 }
-async function memSaveFact(fact, note) {
+function memReplace(text, fact, replaces) {
+  // the lines a new version takes the place of: each with the words `replaces`, but not one that already
+  // says it (the home base's replace_lines and the plugin keep the same rule)
+  var r = String(replaces || "").replace(/\s+/g, " ").trim().toLowerCase(), keep = [], gone = [];
+  if (Array.from(r).length < (/[　-鿿가-힯]/.test(r) ? 2 : 3)) return {rest: String(text || "").trim(), gone: []};
+  String(text || "").split("\n").forEach(function (l) {
+    if (l.replace(/\s+/g, " ").toLowerCase().indexOf(r) >= 0 && memNorm(l) !== memNorm("- " + fact)) gone.push(l);
+    else keep.push(l);
+  });
+  return {rest: keep.join("\n").trim(), gone: gone};
+}
+async function memSaveFact(fact, note, replaces) {
   memCheck(fact, MEM_NOTE_MAX);   // no limit of its own: a fact only has to fit where it goes
   if (S.home.url) {
     if (!(await homeEnsure())) throw homeDownErr();
-    var r = (await hbFetch("POST", "/api/memory/save", {fact: fact, note: note || ""})).data;
+    var body = {fact: fact, note: note || ""};
+    if (replaces) body.replaces = replaces;      // an older home base ignores it: a plain save, as before
+    var r = (await hbFetch("POST", "/api/memory/save", body)).data;
     await memLoad();
     return r;
   }
   if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
+  var out = {ok: true}, x;
   if (!note) {
     var cur = (S.mem.profile || "").trim();
-    if (memHas(cur, fact)) return {ok: true, already: true};
-    var next = (cur ? cur + "\n" : "") + "- " + fact;
-    if (next.length > MEM_PROFILE_MAX) return {ok: false, full: "profile"};
+    x = memReplace(cur, fact, replaces);
+    if (x.gone.length) out.replaced = x.gone;
+    if (memHas(x.rest, fact)) { if (x.gone.length) await memSetProfile(x.rest); out.already = true; return out; }
+    var next = (x.rest ? x.rest + "\n" : "") + "- " + fact;
+    if (next.length > MEM_PROFILE_MAX) return {ok: false, full: "profile", size: cur.length, max: MEM_PROFILE_MAX};
     await memSetProfile(next);
-    return {ok: true};
+    return out;
   }
   var n = memFindNote(note) || {title: note, text: ""};
-  if (memHas(n.text, fact)) return {ok: true, already: true};
-  var text = (n.text ? n.text.trim() + "\n" : "") + "- " + fact;
-  if (text.length > MEM_NOTE_MAX) return {ok: false, full: n.title};
+  x = memReplace(n.text, fact, replaces);
+  if (x.gone.length) out.replaced = x.gone;
+  if (memHas(x.rest, fact)) { if (x.gone.length) await memPutNote(n.title, x.rest); out.already = true; return out; }
+  var text = (x.rest ? x.rest + "\n" : "") + "- " + fact;
+  if (text.length > MEM_NOTE_MAX) return {ok: false, full: n.title, size: n.text.trim().length, max: MEM_NOTE_MAX};
   await memPutNote(n.title, text);
-  return {ok: true};
+  return out;
 }
 async function memForgetFact(match, note) {
   var m = String(match || "").trim().toLowerCase();
@@ -558,9 +601,13 @@ async function memApply(conv, msg) {
   var ops = [], saves = 0, forgets = 0, tags = realTags(msg.content || "", MEM_TAG), t;
   for (var ti = 0; ti < tags.length; ti++) {
     t = tags[ti];
-    var op = t[1].toLowerCase(), text = t[3].replace(/\s+/g, " ").trim(),
-        note = (t[2] || "").replace(/\s+/g, " ").trim().slice(0, 80);
-    if (op === "remember" && text && saves++ < 2) ops.push({op: op, text: text, note: note});
+    var op = t[1].toLowerCase(), text = t[3].replace(/\s+/g, " ").trim(), at = memAttrs(t[2]),
+        note = (at.note || "").slice(0, 80);
+    if (op === "remember" && text && saves++ < 2) {
+      var so = {op: op, text: text, note: note};
+      if (at.replaces) so.replaces = at.replaces.slice(0, 200);
+      ops.push(so);
+    }
     if (op === "forget" && (text || note) && forgets++ < 2) ops.push({op: op, text: text, note: note});
   }
   if (!ops.length) return;
@@ -569,9 +616,10 @@ async function memApply(conv, msg) {
   for (var i = 0; i < ops.length; i++) {
     var o = ops[i];
     try {
-      var r = o.op === "remember" ? await memSaveFact(o.text, o.note) : await memForgetFact(o.text, o.note);
+      var r = o.op === "remember" ? await memSaveFact(o.text, o.note, o.replaces) : await memForgetFact(o.text, o.note);
       if (o.op === "remember") {
-        if (r.ok) { o.done = true; if (r.already) o.already = true; } else o.full = r.full || "profile";
+        if (r.ok) { o.done = true; if (r.already) o.already = true; if (r.replaced && r.replaced.length) o.replaced = r.replaced; }
+        else { o.full = r.full || "profile"; if (r.size != null) { o.size = r.size; o.max = r.max; } }
       } else {
         o.done = true; o.removed = r.removed || 0;
         if (r.missing) o.missing = true;
@@ -589,15 +637,21 @@ async function memUndo(o) {
   await memLoad();
   if (!S.mem.ok) throw bErr("Memory isn't available right now.", "现在用不了记忆。");
   if (o.op === "remember") {
-    var want = "- " + o.text;
+    var want = "- " + o.text, old = (o.replaced || []).filter(function (l) { return l.trim(); });
+    var undo = function (text) {   // without the new line (unless it was already there), with what it replaced
+      var lines = String(text || "").split("\n");
+      if (!o.already) lines = lines.filter(function (l) { return memNorm(l) !== memNorm(want); });
+      var kept = lines.join("\n").trim();
+      var back = old.filter(function (l) { return !memHas(kept, l.replace(/^-\s*/, "")); });
+      return (kept + "\n" + back.join("\n")).trim();
+    };
     if (o.note) {
       var n = memFindNote(o.note);
-      if (!n) return;
-      var keep = n.text.split("\n").filter(function (l) { return memNorm(l) !== memNorm(want); }).join("\n").trim();
+      if (!n) { if (old.length) await memPutNote(o.note, old.join("\n")); return; }
+      var keep = undo(n.text);
       if (keep) await memPutNote(n.title, keep); else await memDeleteNote(n.slug);
     } else {
-      await memSetProfile((S.mem.profile || "").split("\n")
-        .filter(function (l) { return memNorm(l) !== memNorm(want); }).join("\n"));
+      await memSetProfile(undo(S.mem.profile));
     }
     return;
   }
@@ -638,8 +692,20 @@ function memOpsHTML(m) {
     else if (o.error) line = esc(L("Not changed in memory: ", "记忆没有改动：")) + what + esc(L(". ", "。") + o.error);   // says what it was (owner, 2026-12-18)
     else if (o.op === "remember") {
       if (!o.done && !o.full) line = esc(L("Saving to memory…", "正在保存到记忆…"));
-      else if (o.full) line = esc(L("Not saved, " + where + " is full (Settings → Memory): ", "没有保存，" + where + "已满（设置 → 记忆）：")) + what;
-      else if (o.already) line = esc(L("Already in " + where + ": ", "已经在" + where + "里了：")) + what;
+      else if (o.full) {
+        // there's no memory editor in Settings (owner's call, 2026-12-10): the next reply is told (memNote)
+        var how = o.size != null ? L(" (" + (+o.size).toLocaleString() + " of " + (+o.max).toLocaleString() + " characters)", "（" + (+o.size).toLocaleString() + "/" + (+o.max).toLocaleString() + " 个字符）") : "";
+        line = esc(L("Not saved, " + where + " is full" + how + ". Ask to tidy it up: ",
+                     "没有保存，" + where + "已满" + how + "。可以让它整理一下：")) + what;
+      }
+      else if (o.already && !(o.replaced && o.replaced.length)) line = esc(L("Already in " + where + ": ", "已经在" + where + "里了：")) + what;
+      else if (o.replaced && o.replaced.length) {
+        var nr = o.replaced.length;
+        line = esc(L("Updated " + where + " (replaced " + nr + " older line" + (nr > 1 ? "s" : "") + "): ",
+                     "已更新" + where + "（取代了 " + nr + " 行旧内容）：")) + what +
+          esc(L(" Was: ", " 原来是：")) + o.replaced.map(function (l) { return "“" + esc(l.replace(/^-\s*/, "")) + "”"; }).join(", ");
+        undo = true;
+      }
       else { line = esc(L("Saved to " + where + ": ", "已保存到" + where + "：")) + what; undo = true; }
     } else {
       if (!o.done) line = esc(L("Updating memory…", "正在更新记忆…"));
@@ -1909,6 +1975,28 @@ function schedNote(m) {
     return (o.op === "add" ? "" : L("remove ", "删除 ")) + n + ": " + st;
   }).join("; ") + L(")", "）");
 }
+function memNote(m) {
+  // what an earlier reply's memory tags came to, so a save that didn't happen (a full note) is plain to the
+  // next reply, which can make room (the home base's mem_note says the same, in English)
+  var ops = (m.memOps || []).filter(Boolean);
+  var parts = ops.map(function (o) {
+    var where = o.note ? 'the note "' + o.note + '"' : "the profile";
+    if (o.undone) return "a change to " + where + ", undone by the person";
+    if (o.error) return "a change to " + where + " failed";
+    if (o.op === "remember") {
+      if (o.full) return "NOT saved to " + where + ": it is full" + (o.size != null ? " (" + o.size + " of " + o.max + " characters)" : "") +
+        ". To make room, save the new version with replaces=\"...\" or forget its out-of-date lines";
+      if (!o.done) return "";
+      var n = (o.replaced || []).length;
+      return (o.already ? "already in " : "saved to ") + where + (n ? ", replacing " + n + " older line" + (n === 1 ? "" : "s") : "");
+    }
+    if (!o.done) return "";
+    if (o.deleted) return 'deleted the note "' + o.deleted + '"';
+    return o.removed ? "removed " + o.removed + " line" + (o.removed === 1 ? "" : "s") + " from " + where
+      : "nothing in " + where + " matched a forget";
+  }).filter(Boolean);
+  return parts.length ? "\n(memory: " + parts.join("; ") + ")" : "";
+}
 function agentTask(conv, msg, files) {
   // The earlier conversation goes in a clearly marked transcript, so a model (small ones
   // especially) answers the new message instead of continuing the transcript's format.
@@ -1920,7 +2008,7 @@ function agentTask(conv, msg, files) {
       var made = mine.length ?
         L("\n(files you made: " + mine.map(function (f) { return f.path; }).join(", ") + ")",
           "\n（你生成的文件：" + mine.map(function (f) { return f.path; }).join("、") + "）") : "";
-      lines.push(L("[assistant: you, earlier]\n", "[助手（你之前的回复）]\n") + cleanReply(m.content).replace(SCHED_TAG, "").trim() + made + schedNote(m));
+      lines.push(L("[assistant: you, earlier]\n", "[助手（你之前的回复）]\n") + cleanReply(m.content).replace(SCHED_TAG, "").trim() + made + schedNote(m) + memNote(m));
     }
   });
   var transcript = lines.join("\n\n");
@@ -2085,6 +2173,7 @@ function send() {
   }
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
+  memRenew(conv);
   if (!conv.messages.length && memoryOn()) {
     conv.memory = memSnapshot(text);
     if (!S.mem.ok) toast(S.mem.error || L("Memory isn't available right now; this chat starts without it.",
