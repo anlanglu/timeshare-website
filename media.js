@@ -133,7 +133,7 @@ var TOOLS = {
     ],
     variants: [
       { v: "transcribe", label: ["Transcribe", "转写"], lease: 7, sec: 8, note: ["Parakeet or Whisper: a few minutes of speech in 2–12 seconds; who-spoke-when adds a few more (pyannote).", "Parakeet 或 Whisper：几分钟的语音只需 2–12 秒；区分发言人再多几秒（pyannote）。"] },
-      { v: "speak", label: ["Speak", "朗读"], lease: 20, sec: 10, note: ["Qwen3-TTS: a described voice, a copied voice or a plain one, faster than real time.", "Qwen3-TTS：描述出来的声音、复刻的声音或普通声音，比实时还快。"] },
+      { v: "speak", label: ["Speak", "朗读"], lease: 12, sec: 10, note: ["Qwen3-TTS: a described voice, a copied voice or a plain one, faster than real time.", "Qwen3-TTS：描述出来的声音、复刻的声音或普通声音，比实时还快。"] },
       { v: "sound", label: ["Sound", "音效"], lease: 12, sec: 2, note: ["Stable Audio 3: an effect, short instrumental music or a soundscape in a second or two.", "Stable Audio 3：一两秒生成音效、短器乐或环境声。"] },
       { v: "music", label: ["Song", "歌曲"], lease: 30, sec: 30, note: ["ACE-Step 1.5: a 30-second song with your lyrics in about half a minute.", "ACE-Step 1.5：约半分钟生成一首 30 秒、用你歌词的歌。"] },
       { v: "read", label: ["Read Text", "识别文字"], lease: 5, sec: 3, note: ["Apple Vision (instant) or PaddleOCR-VL (tables and formulas, a few seconds a page).", "Apple Vision（即时）或 PaddleOCR-VL（表格和公式，每页几秒）。"] },
@@ -664,9 +664,9 @@ var FLOWS = {
         give: [{ t: ["Your text and a voice", "文字和声音"], s: ["a voice described in words, or a short recording", "用文字描述声音，或给一段短录音"] }],
         cols: [
           { k: "or", n: [
-            { t: ["Qwen3-TTS VoiceDesign", "Qwen3-TTS VoiceDesign"], s: ["1.7B: makes the voice you describe", "1.7B：生成你描述的声音"], p: ["MLX", "20 GB"],
+            { t: ["Qwen3-TTS VoiceDesign", "Qwen3-TTS VoiceDesign"], s: ["1.7B: makes the voice you describe", "1.7B：生成你描述的声音"], p: ["MLX", "12 GB"],
               m: ["Describe the voice (age, tone, accent, mood) and the model makes it up.", "描述声音（年龄、音色、口音、情绪），模型就会生成这样的声音。"] },
-            { t: ["Qwen3-TTS Base", "Qwen3-TTS Base"], s: ["0.6B: copies a recording’s voice, or a plain one", "0.6B：复刻录音里的声音，或用普通声音"], p: ["MLX", "20 GB"],
+            { t: ["Qwen3-TTS Base", "Qwen3-TTS Base"], s: ["0.6B: copies a recording’s voice, or a plain one", "0.6B：复刻录音里的声音，或用普通声音"], p: ["MLX", "12 GB"],
               m: ["Give a few seconds of a voice, ideally with what is said in it, and it reads your text in that voice. Only copy voices you have permission to use. With no recording it uses a plain voice.", "给几秒钟的录音（最好附上录音里说的话），它就用这个声音读你的文字。只复刻你有权使用的声音。没有录音时用普通声音。"] }] },
           { n: [LEVEL()] }
         ],
