@@ -400,13 +400,17 @@ async function memDeleteNote(slug) {
   S.mem.notes = S.mem.notes.filter(function (n) { return n.slug !== slug; });
   if (!S.home.url) memSaveLocal();
 }
-function memSnapshot(firstText) {
-  // rendered once when a chat starts and kept with it, word for word (see the header)
+function memSnapshot(query, prefer) {
+  // rendered when a chat starts and kept with it, word for word (see the header), so the host can reuse its
+  // cache of the chat's opening; taken again only when that opening changes anyway (memRefresh). Up to 3
+  // notes: the ones this chat saves to first (prefer), then those whose words match the query best.
   if (!memoryOn() || !S.mem.ok) return null;
-  var notes = S.mem.notes.map(function (n) { return {n: n, s: noteScore(firstText, n)}; })
+  var notes = (prefer || []).slice(0, 3), have = notes.map(function (n) { return n.slug; });
+  notes = notes.concat(S.mem.notes.filter(function (n) { return have.indexOf(n.slug) < 0; })
+    .map(function (n) { return {n: n, s: noteScore(query, n)}; })
     .filter(function (x) { return x.s >= 3; })
-    .sort(function (a, b) { return b.s - a.s; }).slice(0, 3)
-    .map(function (x) { return x.n; });
+    .sort(function (a, b) { return b.s - a.s; }).slice(0, 3 - notes.length)
+    .map(function (x) { return x.n; }));
   var profile = (S.mem.profile || "").trim();
   var parts = [];
   if (profile) parts.push(L("What you remember about the person (their saved profile):\n",
@@ -420,13 +424,52 @@ function memSnapshot(firstText) {
           save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
           at: Date.now()};
 }
+// The notes a long chat saves to were often not in its memory copy: it was taken when the chat started (the
+// day-trading chat began before its "Options exits" note existed, so it never saw it), and picked by the first
+// message's words (the health chat carried three options notes, not "Health"). Owner, 2026-12-18: refresh the
+// copy when the chat's opening changes anyway, preferring the notes the chat itself saves to.
+function memChatNotes(conv) {
+  // the notes this chat has saved to (or tried to), most recent first
+  var out = [];
+  for (var i = conv.messages.length - 1; i >= 0; i--) {
+    var ops = conv.messages[i].memOps || [];
+    for (var j = ops.length - 1; j >= 0; j--) {
+      var o = ops[j];
+      if (!o || o.op !== "remember" || !o.note || o.ro || o.undone || !(o.done || o.full)) continue;
+      var n = memFindNote(o.note);
+      if (n && !out.some(function (x) { return x.slug === n.slug; })) out.push(n);
+    }
+  }
+  return out;
+}
+function memQuery(conv) {
+  // what a chat is about, for picking notes: its first message and its latest ones
+  var users = conv.messages.filter(function (m) { return m.role === "user" && !m.sched; });
+  return users.slice(0, 1).concat(users.slice(-4)).map(function (m) { return m.content || ""; }).join("\n");
+}
+function memFresh(conv) {
+  // a new memory copy for a chat that has one (a chat started without memory stays so); null keeps the old one
+  var m = conv.memory;
+  if (!m || !m.save || !memoryOn() || !S.mem.ok) return null;
+  return memSnapshot(memQuery(conv), memChatNotes(conv));
+}
+async function memRefresh(conv) {
+  // after a summary replaced the older messages: the chat's opening is new, so its memory copy can be too
+  if (!conv.memory || !conv.memory.save || !memoryOn()) return;
+  try { await memLoad(); } catch (e) {}
+  var fresh = memFresh(conv);
+  if (fresh) conv.memory = fresh;
+}
 // v2 (2026-12-18) added replaces=: an agent had saved a new copy of a running list each day until its note was
-// full, and the newest copy wasn't saved. A chat keeps its memory text word for word, so memRenew gives an
-// older one the current instructions in place of its old ones, once (the home base does the same: mem_text).
-var MEM_TEXT_V = 2, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
+// full, and the newest copy wasn't saved. v3 (the same day): memory is not a log. A chat keeps its memory text
+// word for word, so memRenew gives an older one a fresh copy (the cache of its opening is lost either way), or,
+// with memory out of reach, the current instructions in place of its old ones (the home base: mem_text).
+var MEM_TEXT_V = 3, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
 function memRenew(conv) {
   var m = conv.memory;
   if (!m || !m.save || !m.text || m.v === MEM_TEXT_V) return;
+  var fresh = memFresh(conv);
+  if (fresh) { conv.memory = fresh; return; }
   for (var k = 0; k < 2; k++) {
     var i = m.text.indexOf(MEM_HOWTO_START[k]);
     if (i >= 0) { m.text = m.text.slice(0, i) + MEM_HOWTO(k ? "zh" : "en"); break; }
@@ -440,7 +483,9 @@ function MEM_HOWTO(lang) {
     "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
     "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
     "project and its key decisions. Do not save one-off requests, guesses or things already saved; never passwords, " +
-    "keys or other secrets. At most 2 per " +
+    "keys or other secrets. Memory is not a log: don't save day-by-day entries, running totals or each update of a " +
+    "list or status. Keep those in the chat, or in a file in your work folder when you have one, and save only what " +
+    "lasts (a target, a rule, a decision, the current plan). At most 2 per " +
     "reply, each one short. When something you saved has changed (a plan, a status, a list), don't add another " +
     "copy: save the new version with replaces=\"words from the old line\", like <remember note=\"Garden\" " +
     "replaces=\"bed 2\">Tomatoes moved to bed 3</remember>, and it takes the old line's place. A note holds 4,000 " +
@@ -452,7 +497,9 @@ function MEM_HOWTO(lang) {
     "<remember>素食者</remember>；如果是关于他们某个项目的，就写 <remember note=\"花园\">番茄种在二号床</remember>。" +
     "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
     "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测或已经保存过的内容；" +
-    "绝不保存密码、密钥或其他机密。每条回复最多保存 2 条，每条都要简短。" +
+    "绝不保存密码、密钥或其他机密。记忆不是日志：不要保存每天的记录、累计数字，或清单、状态的每一次更新。" +
+    "这些留在对话里，或者（如果你有工作文件夹）写进那里的文件；只保存长期有效的内容（目标、规则、决定、当前的计划）。" +
+    "每条回复最多保存 2 条，每条都要简短。" +
     "如果已保存的内容有了变化（计划、状态、清单），不要再存一份：用 replaces=\"旧的那一行里的词\" 保存新版本，例如 " +
     "<remember note=\"花园\" replaces=\"二号床\">番茄移到了三号床</remember>，它就会取代旧的那一行。" +
     "每个笔记最多 4,000 个字符，个人资料最多 1,600 个。" +
@@ -1504,7 +1551,7 @@ function renderModels() {
     L("This model isn't loaded: the first reply waits while it loads (often 15–60 s)",
       "这个模型还没有加载：第一条回复要等它加载完（通常需要 15–60 秒）") +
     (other ? L(", or switch to ", "，或者换用已经加载的 ") + other.name + L(", which is.", "。") : L(".", "。"));
-  if (S.cur && S.cur.compacting) hint.textContent += L(" Summarising older messages in the background.",
+  if (S.cur && S.cur.compacting && !compactStuck(S.cur)) hint.textContent += L(" Summarising older messages in the background.",
     " 正在后台总结较早的消息。");
   renderTools();
 }
@@ -1839,7 +1886,16 @@ function fitToWindow(messages, ctx, msg) {
 function usesTools(conv) {
   return toolsOn() || conv.messages.some(function (m) { return m.kind === "agent"; });
 }
+// A compaction is marked before the host is asked, so a page that closed or slept in between (a phone,
+// 2026-12-16 05:17) left one with no job, and that chat was never compacted again: 87,000 characters piled up
+// in the health chat. One with no job after 5 minutes is dropped.
+var COMPACT_STUCK_MS = 5 * 60000;
+function compactStuck(conv) {
+  var c = conv && conv.compacting;
+  return !!c && !c.job && Date.now() - (c.started || 0) > COMPACT_STUCK_MS;
+}
 function maybeCompact(conv) {
+  if (compactStuck(conv)) conv.compacting = null;
   if (!conv || conv.compacting) return;
   var start = boundary(conv) + 1;
   var rest = conv.messages.slice(start).filter(function (m) {
@@ -1884,6 +1940,7 @@ async function startCompaction(conv, upTo) {
 async function checkCompaction(conv, wait) {
   // one look at the job; applies the summary when it is done. Returns true when settled.
   var c = conv.compacting;
+  if (compactStuck(conv)) { conv.compacting = null; saveConvs(); return true; }
   if (!c || !c.job) return true;
   var r = await fetch(API + "/v1/chat/jobs/" + encodeURIComponent(c.job) + (wait ? "?wait=" + wait : ""),
                       {headers: authHeaders()});
@@ -1898,6 +1955,7 @@ async function checkCompaction(conv, wait) {
       var text = ((((res.choices || [])[0] || {}).message || {}).content || "").trim();
       if (text.length > 40 && conv.messages.some(function (m) { return m.id === c.upTo; })) {
         conv.summary = {text: text, upTo: c.upTo, at: Date.now()};
+        await memRefresh(conv);
       }
     }
   }
