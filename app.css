@@ -20,7 +20,10 @@
    since qwen4 was retired (2026-12-14) it has the solid orange.
    A ninth series gets no new hue: gemma4u (2026-12-16) is Studio's blue in diagonal stripes, always
    named in a legend or table, stacked between qwen4ou8 and inkling (validated in that order, both
-   modes); Studio, the solid blue, sits far away among the media jobs. Gauges use the solid blue. */
+   modes); Studio, the solid blue, sits far away among the media jobs. Gauges use the solid blue.
+   A tenth, gemma4 (Gemma 4 31B, 2026-12-18), is 3D's violet in stripes the other way (45°),
+   stacked between qwen48 and qwen4ou8 (validated in that order, both modes; 3D sits among the
+   media jobs). Gauges use the solid violet. */
 :root {
   color-scheme: dark;
   --bg: #000000;                       /* page */
@@ -51,6 +54,7 @@
   --m-qwen4ou: #3987e5; --m-qwen4: #d95926; --m-qwen4ou8: #199e70; --m-inkling: #c98500;
   --m-qwen48: var(--m-qwen4);          /* qwen4's orange, which it took over on 2026-12-14 */
   --m-gemma4u: repeating-linear-gradient(135deg, var(--m-studio) 0 3px, transparent 3px 5px);   /* Studio's blue in stripes */
+  --m-gemma4: repeating-linear-gradient(45deg, var(--m-3d) 0 3px, transparent 3px 5px);   /* 3D's violet, stripes the other way */
   --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767; --m-studio: #3987e5;   /* the blue slot, freed when qwen4ou retired; validated 2026-12-14 (dataviz, adjacent after ComfyUI) */
   --wait-1: #3987e5; --wait-2: #86b6ef; --wait-3: #cde2fb;   /* a sequential ramp: started at once → waited longest */
   --dur-waited: #e6ebf5;
