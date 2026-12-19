@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261218a">
-<link rel="stylesheet" href="chat.css?v=20261219a">
+<link rel="stylesheet" href="chat.css?v=20261219b">
 <script src="i18n.js?v=20261214c"></script>
 </head>
 <body class="chat-page">
@@ -125,7 +125,6 @@
         <p class="muted"><span data-lang="en">Ask about anything. Each request is answered in the chat it belongs in, and shows here too.</span><span data-lang="zh">什么都可以问。每个请求都在它所属的对话里回答，也会显示在这里。</span><span class="info" data-en-tip="How it files|It is answered there with that chat&#x27;s history, memory and files. A request that fits no chat is answered here." data-zh-tip="怎么分配|在那个对话里结合它的历史、记忆和文件来回答。不属于任何对话的请求就在这里回答。"></span></p>
       </div>
       <div id="msgs"></div>
-      <div id="checks" class="checks" hidden></div>
       <div id="oc-forms" class="oc-forms"></div>
     </div>
 
@@ -145,6 +144,7 @@
           <button type="button" id="browser-chip" class="tools-btn" hidden title="Watch or take over the browser on your home base"
                   data-en-title="Watch or take over the browser on your home base" data-zh-title="查看或接管家庭基地上的浏览器"
                   data-en="Browser" data-zh="浏览器">Browser</button>
+          <button type="button" id="checks-chip" class="tools-btn checks-chip" hidden>Checks</button>
         </div>
         <div class="field">
           <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" aria-label="Message"
@@ -204,6 +204,16 @@
   </div>
 </dialog>
 
+<dialog id="checks-view" class="settings checks-view" aria-labelledby="checks-title">
+  <form method="dialog" class="settings-body">
+    <div class="sheet-head">
+      <h2 id="checks-title" data-en="Checks" data-zh="检查">Checks</h2>
+      <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
+    </div>
+    <p class="muted small"><span data-lang="en">Quiet checks post here only when they find or do something. Every run is listed below.</span><span data-lang="zh">安静检查只在有发现或做了事时才发到这个对话。每次运行都列在下面。</span></p>
+    <div id="checks-body"></div>
+  </form>
+</dialog>
 <dialog id="settings" class="settings">
   <form method="dialog" class="settings-body">
     <div class="sheet-head">
@@ -452,6 +462,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261219b"></script>
+<script src="chat.js?v=20261219c"></script>
 </body>
 </html>

@@ -5247,8 +5247,8 @@ async function schedList() {
             quiet: !!s.quiet, last_status: s.last_status || "", last_check: s.last_check || null, last_error: s.last_error || "",
             last_report: s.last_report || 0, quiet_runs: s.quiet_runs || 0, next: s.next || 0};
   });
-  CHECKS.at = Date.now();
   renderChecks();
+  if (checksFor(S.cur).some(function (x) { return !CHECKS.logs[x.id]; })) checksRefresh(true);
   return items;
 }
 function quietOK() {
@@ -5256,11 +5256,13 @@ function quietOK() {
   return homeOn() && (S.home.features || []).indexOf("sched-quiet") >= 0;
 }
 
-// ---------------------------------------------------------------- quiet checks in their chat
-// A quiet check's runs that found nothing add no messages (owner, 2026-12-19: no flooding); the chat it
-// posts to shows one line per check instead, which changes in place: when it last checked and how that
-// went, and on a tap what it checked. Refreshed about once a minute while such a chat is open.
-var CHECKS = {at: 0, busy: false, open: {}};
+// ---------------------------------------------------------------- quiet checks: the Checks button
+// A quiet check's runs that found nothing add no messages (owner, 2026-12-19: no flooding, and "hidden
+// inside the button"). A chat that a quiet check posts to gets a Checks button by Tools: its number is
+// how many checks ran since the chat's last message, and it opens a sheet with every run, newest first,
+// each with its log (what it checked, model, time, tool calls). Refreshed about once a minute while
+// such a chat is open (the schedules, then each check's log from /api/schedules/<id>/checks).
+var CHECKS = {at: 0, busy: false, logs: {}, open: {}, more: {}};
 function checksFor(conv) {
   if (!conv || isOC(conv) || isEverything(conv) || !quietOK()) return [];
   return (S.home.scheds || []).filter(function (x) { return x.quiet && x.chat === conv.id; });
@@ -5270,42 +5272,121 @@ function checkWhen(sec) {
   return d.toLocaleString(loc, new Date().toDateString() === d.toDateString() ? {hour: "numeric", minute: "2-digit"}
                                                                             : {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 }
+function checksSince(conv) {
+  // the runs since the chat's last message (a posted run is a message itself, so it starts the count again)
+  var t = convTime(conv) / 1000, n = 0;
+  checksFor(conv).forEach(function (x) {
+    (CHECKS.logs[x.id] || []).forEach(function (c) { if ((c.at || 0) > t) n++; });
+  });
+  return n;
+}
 function renderChecks() {
-  var box = $("#checks"), list = checksFor(S.cur);
-  box.hidden = !list.length;
-  if (!list.length) { box.innerHTML = ""; return; }
-  box.innerHTML = list.map(function (x) {
-    var c = x.last_check || {}, st = x.last_status, at = c.at ? L("Checked ", "检查于 ") + checkWhen(c.at) + " · " : "", line, more = [];
-    if (st === "running") line = L("Checking now…", "正在检查…");
-    else if (!c.at) line = L("Not checked yet", "还没有检查过");
-    else if (st === "quiet") line = at + L("nothing to report", "无事可报");
-    else if (st === "error") line = at + (c.posted ? L("it failed (posted above)", "出错了（见上方）") : L("it failed again", "又出错了"));
-    else line = at + L("posted above", "结果见上方");
-    if (c.note) more.push(L("What it checked: ", "检查内容：") + c.note);
-    if (x.quiet_runs > 1) more.push(L(x.quiet_runs + " checks in a row with nothing to report", "连续 " + x.quiet_runs + " 次无事可报"));
-    if (x.last_report) more.push(L("Last posted ", "上次发出 ") + checkWhen(x.last_report));
-    if (st === "error" && x.last_error) more.push(L("Why: ", "原因：") + x.last_error);
-    if (x.next && st !== "running") more.push(L("Next check ", "下次检查 ") + fmtNext(x.next));
-    var head = '<span class="check-name">⏰ ' + esc(x.name) + "</span> · " + esc(line);
-    return more.length
-      ? '<details class="check-line" data-sid="' + esc(x.id) + '"' + (CHECKS.open[x.id] ? " open" : "") + "><summary>" + head +
-        '</summary><div class="check-more">' + more.map(function (t) { return "<div>" + esc(t) + "</div>"; }).join("") + "</div></details>"
-      : '<div class="check-line">' + head + "</div>";
+  var b = $("#checks-chip"), list = checksFor(S.cur);
+  b.hidden = !list.length;
+  if (list.length) {
+    var n = checksSince(S.cur), running = list.some(function (x) { return x.last_status === "running"; });
+    b.innerHTML = esc(L("Checks", "检查")) + (n ? '<span class="chip-count">' + n + "</span>" : "") +
+      (running ? '<span class="chip-dot" aria-hidden="true"></span>' : "");
+    var say = n ? L(n + (n === 1 ? " check" : " checks") + " since your last message. Show them", "自你上一条消息以来检查了 " + n + " 次。查看")
+                : L("No checks since your last message. Show the earlier ones", "自你上一条消息以来还没有检查。查看之前的");
+    b.setAttribute("aria-label", say); b.title = say;
+  }
+  if ($("#checks-view").open) renderChecksSheet();
+}
+function checkStatus(c) {
+  return c.status === "quiet" ? L("Nothing to report", "无事可报")
+       : c.status === "posted" ? L("Found something: posted to the chat", "有发现：已发到对话里")
+       : c.status === "error" ? L("Failed: posted to the chat", "出错：已发到对话里")
+       : L("Failed again", "又出错了");
+}
+function checkLogHTML(c) {
+  var bits = [];
+  if (c.note) bits.push('<div><span class="muted">' + esc(L("What it checked: ", "检查内容：")) + "</span>" + esc(c.note) + "</div>");
+  else if (c.status === "posted" && c.answer) bits.push('<div class="check-answer">' + esc(c.answer) + (c.answer.length >= 600 ? "…" : "") + "</div>");
+  if (c.error) bits.push('<div class="chat-error">' + esc(c.error) + "</div>");
+  var meta = [];
+  if (c.ended && c.at) meta.push(L("took ", "用时 ") + fmtDur(c.ended - c.at));
+  if (c.model) meta.push((S.byId && S.byId[c.model] ? S.byId[c.model].name : c.model));
+  if (c.steps) meta.push(L(c.steps + (c.steps === 1 ? " step" : " steps"), c.steps + " 步"));
+  if (meta.length) bits.push('<div class="muted">' + esc(cap(meta.join(" · "))) + "</div>");
+  if (c.tools && c.tools.length) {
+    bits.push('<div class="muted">' + esc(L("Tool calls", "工具调用")) + '</div><ol class="check-tools">' + c.tools.map(function (t) {
+      return "<li><code>" + esc(t.tool) + "</code> " + esc(t.input) + (t.status && !/^(done|completed|ok)$/.test(t.status) ? ' <span class="muted">(' + esc(t.status) + ")</span>" : "") + "</li>";
+    }).join("") + "</ol>");
+  }
+  return bits.join("") || '<div class="muted">' + esc(L("No details for this run", "这次运行没有更多细节")) + "</div>";
+}
+function renderChecksSheet() {
+  var body = $("#checks-body"), conv = S.cur, list = checksFor(conv), t = convTime(conv || {}) / 1000;
+  if (!list.length) { body.innerHTML = '<p class="muted small">' + esc(L("This chat has no quiet checks.", "这个对话没有安静检查。")) + "</p>"; return; }
+  body.innerHTML = list.map(function (x) {
+    var runs = CHECKS.logs[x.id] || [], since = runs.filter(function (c) { return (c.at || 0) > t; }).length;
+    var head = [cap(whenText(x.when))];
+    if (x.next && x.last_status !== "running") head.push(L("next ", "下次 ") + fmtNext(x.next));
+    var shown = runs.slice(0, CHECKS.more[x.id] ? 500 : 50), sep = false;
+    var rows = shown.map(function (c) {
+      var line = "";
+      if (!sep && (c.at || 0) <= t && since) { sep = true; line = '<div class="check-sep">' + esc(L("Before your last message", "在你上一条消息之前")) + "</div>"; }
+      var k = x.id + ":" + c.at;
+      return line + '<details class="check-run' + (c.status === "quiet" ? "" : " check-" + c.status) + '" data-k="' + esc(k) + '"' +
+        (CHECKS.open[k] ? " open" : "") + "><summary><span class=\"check-time\">" + esc(checkWhen(c.at)) + "</span> · " + esc(checkStatus(c)) +
+        "</summary>" + '<div class="check-log">' + checkLogHTML(c) + "</div></details>";
+    }).join("");
+    return '<section class="check-sched" data-sid="' + esc(x.id) + '"><div class="check-sched-head"><div><b>⏰ ' + esc(x.name) + "</b>" +
+      '<div class="muted small">' + esc(head.join(" · ")) + "</div></div>" +
+      '<button type="button" class="btn small" data-act="check-run"' + (x.last_status === "running" ? " disabled" : "") + ">" +
+      esc(x.last_status === "running" ? L("Checking…", "检查中…") : L("Check Now", "立即检查")) + "</button></div>" +
+      '<p class="small check-count">' + esc(since ? L(since + (since === 1 ? " check" : " checks") + " since your last message" +
+        (runs.slice(0, since).every(function (c) { return c.status === "quiet"; }) ? ", nothing to report." : "."),
+        "自你上一条消息以来检查了 " + since + " 次" + (runs.slice(0, since).every(function (c) { return c.status === "quiet"; }) ? "，无事可报。" : "。"))
+        : L("No checks since your last message.", "自你上一条消息以来还没有检查。")) + "</p>" +
+      (rows ? '<div class="check-runs">' + rows + "</div>" : '<p class="muted small">' + esc(L("It hasn't run yet.", "它还没有运行过。")) + "</p>") +
+      (runs.length > shown.length ? '<button type="button" class="linkish" data-act="check-more">' + esc(L("Show Older Checks", "显示更早的检查")) + "</button>" : "") +
+      "</section>";
   }).join("");
 }
 async function checksRefresh(force) {
-  // the schedules again, at most about once a minute (or now, on opening a chat that has a check)
+  // the schedules again, then the open chat's checks' logs: at most about once a minute (or now, on opening it)
   if (!quietOK() || CHECKS.busy || document.visibilityState !== "visible") return;
-  if (Date.now() - CHECKS.at < (force ? 15000 : 50000)) return;
+  var missing = checksFor(S.cur).some(function (x) { return !CHECKS.logs[x.id]; });
+  if (!missing && Date.now() - CHECKS.at < (force ? 15000 : 50000)) return;
   CHECKS.busy = true;
-  try { await schedList(); } catch (e) {}
+  try {
+    await schedList();
+    var list = checksFor(S.cur);
+    for (var i = 0; i < list.length; i++) {
+      CHECKS.logs[list[i].id] = (await hbFetch("GET", "/api/schedules/" + encodeURIComponent(list[i].id) + "/checks")).data.checks || [];
+    }
+  } catch (e) {}
+  CHECKS.at = Date.now();
   CHECKS.busy = false;
+  renderChecks();
 }
-$("#checks").addEventListener("toggle", function (ev) {
+$("#checks-chip").addEventListener("click", function () {
+  if ($("#settings").open) $("#settings").close();
+  renderChecksSheet();
+  openSheet($("#checks-view"));
+  checksRefresh(true);
+});
+$("#checks-body").addEventListener("toggle", function (ev) {
   var d = ev.target;
-  if (d.dataset && d.dataset.sid) CHECKS.open[d.dataset.sid] = d.open;
+  if (d.dataset && d.dataset.k) CHECKS.open[d.dataset.k] = d.open;
 }, true);
-setInterval(function () { if (checksFor(S.cur).length) checksRefresh(); }, 20000);
+$("#checks-body").addEventListener("click", async function (ev) {
+  var t = ev.target.closest("button"), sec = ev.target.closest("[data-sid]");
+  if (!t || !sec) return;
+  var sid = sec.dataset.sid;
+  if (t.dataset.act === "check-more") { CHECKS.more[sid] = true; renderChecksSheet(); return; }
+  if (t.dataset.act !== "check-run") return;
+  t.disabled = true;
+  try {
+    await hbFetch("POST", "/api/schedules/" + encodeURIComponent(sid) + "/run");
+    toast(L("Checking now. If it finds something, it shows up in the chat.", "正在检查。如果有发现，会出现在对话里。"));
+  } catch (e) { toast(homeErrText(e)); }
+  CHECKS.at = 0; checksRefresh(true);
+  setTimeout(function () { CHECKS.at = 0; checksRefresh(true); }, 8000);
+});
+setInterval(function () { if (checksFor(S.cur).length) checksRefresh($("#checks-view").open); }, 20000);
 document.addEventListener("visibilitychange", function () { if (checksFor(S.cur).length) checksRefresh(true); });
 function schedChatOK() {
   // the home base can send a schedule's results to a chosen chat (older ones make a new chat each run)

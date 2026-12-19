@@ -500,15 +500,29 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
 .msg.user.sched-run .bubble a { color: var(--accent-soft); }
 .sched-head { font-size: 0.85rem; color: var(--text2); }
 .sched-head b { color: var(--text); font-weight: 600; }
-/* a quiet check's one line under its chat (chat.js renderChecks): when it last checked, changed in place */
-.checks { max-width: 46rem; margin: -0.4rem auto 1.1rem; display: grid; gap: 0.35rem; }
-.check-line { font-size: 0.82rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
-.check-line > summary { cursor: pointer; list-style: none; color: var(--muted); }
-.check-line > summary::-webkit-details-marker { display: none; }
-.check-line > summary::after { content: " ›"; }
-.check-line[open] > summary::after { content: " ⌄"; }
-.check-name { color: var(--text2); }
-.check-more { margin: 0.3rem 0 0 1.4rem; display: grid; gap: 0.15rem; color: var(--text2); }
+/* quiet checks (chat.js "the Checks button"): the button by Tools, and its sheet of runs */
+.checks-chip { display: inline-flex; align-items: center; gap: 0.3rem; }
+.chip-count { min-width: 1.4em; padding: 0 0.35rem; border-radius: 999px; background: var(--fill2); color: var(--text);
+  font-size: 0.75rem; line-height: 1.45; text-align: center; font-variant-numeric: tabular-nums; }
+.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: chipPulse 1.2s ease-in-out infinite; }
+@keyframes chipPulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .chip-dot { animation: none; } }
+.check-sched { background: var(--group); border-radius: 12px; padding: 0.75rem 0.9rem; margin: 0.7rem 0; }
+.check-sched-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
+.check-sched-head > div { min-width: 0; overflow-wrap: anywhere; }
+.check-sched-head .btn { flex-shrink: 0; white-space: nowrap; }
+.check-count { margin: 0.5rem 0 0.4rem; color: var(--text2); }
+.check-runs { display: grid; }
+.check-run { border-top: 0.5px solid var(--line); padding: 0.45rem 0; font-size: 0.9rem; }
+.check-run > summary { cursor: pointer; color: var(--text2); }
+.check-run.check-posted > summary { color: var(--text); }
+.check-run.check-error > summary, .check-run.check-error-again > summary { color: var(--bad); }
+.check-time { font-variant-numeric: tabular-nums; color: var(--text); }
+.check-log { margin: 0.35rem 0 0.2rem 1rem; display: grid; gap: 0.3rem; font-size: 0.85rem; overflow-wrap: anywhere; min-width: 0; }
+.check-answer { white-space: pre-wrap; }
+.check-tools { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.15rem; }
+.check-tools code { font-size: 0.82em; }
+.check-sep { font-size: 0.78rem; color: var(--muted); padding: 0.5rem 0 0.2rem; border-top: 0.5px dashed var(--line); }
 label.check.toggle.sched-quiet-row { flex: 1 0 100%; min-height: 36px; padding: 0.15rem 0; font-size: 0.88rem; color: var(--text2); }
 .sched-task { margin-top: 0.25rem; font-size: 0.85rem; }
 .sched-task > summary { cursor: pointer; color: var(--text2); }
@@ -605,7 +619,7 @@ body.in-everything .tool-row { display: none; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.in-opencode .chat-title, body.in-opencode .model-row, body.in-opencode #model, body.in-opencode #tools, body.in-opencode #mem-chip,
-body.in-opencode #browser-chip { display: none !important; }
+body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !important; }
 .oc-tool { margin: 0.4rem 0; padding: 0.45rem 0.75rem; border-radius: 10px; background: var(--fill); font-size: 0.88rem; }
 .oc-tool summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-tool summary code { font-size: 0.82rem; }
