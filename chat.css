@@ -500,6 +500,16 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
 .msg.user.sched-run .bubble a { color: var(--accent-soft); }
 .sched-head { font-size: 0.85rem; color: var(--text2); }
 .sched-head b { color: var(--text); font-weight: 600; }
+/* a quiet check's one line under its chat (chat.js renderChecks): when it last checked, changed in place */
+.checks { max-width: 46rem; margin: -0.4rem auto 1.1rem; display: grid; gap: 0.35rem; }
+.check-line { font-size: 0.82rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.check-line > summary { cursor: pointer; list-style: none; color: var(--muted); }
+.check-line > summary::-webkit-details-marker { display: none; }
+.check-line > summary::after { content: " ›"; }
+.check-line[open] > summary::after { content: " ⌄"; }
+.check-name { color: var(--text2); }
+.check-more { margin: 0.3rem 0 0 1.4rem; display: grid; gap: 0.15rem; color: var(--text2); }
+label.check.toggle.sched-quiet-row { flex: 1 0 100%; min-height: 36px; padding: 0.15rem 0; font-size: 0.88rem; color: var(--text2); }
 .sched-task { margin-top: 0.25rem; font-size: 0.85rem; }
 .sched-task > summary { cursor: pointer; color: var(--text2); }
 .sched-task .text { margin-top: 0.3rem; }

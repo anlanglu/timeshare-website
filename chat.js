@@ -1947,6 +1947,7 @@ function renderLog(keepScroll) {
       "summary plus the newer messages.", "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) +
       "</p></details></div>" : "");
   }).join("");
+  renderChecks();
   log.scrollTop = keepScroll ? at : log.scrollHeight;
   loadThumbs();
 }
@@ -2021,6 +2022,7 @@ function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
   if (V.read && V.read.conv !== S.cur) voiceStop();
   closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur); picsBack(S.cur);
+  if (checksFor(S.cur).length) checksRefresh(true);
 }
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
@@ -5171,21 +5173,29 @@ async function renderSchedules() {
     list.innerHTML = items.length ? items.map(function (s) {
       var bits = [cap(whenText(s.when))];
       if (s.tools) bits.push(L("tools", "工具"));
+      if (s.quiet) bits.push(L("quiet", "安静检查"));
       if (s.next) bits.push(L("next ", "下次 ") + fmtNext(s.next));
-      if (s.last_status) bits.push(L("last: ", "上次：") + statWord(s.last_status === "done" ? "done" : s.last_status));
+      if (s.last_status) bits.push(L("last: ", "上次：") + (s.last_status === "quiet" ? L("nothing to report", "无事可报")
+                                                                                    : statWord(s.last_status)));
+      if (s.quiet && s.last_check && s.last_check.at) bits.push(L("checked ", "检查于 ") + checkWhen(s.last_check.at));
       var to = !schedChatOK() ? "" : '<label class="sched-to"><span>' + esc(L("Results go to", "结果发到")) + "</span>" +
         '<select data-act="sched-chat" aria-label="' + esc(L("Where the results of ", "结果发到哪里：") + s.name) + '">' +
         chatChoices(s.chat || "") + "</select></label>";
       return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span>" +
         (s.task ? '<span class="note-snip sched-task-snip">' + esc(String(s.task).slice(0, 160)) + (String(s.task).length > 160 ? "…" : "") + "</span>" : "") +
+        (s.quiet && s.last_check && s.last_check.note ? '<span class="note-snip">' + esc(L("Last check: ", "上次检查：") + s.last_check.note) + "</span>" : "") +
         to + "</div>" +
         '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run Now", "立即运行")) + "</button>" +
-        '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button></div>";
+        '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button>" +
+        (quietOK() ? '<label class="check toggle sched-quiet-row"><input type="checkbox" data-act="sched-quiet"' + (s.quiet ? " checked" : "") +
+                     ' aria-label="' + esc(L("Only post results of “" + s.name + "” when it finds something", "“" + s.name + "”只在有发现时发出来")) + '"><span>' +
+                     esc(L("Only Post When It Finds Something", "只在有发现时发出来")) + "</span></label>" : "") + "</div>";
     }).join("") : '<p class="muted small">' + esc(L("No schedules yet", "还没有定时任务。")) + "</p>";
   } catch (e) { list.innerHTML = '<p class="chat-error">' + esc(homeErrText(e)) + "</p>"; }
   var pick = $("#sched-chat-new");
   $("#sched-chat-wrap").hidden = !schedChatOK();
+  $("#sched-quiet-wrap").hidden = !quietOK();
   if (schedChatOK()) pick.innerHTML = chatChoices(pick.value || "");
 }
 
@@ -5233,10 +5243,70 @@ function fmtNext(sec) {
 async function schedList() {
   var items = (await hbFetch("GET", "/api/schedules")).data.schedules || [];
   S.home.scheds = items.map(function (s) {
-    return {name: s.name, when: s.when, tools: !!s.tools, chat: s.chat || "", task: String(s.task || "").slice(0, 150)};
+    return {id: s.id, name: s.name, when: s.when, tools: !!s.tools, chat: s.chat || "", task: String(s.task || "").slice(0, 150),
+            quiet: !!s.quiet, last_status: s.last_status || "", last_check: s.last_check || null, last_error: s.last_error || "",
+            last_report: s.last_report || 0, quiet_runs: s.quiet_runs || 0, next: s.next || 0};
   });
+  CHECKS.at = Date.now();
+  renderChecks();
   return items;
 }
+function quietOK() {
+  // the home base can run a schedule as a quiet check (mtplx-assist.py, "quiet schedule")
+  return homeOn() && (S.home.features || []).indexOf("sched-quiet") >= 0;
+}
+
+// ---------------------------------------------------------------- quiet checks in their chat
+// A quiet check's runs that found nothing add no messages (owner, 2026-12-19: no flooding); the chat it
+// posts to shows one line per check instead, which changes in place: when it last checked and how that
+// went, and on a tap what it checked. Refreshed about once a minute while such a chat is open.
+var CHECKS = {at: 0, busy: false, open: {}};
+function checksFor(conv) {
+  if (!conv || isOC(conv) || isEverything(conv) || !quietOK()) return [];
+  return (S.home.scheds || []).filter(function (x) { return x.quiet && x.chat === conv.id; });
+}
+function checkWhen(sec) {
+  var d = new Date(sec * 1000), loc = MtplxI18n.lang() === "zh" ? "zh-CN" : undefined;
+  return d.toLocaleString(loc, new Date().toDateString() === d.toDateString() ? {hour: "numeric", minute: "2-digit"}
+                                                                            : {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+}
+function renderChecks() {
+  var box = $("#checks"), list = checksFor(S.cur);
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = list.map(function (x) {
+    var c = x.last_check || {}, st = x.last_status, at = c.at ? L("Checked ", "检查于 ") + checkWhen(c.at) + " · " : "", line, more = [];
+    if (st === "running") line = L("Checking now…", "正在检查…");
+    else if (!c.at) line = L("Not checked yet", "还没有检查过");
+    else if (st === "quiet") line = at + L("nothing to report", "无事可报");
+    else if (st === "error") line = at + (c.posted ? L("it failed (posted above)", "出错了（见上方）") : L("it failed again", "又出错了"));
+    else line = at + L("posted above", "结果见上方");
+    if (c.note) more.push(L("What it checked: ", "检查内容：") + c.note);
+    if (x.quiet_runs > 1) more.push(L(x.quiet_runs + " checks in a row with nothing to report", "连续 " + x.quiet_runs + " 次无事可报"));
+    if (x.last_report) more.push(L("Last posted ", "上次发出 ") + checkWhen(x.last_report));
+    if (st === "error" && x.last_error) more.push(L("Why: ", "原因：") + x.last_error);
+    if (x.next && st !== "running") more.push(L("Next check ", "下次检查 ") + fmtNext(x.next));
+    var head = '<span class="check-name">⏰ ' + esc(x.name) + "</span> · " + esc(line);
+    return more.length
+      ? '<details class="check-line" data-sid="' + esc(x.id) + '"' + (CHECKS.open[x.id] ? " open" : "") + "><summary>" + head +
+        '</summary><div class="check-more">' + more.map(function (t) { return "<div>" + esc(t) + "</div>"; }).join("") + "</div></details>"
+      : '<div class="check-line">' + head + "</div>";
+  }).join("");
+}
+async function checksRefresh(force) {
+  // the schedules again, at most about once a minute (or now, on opening a chat that has a check)
+  if (!quietOK() || CHECKS.busy || document.visibilityState !== "visible") return;
+  if (Date.now() - CHECKS.at < (force ? 15000 : 50000)) return;
+  CHECKS.busy = true;
+  try { await schedList(); } catch (e) {}
+  CHECKS.busy = false;
+}
+$("#checks").addEventListener("toggle", function (ev) {
+  var d = ev.target;
+  if (d.dataset && d.dataset.sid) CHECKS.open[d.dataset.sid] = d.open;
+}, true);
+setInterval(function () { if (checksFor(S.cur).length) checksRefresh(); }, 20000);
+document.addEventListener("visibilitychange", function () { if (checksFor(S.cur).length) checksRefresh(true); });
 function schedChatOK() {
   // the home base can send a schedule's results to a chosen chat (older ones make a new chat each run)
   return homeOn() && (S.home.features || []).indexOf("sched-chat") >= 0;
@@ -5295,7 +5365,7 @@ function schedInfo(conv) {
   var tz = homeTz(), chats = schedChatOK();
   return {tz: tz.name, utc: tz.utc, here: tz.same ? "" : browserTz(), chats: chats,
           list: (S.home.scheds || []).map(function (x) {
-            return {name: x.name, when: x.when, tools: !!x.tools, here: chats && !!conv && x.chat === conv.id,
+            return {name: x.name, when: x.when, tools: !!x.tools, quiet: !!x.quiet, here: chats && !!conv && x.chat === conv.id,
                     task: x.task || ""};   // so the agent can tell a duplicate under another name
           })};
 }
@@ -5309,7 +5379,7 @@ function schedPropose(conv, msg) {
   }).map(function (o) {
     return o.op === "add"
       ? {op: "add", pending: true, when: String(o.when || "").slice(0, 60), name: String(o.name || "").slice(0, 60),
-         task: String(o.task || "").slice(0, 20000), tools: o.tools !== false, model: msg.model || conv.model || "",
+         task: String(o.task || "").slice(0, 20000), tools: o.tools !== false, quiet: o.quiet === true, model: msg.model || conv.model || "",
          chat: schedChatOK() ? (o.chat === "new" ? "" : conv.id) : null}
       : {op: "remove", pending: true, name: String(o.name || "").slice(0, 80)};
   });
@@ -5322,8 +5392,12 @@ async function schedAdd(conv, msg, o) {
   try {
     if (!(await homeEnsure())) throw homeDownErr();
     if (o.op === "add") {
+      // an older home base would take a quiet check as an ordinary schedule: a result every run
+      if (o.quiet && !quietOK()) throw bErr("your home base needs an update for quiet checks (run its installer again)",
+                                            "家庭基地需要更新才能做安静检查（重新运行它的安装程序）");
       var same = (await schedList()).filter(function (x) { return x.name.toLowerCase() === o.name.toLowerCase(); });
       var body = {when: o.when, task: o.task, tools: o.tools, model: o.model, name: o.name};
+      if (o.quiet) body.quiet = true;
       if (o.chat != null) body.chat = o.chat;
       var made = (await hbFetch("POST", "/api/schedules", body)).data;
       o.id = made.id; o.when = made.when || o.when; o.name = made.name || o.name; o.done = true;
@@ -5331,7 +5405,7 @@ async function schedAdd(conv, msg, o) {
       // the same name again: this one replaces the old (added first, so a failure never loses it)
       if (same.length) {
         o.replaced = same.map(function (h) { return {when: h.when, task: h.task, tools: !!h.tools, model: h.model || "", name: h.name,
-                                                     chat: h.chat || ""}; });
+                                                     chat: h.chat || "", quiet: !!h.quiet}; });
         for (var k = 0; k < same.length; k++) await hbFetch("DELETE", "/api/schedules/" + encodeURIComponent(same[k].id));
       }
     } else {
@@ -5343,7 +5417,7 @@ async function schedAdd(conv, msg, o) {
         var h = hit[0];
         await hbFetch("DELETE", "/api/schedules/" + encodeURIComponent(h.id));
         o.name = h.name; o.removed = {when: h.when, task: h.task, tools: !!h.tools, model: h.model || "", name: h.name,
-                                      chat: h.chat || ""};
+                                      chat: h.chat || "", quiet: !!h.quiet};
         o.done = true;
       }
     }
@@ -5375,6 +5449,7 @@ function schedOpsHTML(m) {
     if (o.pending) {
       return '<div class="mem-op sched-ask">' + (o.op === "add"
         ? "⏰ " + esc(L("Schedule ", "定时任务 ")) + what + ": " + when + (o.tools ? esc(L(", with tools", "，使用工具")) : "") +
+          (o.quiet ? esc(L(", only posted when it finds something", "，只在有发现时发出来")) : "") +
           (o.chat == null ? "" : " · " + esc(o.chat ? L("results come to this chat", "结果发到这个对话")
                                                     : L("each result in a new chat", "每次结果一个新对话"))) +
           '<div class="sched-task">' + esc(o.task) + "</div>"
@@ -5392,7 +5467,7 @@ function schedOpsHTML(m) {
     else if (!o.done) line = esc(o.op === "add" ? L("Scheduling…", "正在安排…") : L("Removing the schedule…", "正在删除定时任务…"));
     else if (o.op === "add") {
       line = "⏰ " + esc(o.replaced ? L("Updated the schedule ", "已更新定时任务 ") : L("Scheduled ", "已安排定时任务 ")) + what + ": " + when +
-        (o.tools ? esc(L(", with tools", "，使用工具")) : "") +
+        (o.tools ? esc(L(", with tools", "，使用工具")) : "") + (o.quiet ? esc(L(", only posted when it finds something", "，只在有发现时发出来")) : "") +
         (o.chat == null ? "" : " · " + esc(o.chat ? L("results come to this chat", "结果发到这个对话")
                                                   : L("each result in a new chat", "每次结果一个新对话"))) +
         (o.next ? " · " + esc(L("next ", "下次 ") + fmtNext(o.next)) : "");
@@ -5627,7 +5702,11 @@ $("#sched-list").addEventListener("click", async function (ev) {
   try {
     if (t.dataset.act === "sched-run") {
       await hbFetch("POST", "/api/schedules/" + sid + "/run");
-      toast(L("Started. The result shows up in its chat when it is done.", "已开始。完成后，结果会出现在它的对话里。"));
+      var qu = row.querySelector("input[data-act=sched-quiet]");
+      toast(qu && qu.checked
+        ? L("Started. If it finds something, it shows up in its chat; otherwise only “last checked” changes.",
+            "已开始。如果有发现，会出现在它的对话里；否则只更新“上次检查”。")
+        : L("Started. The result shows up in its chat when it is done.", "已开始。完成后，结果会出现在它的对话里。"));
     } else if (t.dataset.act === "sched-del") {
       if (!confirm(L("Remove this schedule?", "要删除这个定时任务吗？"))) return;
       await hbFetch("DELETE", "/api/schedules/" + sid);
@@ -5637,6 +5716,17 @@ $("#sched-list").addEventListener("click", async function (ev) {
 });
 $("#sched-list").addEventListener("change", async function (ev) {
   var t = ev.target, row = t.closest("[data-sid]");
+  if (row && t.dataset.act === "sched-quiet") {
+    var nm = row.querySelector("b").textContent, on = t.checked;
+    t.disabled = true;
+    try {
+      await hbFetch("PUT", "/api/schedules/" + encodeURIComponent(row.dataset.sid), {quiet: on});
+      toast(on ? L("“" + nm + "” now posts only when it finds something.", "“" + nm + "”现在只在有发现时发出来。")
+               : L("“" + nm + "” now posts every result.", "“" + nm + "”现在每次结果都发出来。"));
+    } catch (e) { toast(L("Not changed: ", "没有更改：") + homeErrText(e)); }
+    renderSchedules();
+    return;
+  }
   if (!row || t.dataset.act !== "sched-chat") return;
   var name = row.querySelector("b").textContent, opt = t.options[t.selectedIndex];
   t.disabled = true;
@@ -5654,8 +5744,9 @@ $("#sched-add-btn").addEventListener("click", async function () {
   try {
     var body = {when: when, task: task, tools: $("#sched-tools").checked};
     if (schedChatOK()) body.chat = $("#sched-chat-new").value;
+    if (quietOK() && $("#sched-quiet").checked) body.quiet = true;
     await hbFetch("POST", "/api/schedules", body);
-    $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false;
+    $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false; $("#sched-quiet").checked = false;
     $("#sched-chat-new").value = "";
     $("#sched-add").open = false;
     toast(L("Schedule added", "定时任务已添加。"));
