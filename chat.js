@@ -170,7 +170,7 @@ var MEM_PROFILE_MAX = 1600, MEM_NOTE_MAX = 4000, LIVE_STALE_MS = 30 * 60 * 1000;
 var SECRET = /mtr_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(password|passwd|passcode|pin)\s*[:=]/i;
 var S = {key: "", tag: "", hash: "", models: [], byId: {}, convs: [], cur: null, busy: null, images: [],
          loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "", oc: null, ocDetails: {}, ocForm: {},
-         mem: {profile: "", notes: [], ok: false, error: ""},
+         mem: {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}},
          home: {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0},
          settings: {resume: true, model: "", tools: true, minutes: 20, memory: false}};
 
@@ -350,7 +350,7 @@ function noteScore(query, note) {
 }
 function memKey() { return "mtplx.memory." + S.tag; }
 function memSaveLocal() {
-  try { localStorage.setItem(memKey(), JSON.stringify({profile: S.mem.profile, notes: S.mem.notes})); }
+  try { localStorage.setItem(memKey(), JSON.stringify({profile: S.mem.profile, notes: S.mem.notes, history: S.mem.hist || {}})); }
   catch (e) { throw bErr("This browser's storage is full.", "这个浏览器的存储空间已满。"); }
 }
 function memCheck(text, max) {
@@ -368,11 +368,13 @@ async function memLoad() {
       try {
         var v = (await hbFetch("GET", "/api/memory")).data;
         S.mem.profile = v.profile || ""; S.mem.notes = v.notes || []; S.mem.ok = true;
+        S.mem.history = v.history || {}; S.mem.hist = {};      // texts are fetched when a task needs them
       } catch (e) { S.mem.ok = false; S.mem.error = homeErrText(e); }
     }
   } else {
     var l = loadJSON(localStorage, memKey(), {profile: "", notes: []});
     S.mem.profile = l.profile || ""; S.mem.notes = l.notes || []; S.mem.ok = true;
+    S.mem.hist = l.history || {}; S.mem.history = histInfo(S.mem.hist);
   }
   renderMemChip();
   if ($("#settings").open) renderMemory();
@@ -396,9 +398,130 @@ async function memPutNote(title, text) {
   if (!S.home.url) memSaveLocal();
 }
 async function memDeleteNote(slug) {
-  if (S.home.url) await hbFetch("DELETE", "/api/memory/notes/" + encodeURIComponent(slug));
+  if (S.home.url) await hbFetch("DELETE", "/api/memory/notes/" + encodeURIComponent(slug));   // its history too
   S.mem.notes = S.mem.notes.filter(function (n) { return n.slug !== slug; });
-  if (!S.home.url) memSaveLocal();
+  if (!S.home.url) { delete S.mem.hist[slug]; S.mem.history = histInfo(S.mem.hist); memSaveLocal(); }
+}
+
+// A note's history (owner, 2026-12-18: notes are tidied before they fill, and "make sure after tidying the model
+// can still easily find the log"): the lines a tidy took out, word for word, under when they were moved. Never in a
+// chat's memory text; every agent task gets it as memory/<slug>-history.md with a line saying what it is
+// (memHistFiles), and the memory text points to it (histPointer). The home base keeps its own (history_*, the same
+// format); browser-only memory keeps it here (S.mem.hist).
+var HISTORY_MAX = 30000, PROFILE_SLUG = "_profile", HIST_SECTION = "## Moved out on ",
+    MEM_SOFT = 2500, MEM_SOFT_SHARE = 0.4;
+function histRel(slug) { return "memory/" + slug + "-history.md"; }
+function histSections(text) {
+  return ("\n" + String(text || "")).split("\n" + HIST_SECTION).slice(1).map(function (part) {
+    var i = part.indexOf("\n"), head = i < 0 ? part : part.slice(0, i), body = i < 0 ? "" : part.slice(i + 1);
+    return [head.trim(), body.split("\n").filter(function (l) { return l.indexOf("- ") === 0; })];
+  });
+}
+function histTitle(text, slug) {
+  var m = /^# (.+): history\n/.exec(String(text || ""));
+  return m ? m[1] : (slug === PROFILE_SLUG ? "Profile" : slug);
+}
+function histText(slug, title, secs) {
+  secs = secs.filter(function (x) { return x[1].length; });
+  if (!secs.length) return "";
+  var where = slug === PROFILE_SLUG ? "the profile" : 'the note "' + title + '"';
+  return "# " + title + ": history\n\nLines tidied out of " + where + ", word for word, oldest first. They are no longer in it.\n\n" +
+    secs.map(function (x) { return HIST_SECTION + x[0] + "\n" + x[1].join("\n"); }).join("\n\n");
+}
+function histInfo(hist) {
+  var out = {};
+  Object.keys(hist || {}).forEach(function (slug) {
+    var secs = histSections(hist[slug]);
+    if (secs.length) out[slug] = {lines: secs.reduce(function (n, x) { return n + x[1].length; }, 0), last: secs[secs.length - 1][0]};
+  });
+  return out;
+}
+function removedLines(before, after) {
+  var keep = {};
+  String(after || "").split("\n").forEach(function (l) { keep[memNorm(l)] = 1; });
+  return String(before || "").split("\n").map(function (l) { return l.trim(); })
+    .filter(function (l) { return l.indexOf("- ") === 0 && !keep[memNorm(l)]; });
+}
+function stampNow() {
+  var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" +
+         p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function histLocalSet(slug, text) {
+  if (text) S.mem.hist[slug] = text; else delete S.mem.hist[slug];
+  S.mem.history = histInfo(S.mem.hist);
+  memSaveLocal();
+}
+function histLocalAdd(slug, title, lines, when) {
+  lines = lines.map(function (l) { return String(l).replace(/\s+/g, " ").trim(); }).filter(function (l) { return l.indexOf("- ") === 0; });
+  if (!lines.length) return 0;
+  var secs = histSections(S.mem.hist[slug] || "").concat([[when, lines]]), text = histText(slug, title, secs);
+  while (text.length > HISTORY_MAX && secs.length > 1) { secs.shift(); text = histText(slug, title, secs); }
+  while (text.length > HISTORY_MAX && secs[0][1].length > 1) { secs[0][1].shift(); text = histText(slug, title, secs); }
+  histLocalSet(slug, text);
+  return lines.length;
+}
+function histLocalForget(slug, m) {
+  var text = S.mem.hist[slug] || "", secs = histSections(text), n = 0;
+  if (!text || !m) return 0;
+  secs = secs.map(function (x) {
+    return [x[0], x[1].filter(function (l) { var hit = l.toLowerCase().indexOf(m) >= 0; if (hit) n++; return !hit; })];
+  });
+  if (n) histLocalSet(slug, histText(slug, histTitle(text, slug), secs));
+  return n;
+}
+async function memHistText(slug) {
+  if (!S.home.url) return S.mem.hist[slug] || "";
+  if (S.mem.hist[slug] == null) {
+    try { S.mem.hist[slug] = (await hbFetch("GET", "/api/memory/history/" + encodeURIComponent(slug))).data.text || ""; }
+    catch (e) { return ""; }
+  }
+  return S.mem.hist[slug];
+}
+async function memHistDrop(slug, when) {
+  // Undo of a tidy: the note is back as it was, so the lines it moved leave the history
+  if (S.home.url) {
+    await hbFetch("DELETE", "/api/memory/history/" + encodeURIComponent(slug) + "?at=" + encodeURIComponent(when));
+    delete S.mem.hist[slug];
+    return;
+  }
+  var text = S.mem.hist[slug] || "";
+  histLocalSet(slug, histText(slug, histTitle(text, slug), histSections(text).filter(function (x) { return x[0] !== when; })));
+}
+function histPointer(slug) {
+  return L("(Older lines of this " + (slug === PROFILE_SLUG ? "profile" : "note") + " were moved out when it was tidied " +
+           "and are kept word for word in its history, " + histRel(slug) + ": it is in your work folder when you have " +
+           "Tools. Look there before saying something wasn't saved or logged.)",
+           "（这" + (slug === PROFILE_SLUG ? "份个人资料" : "个笔记") + "里较早的内容在整理时被移了出去，原样保存在它的历史记录 " +
+           histRel(slug) + " 里：有工具时它就在你的工作文件夹中。在说某件事没有保存或记录之前，先去那里找。）");
+}
+async function memHistFiles(conv) {
+  // the histories of the profile, of the notes in this chat's memory text and of the notes it saves to, as files
+  // for an agent task, and the line that says what they are (the home base: history_files)
+  var out = {files: [], said: ""};
+  if (!conv.memory || !conv.memory.save || !memoryOn()) return out;
+  if (S.home.url && homeOn()) { try { await memLoad(); } catch (e) {} }
+  if (!S.mem.ok) return out;
+  var info = S.mem.history || {}, titles = {}, seen = {}, said = [];
+  S.mem.notes.forEach(function (n) { titles[n.slug] = n.title; });
+  var slugs = [PROFILE_SLUG].concat((conv.memory.notes || []).map(function (x) { return x.slug; }),
+                                    memChatNotes(conv).map(function (n) { return n.slug; }));
+  for (var i = 0; i < slugs.length; i++) {
+    var slug = slugs[i];
+    if (!slug || seen[slug] || !info[slug]) continue;
+    seen[slug] = 1;
+    var text = await memHistText(slug);
+    if (!text) continue;
+    out.files.push({path: histRel(slug), content: text + "\n"});
+    said.push(histRel(slug) + L(" (older lines of " + (slug === PROFILE_SLUG ? "the profile" : 'the note "' + (titles[slug] || slug) + '"') + ")",
+                                "（" + (slug === PROFILE_SLUG ? "个人资料" : "笔记“" + (titles[slug] || slug) + "”") + "里较早的内容）"));
+  }
+  if (said.length) out.said = L("\n\n[Memory history: " + said.join("; ") + ". They hold the lines moved out of the person's " +
+    "saved memory when it was tidied, word for word and dated. They are copies for reading: changes to them are not " +
+    "kept. Look in them, and in your other files, before saying something wasn't saved or logged.]",
+    "\n\n[记忆历史：" + said.join("；") + "。里面是整理用户保存的记忆时移出来的内容，原样保存并注明了日期。它们只是供阅读的副本：" +
+    "对它们的修改不会保留。在说某件事没有保存或记录之前，先在这些文件和你的其他文件里找一找。]");
+  return out;
 }
 function memSnapshot(query, prefer) {
   // rendered when a chat starts and kept with it, word for word (see the header), so the host can reuse its
@@ -413,10 +536,13 @@ function memSnapshot(query, prefer) {
     .map(function (x) { return x.n; }));
   var profile = (S.mem.profile || "").trim();
   var parts = [];
+  var hist = S.mem.history || {};
   if (profile) parts.push(L("What you remember about the person (their saved profile):\n",
-                            "你记得的关于这个用户的信息（他们保存的个人资料）：\n") + profile);
+                            "你记得的关于这个用户的信息（他们保存的个人资料）：\n") + profile +
+                          (hist[PROFILE_SLUG] ? "\n" + histPointer(PROFILE_SLUG) : ""));
   notes.forEach(function (n) {
-    parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text);
+    parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text +
+               (hist[n.slug] ? "\n" + histPointer(n.slug) : ""));
   });
   var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; don't mention it unless asked.",
                                                    "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
@@ -618,7 +744,11 @@ async function memSaveFact(fact, note, replaces, model) {
   if (x.gone.length) out.replaced = x.gone;
   if (memHas(x.rest, fact)) { if (x.gone.length) await memPutNote(n.title, x.rest); out.already = true; return out; }
   var text = (x.rest ? x.rest + "\n" : "") + "- " + fact;
-  if (text.length <= MEM_NOTE_MAX) { await memPutNote(n.title, text); return out; }
+  if (text.length <= MEM_NOTE_MAX) {
+    await memPutNote(n.title, text);
+    if (text.length > MEM_SOFT) { out.tidying = true; memSoftTidyLocal(n.title, fact, model); }
+    return out;
+  }
   full = {ok: false, full: n.title, size: n.text.trim().length, max: MEM_NOTE_MAX};
   return memTidySave(full, n.title, n.text.trim(), x, fact, model, out, function (t) { return memPutNote(n.title, t); },
                      function () { var m = memFindNote(n.title); return m ? m.text.trim() : ""; });
@@ -630,14 +760,18 @@ async function memSaveFact(fact, note, replaces, model) {
 // back as it was (tidied.before).
 var MEM_TIDY_SHARE = 0.6;
 function memTidyAsk(title, text, fact, budget) {
-  return [{role: "system", content: ("You tidy one of a person's saved memory notes so that a new fact fits. Rewrite the note's lines, shorter. " +
-    "Keep every fact that is still true and lasting: rules, decisions, names, numbers and dates. Where the note " +
-    "has several versions of the same thing (a list or a status saved again and again), keep only the newest " +
-    "(lines are oldest first); drop lines the new fact makes out of date; merge lines that say the same thing; " +
-    "shorten the wording. Never add anything that is not in the note. Don't include the new fact: it is added " +
-    "after your lines. Answer with only the lines, each starting with \"- \", %d characters at most in all.").replace("%d", budget)},
+  // the home base's mem_tidy_ask, word for word (with a fact: a full note making room; without: one getting long)
+  return [{role: "system", content: ("You tidy one of a person's saved memory notes so it stays short. Rewrite the note's lines, shorter. Keep every " +
+    "rule, target, decision, standing instruction and current plan, even one that starts with a date. Day-by-day " +
+    "entries (what happened on one day: meals, trades, readings, check-ins) are kept elsewhere: keep only those " +
+    "from the newest two days, and drop older ones, unless a pattern in them matters, which you keep as one short " +
+    "line. Where the note has several versions of the same thing (a list or a status saved again and again), keep " +
+    "only the newest (lines are oldest first). Merge lines that say the same thing; shorten the wording. Never add " +
+    "anything that is not in the note. Every line you leave out is kept word for word in the note's history, so " +
+    "nothing is lost. Answer with only the lines, each starting with \"- \", %d characters at most in all.").replace("%d", budget) +
+    (fact ? " A new fact is being saved after your lines: drop lines it makes out of date, and don't include it." : "")},
     {role: "user", content: (title === null ? "Their profile" : 'The note "' + title + '"') + " (oldest lines first):\n" +
-      text.trim() + "\n\nThe new fact being saved:\n- " + fact}];
+      text.trim() + (fact ? "\n\nThe new fact being saved:\n- " + fact : "")}];
 }
 function memTidyLines(answer, room) {
   var lines = String(answer || "").replace(/```\w*/g, "").split("\n").map(function (l) { return l.trim(); })
@@ -669,25 +803,56 @@ async function memAskModel(model, messages) {
     throw bErr("the host took too long", "主机花的时间太长");
   } finally { fetch(url, {method: "DELETE", headers: authHeaders()}).catch(function () {}); }
 }
+async function memTidyRun(title, text, fact, limit, model, share) {
+  // a shorter version of `text` from a model on the host (with `fact`: with room for it), or throws
+  var room = limit - (fact ? ("\n- " + fact).length : 0);
+  if (room < 200) throw bErr("the new fact alone nearly fills it", "单是这条新信息就差不多占满了");
+  var m = (model && S.byId[model]) ? model : (modelOf(S.cur) || S.byId[defaultModel()] || {}).id;
+  if (!m) throw bErr("no model to tidy it with", "没有可以用来整理的模型");
+  var budget = Math.max(200, Math.min(room, Math.floor(limit * share) - (fact ? fact.length + 3 : 0))), short = "", why = null;
+  for (var k = 0; k < 2 && !short; k++) {
+    try { short = memTidyLines(await memAskModel(m, memTidyAsk(title, text, fact, k ? Math.max(200, Math.floor(budget / 2)) : budget)), room); }
+    catch (e) { why = e; if (!e.tooLong) throw e; }
+  }
+  if (!short) throw why;
+  if (short.length >= text.trim().length) throw bErr("the tidied version wasn't any shorter", "整理后的版本没有变短");
+  return short;
+}
 async function memTidySave(full, title, cur, x, fact, model, out, write, reread) {
-  var limit = full.max, room = limit - ("\n- " + fact).length;
   try {
-    if (room < 200) throw bErr("the new fact alone nearly fills it", "单是这条新信息就差不多占满了");
-    var m = (model && S.byId[model]) ? model : (modelOf(S.cur) || S.byId[defaultModel()] || {}).id;
-    if (!m) throw bErr("no model to tidy it with", "没有可以用来整理的模型");
-    var budget = Math.max(200, Math.min(room, Math.floor(limit * MEM_TIDY_SHARE) - fact.length - 3)), short = "", why = null;
-    for (var k = 0; k < 2 && !short; k++) {
-      try { short = memTidyLines(await memAskModel(m, memTidyAsk(title, x.rest, fact, k ? Math.max(200, Math.floor(budget / 2)) : budget)), room); }
-      catch (e) { why = e; if (!e.tooLong) throw e; }
-    }
-    if (!short) throw why;
-    if (short.length >= x.rest.length) throw bErr("the tidied version wasn't any shorter", "整理后的版本没有变短");
+    var short = await memTidyRun(title, x.rest, fact, full.max, model, MEM_TIDY_SHARE);
     if (reread() !== cur) throw bErr("it changed while it was being tidied", "整理时它被改动了");
-    var text = short + "\n- " + fact;
+    var text = short + "\n- " + fact, slug = title === null ? PROFILE_SLUG : slugify(title), when = stampNow();
     await write(text);
-    out.tidied = {before: cur, size: cur.length, to: text.length};
+    var moved = histLocalAdd(slug, title === null ? "Profile" : title, removedLines(x.rest, text), when);
+    out.tidied = {before: cur, size: cur.length, to: text.length, moved: moved, at: when, history: histRel(slug)};
     return out;
   } catch (e) { full.tidy_error = homeErrText(e); return full; }
+}
+var TIDYING_LOCAL = {};
+async function memSoftTidyLocal(title, fact, model) {
+  // browser-only memory: after a save left the note past MEM_SOFT, tidied in the background (the home base:
+  // mem_soft_tidy); the fact just saved stays last, word for word; a failure changes nothing
+  var slug = slugify(title);
+  if (TIDYING_LOCAL[slug]) return;
+  TIDYING_LOCAL[slug] = true;
+  try {
+    for (var k = 0; k < 2; k++) {
+      var n = memFindNote(title);
+      if (!n || n.text.length <= MEM_SOFT) return;
+      var cur = n.text, lines = cur.split("\n"),
+          keep = fact && memNorm(lines[lines.length - 1]) === memNorm("- " + fact) ? fact : "";
+      var short = await memTidyRun(n.title, keep ? lines.slice(0, -1).join("\n") : cur, keep, MEM_NOTE_MAX, model, MEM_SOFT_SHARE);
+      var now = memFindNote(title);
+      if (!now || now.text !== cur) continue;
+      var text = short + (keep ? "\n- " + keep : "");
+      await memPutNote(now.title, text);
+      histLocalAdd(now.slug, now.title, removedLines(cur, text), stampNow());
+      renderMemChip();
+      return;
+    }
+  } catch (e) {}
+  finally { delete TIDYING_LOCAL[slug]; }
 }
 async function memForgetFact(match, note) {
   var m = String(match || "").trim().toLowerCase();
@@ -705,12 +870,14 @@ async function memForgetFact(match, note) {
     if (!m) { await memDeleteNote(n.slug); return {removed: 1, deleted: n.title, text: n.text}; }
     var nl = n.text.split("\n"), ngone = nl.filter(function (l) { return l.toLowerCase().indexOf(m) >= 0; });
     if (ngone.length) await memPutNote(n.title, nl.filter(function (l) { return ngone.indexOf(l) < 0; }).join("\n"));
-    return {removed: ngone.length, lines: ngone};
+    var nh = histLocalForget(n.slug, m);       // forgotten means from the history too
+    return nh ? {removed: ngone.length, lines: ngone, history_removed: nh} : {removed: ngone.length, lines: ngone};
   }
   if (!m) return {removed: 0};
   var pl = (S.mem.profile || "").split("\n"), pgone = pl.filter(function (l) { return l.toLowerCase().indexOf(m) >= 0; });
   if (pgone.length) await memSetProfile(pl.filter(function (l) { return pgone.indexOf(l) < 0; }).join("\n"));
-  return {removed: pgone.length, lines: pgone};
+  var ph = histLocalForget(PROFILE_SLUG, m);
+  return ph ? {removed: pgone.length, lines: pgone, history_removed: ph} : {removed: pgone.length, lines: pgone};
 }
 async function memApply(conv, msg) {
   // once, when a reply has finished on this device
@@ -744,6 +911,7 @@ async function memRunOp(o, model) {
         o.done = true; if (r.already) o.already = true;
         if (r.replaced && r.replaced.length) o.replaced = r.replaced;
         if (r.tidied) o.tidied = r.tidied;
+        if (r.tidying) o.tidying = true;
       } else {
         o.full = r.full || "profile";
         if (r.size != null) { o.size = r.size; o.max = r.max; }
@@ -780,6 +948,9 @@ async function memUndo(o) {
     if (now.length === +o.tidied.to && memNorm(nl[nl.length - 1]) === memNorm("- " + o.text)) {
       if (o.note) await memPutNote(tn ? tn.title : o.note, o.tidied.before);
       else await memSetProfile(o.tidied.before);
+      if (o.tidied.at) {
+        try { await memHistDrop(o.note ? (tn ? tn.slug : slugify(o.note)) : PROFILE_SLUG, o.tidied.at); } catch (e) {}
+      }
       return;
     }
   }
@@ -851,10 +1022,12 @@ function memOpsHTML(m) {
           : esc(L("Not saved, " + where + " is full" + how + ": ", "没有保存，" + where + "已满" + how + "：")) + what;
       }
       else if (o.tidied && !o.already) {
+        var mv = +o.tidied.moved || 0;
         line = esc(L("Saved to " + where + " after tidying it to make room (" + (+o.tidied.size).toLocaleString() + " → " +
-                     (+o.tidied.to).toLocaleString() + " characters): ",
+                     (+o.tidied.to).toLocaleString() + " characters" +
+                     (mv ? "; " + mv + " older line" + (mv > 1 ? "s" : "") + " kept in its history" : "") + "): ",
                      "已保存到" + where + "，先自动整理腾出了空间（" + (+o.tidied.size).toLocaleString() + " → " +
-                     (+o.tidied.to).toLocaleString() + " 个字符）：")) + what;
+                     (+o.tidied.to).toLocaleString() + " 个字符" + (mv ? "；" + mv + " 行较早的内容保存在它的历史记录里" : "") + "）：")) + what;
         undo = true;
       }
       else if (o.already && !(o.replaced && o.replaced.length)) line = esc(L("Already in " + where + ": ", "已经在" + where + "里了：")) + what;
@@ -866,6 +1039,10 @@ function memOpsHTML(m) {
         undo = true;
       }
       else { line = esc(L("Saved to " + where + ": ", "已保存到" + where + "：")) + what; undo = true; }
+      if (o.tidying && o.done && !o.undone) {
+        line += esc(L(" It was getting long, so it's being tidied; older lines go to its history.",
+                      " 笔记有点长了，正在自动整理；较早的内容会移到它的历史记录里。"));
+      }
     } else {
       if (!o.done) line = esc(L("Updating memory…", "正在更新记忆…"));
       else if (o.missing) line = esc(L("There is no note called ", "没有名为这个的笔记：")) + what;
@@ -2160,7 +2337,9 @@ function memNote(m) {
       if (!o.done) return "";
       var n = (o.replaced || []).length, td = o.tidied;
       return (o.already ? "already in " : "saved to ") + where + (n ? ", replacing " + n + " older line" + (n === 1 ? "" : "s") : "") +
-        (td ? " after tidying it to make room (" + td.size + " to " + td.to + " characters)" : "");
+        (td ? " after tidying it to make room (" + td.size + " to " + td.to + " characters)" : "") +
+        (o.tidying ? "; the note was long, so it is being tidied" : "") +
+        (td && td.moved ? "; the lines tidied out are in " + (td.history || "its history") : "");
     }
     if (!o.done) return "";
     if (o.deleted) return 'deleted the note "' + o.deleted + '"';
@@ -2217,7 +2396,8 @@ async function runAgent(conv, msg) {
   var files = (user.images || []).map(function (u, k) {
     return {path: "attachments/picture-" + idx + "-" + (k + 1) + ".jpg", content: u.split(",")[1], encoding: "base64"};
   });
-  var body = {task: agentTask(conv, msg, files), model: model.id, session: conv.id, files: files,
+  var mh = await memHistFiles(conv);        // older lines of its memory notes, where the agent looks: its folder
+  var body = {task: agentTask(conv, msg, files) + mh.said, model: model.id, session: conv.id, files: files.concat(mh.files),
               inherit: prev ? [prev.agent.id] : [], max_minutes: +S.settings.minutes || 20};
   var canSched = !!(S.home.url && S.agent.schedules);
   if (canSched && homeOn()) await schedList().catch(function () {});     // its schedules as they are now
@@ -2448,7 +2628,7 @@ async function start(key) {
     if (!S.device) { S.device = uid(); localStorage.setItem("mtplx.chat.device", S.device); }
   } catch (e) { S.device = S.device || uid(); }
   S.cur = S.convs.slice().sort(function (a, b) { return convTime(b) - convTime(a); })[0] || null;
-  S.mem = {profile: "", notes: [], ok: false, error: ""};
+  S.mem = {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}};
   S.home = {url: cleanHomeUrl(loadJSON(localStorage, homeKey(), "")), ok: false, error: "", pushed: {},
             timer: 0, syncing: false, lastSync: 0};
   $("#signin").hidden = true; $("#app").hidden = false;
@@ -2500,7 +2680,7 @@ function signOut(en, zh) {
   } catch (e) {}
   S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null; S.me = null;
   KR.list = []; KR.known = null; krBadge(0);
-  S.mem = {profile: "", notes: [], ok: false, error: ""};
+  S.mem = {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}};
   S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   showSignin(en || "", zh || "");
 }
