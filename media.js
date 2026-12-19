@@ -114,8 +114,9 @@ var TOOLS = {
       ["Your key needs restricted access.", "你的密钥需要有受限权限。"]
     ],
     variants: [
-      { v: "image", label: ["Image Workflows", "图像工作流"], lease: 32, sec: 120, note: ["Sets aside 32 GB and keeps it between jobs, but gives it back within seconds when a chat starts or anything else is waiting. Measured here: Qwen turbo about 30 s, Qwen quality 1.5–2 min, Krea 2–3 min, Fibo about 6 min.", "预留 32 GB，任务之间会保留，但只要有聊天开始或有其他任务在等，几秒内就会释放。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档 1.5–2 分钟，Krea 2–3 分钟，Fibo 约 6 分钟。"] },
-      { v: "video", label: ["Video Workflows", "视频工作流"], lease: 64, sec: 1800, note: ["Sets aside 64 GB. Not timed on this host yet; the wait below assumes about half an hour.", "预留 64 GB。还没在本机实测过耗时；下面的等待时间按半小时左右估算。"] }
+      { v: "image", label: ["Qwen Image", "Qwen 图像"], lease: 54, sec: 60, note: ["Sets aside 54 GB, what Qwen Image 2.1 was measured to use here. Other image workflows set aside 32–46 GB, and MiniMax H3 the whole 100 GB. It keeps the memory between jobs; when a chat needs it, it hands it back once the picture in progress is done. Measured here: Qwen turbo about 30 s, Qwen quality about 1 min, Krea 2–3 min, Fibo 4–6 min.", "预留 54 GB，即本机实测 Qwen Image 2.1 的用量。其他图像工作流预留 32–46 GB，MiniMax H3 占满全部 100 GB。任务之间会保留内存；聊天需要时，等手上这张图做完就让出来。本机实测：Qwen turbo 约 30 秒，Qwen 高质量档约 1 分钟，Krea 2–3 分钟，Fibo 4–6 分钟。"] },
+      { v: "audio", label: ["Audio Workflows", "音频工作流"], lease: 16, sec: 10, note: ["Sets aside 16 GB, little enough that a chat model can usually stay loaded beside it. A sound effect takes about 2 seconds, a piece of music about 7.", "预留 16 GB，通常聊天模型可以同时留在内存里。一个音效约 2 秒，一段音乐约 7 秒。"] },
+      { v: "video", label: ["Video Workflows", "视频工作流"], lease: 85, sec: 1800, note: ["Sets aside 85 GB (LTX 2.5; MiniMax H3 video the whole 100 GB), so chat models stop while it runs. A chat that needs the memory waits for the video in progress: ComfyUI can't stop one part-way without losing it. Not timed on this host with the files it runs; the wait below assumes about half an hour.", "预留 85 GB（LTX 2.5；MiniMax H3 视频占满全部 100 GB），运行时聊天模型会停下。需要内存的聊天要等手上这段视频做完：ComfyUI 没法中途停下而不丢掉进度。还没用本机实际运行的文件计过时；下面的等待时间按半小时左右估算。"] }
     ]
   },
   studio: {
@@ -544,8 +545,8 @@ var FLOWS = {
   comfy: {
     label: ["ComfyUI", "ComfyUI"],
     hh: ["Inside ComfyUI", "ComfyUI 内部"],
-    hs: ["One graph of nodes, run by PyTorch on the Mac’s GPU. The job sets aside 32 GB (video 64 GB) and hands it back within seconds when a chat needs it. The tags are the ComfyUI nodes.",
-         "一张由节点组成的图，由 PyTorch 在 Mac 的 GPU 上运行。任务预留 32 GB（视频 64 GB），聊天需要时几秒内就会归还。标签是 ComfyUI 的节点名。"],
+    hs: ["One graph of nodes, run by PyTorch on the Mac’s GPU. The job sets aside what its workflow needs (16–100 GB) and hands it back when a chat needs it, once the job in progress is done. The tags are the ComfyUI nodes.",
+         "一张由节点组成的图，由 PyTorch 在 Mac 的 GPU 上运行。任务按工作流预留内存（16–100 GB），聊天需要时，等手上的任务做完就归还。标签是 ComfyUI 的节点名。"],
     flows: [
       { v: "image", label: ["Make an Image", "生成图像"],
         give: [{ t: ["Your prompt", "你的提示词"], s: ["plus size, steps and a seed", "以及尺寸、步数和种子"] }],
@@ -608,8 +609,8 @@ var FLOWS = {
           { n: [{ t: ["Decoders", "解码器"], s: ["frames and sound", "画面和声音"], p: ["VAEDecodeTiled", "LTXVAudioVAEDecode"] }] }
         ],
         get: [{ t: ["A video", "一段视频"], s: ["MP4 with sound", "带声音的 MP4"] }],
-        sum: ["The heaviest workflow: it sets aside 64 GB, so chat models may have to make room. Text to video works the same way, without the picture.",
-              "最重的工作流：预留 64 GB，聊天模型可能需要让出内存。文字生成视频也是同样的流程，只是没有图片。"],
+        sum: ["A heavy workflow: it sets aside 85 GB, so chat models stop while it runs. Text to video works the same way, without the picture.",
+              "很重的工作流：预留 85 GB，运行时聊天模型会停下。文字生成视频也是同样的流程，只是没有图片。"],
         ask: ["With ComfyUI, animate keyframe.png: the camera slowly pushes in as waves roll in.", "用 ComfyUI 让 keyframe.png 动起来：镜头缓缓推近，海浪涌来。"] },
       { v: "sfx", label: ["Sound Effect", "音效"],
         give: [{ t: ["A description", "一段描述"], s: ["what it sounds like, and how long", "听起来什么样，多长"] }],
@@ -903,7 +904,7 @@ function initPipes(root) {
 var JOBSTEPS = [
   [["Agent Calls a Tool", "智能体调用工具"], ["You ask in plain words, like “draw a lighthouse at dusk”. Your agent picks the tool that fits and calls it with a size, a model and a seed. Your key is checked here: restricted tools need a key with access.", "你用日常语言提要求，比如“画一座黄昏时的灯塔”。智能体选出合适的工具，带上尺寸、模型和种子去调用。密钥在这一步检查：受限工具需要已开通的密钥。"]],
   [["Job Joins the Line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs can't block everyone. Per person: 8 image, 8 3D, 2 video, 1 ComfyUI and 8 Studio jobs at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 8 个图像、8 个 3D、2 个视频、1 个 ComfyUI 和 8 个 Studio 任务。"]],
-  [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 32 GB, Studio 5–30 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 32 GB，Studio 5–30 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
+  [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (an H3 image about 52 GB, Qwen 11 GB, ComfyUI 16–100 GB by workflow, Studio 5–30 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（H3 图像约 52 GB，Qwen 11 GB，ComfyUI 按工作流 16–100 GB，Studio 5–30 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
   [["The Mac Generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: an image 15–35 seconds, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片 15–35 秒，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
   [["File Lands on Your Computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];

@@ -47,7 +47,7 @@ var BUDGET = 100;
 var JOBS = {
   image: { name: ["Image Job", "图像任务"], short: ["Image", "图像"], gb: 52, ms: 4000 },
   "3d":  { name: ["3D Job", "3D 任务"],    short: ["3D", "3D"],    gb: 34, ms: 6000 },
-  comfy: { name: ["ComfyUI Job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 32, ms: 5000 },
+  comfy: { name: ["ComfyUI Job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 54, ms: 5000 },   // Qwen Image 2.1, the most used; 16–100 GB by workflow
   studio: { name: ["Studio Job", "Studio 任务"], short: ["Studio", "Studio"], gb: 12, ms: 2500 },   // 5–30 GB per step; 12 = a sound or a transcript
   video: { name: ["Video Job", "视频任务"], short: ["Video", "视频"], gb: 92, ms: 9000 }
 };
