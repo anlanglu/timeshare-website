@@ -51,7 +51,15 @@
              fetch handler) shows what the home base sends, and a tap opens the result's
              chat (#chat=<id>). chat.webmanifest lets iPhones add the page to the Home
              Screen, the only place Safari allows it.
-   Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
+   Voice     For keys with Studio access (GET /studio/v1/voice): a microphone in the message field
+            (dictation: the recording goes to the host's speech-to-text, the words land in the box,
+            never sent by themselves) and Read Aloud under each reply (the text in pieces of about
+            a sentence or three, each spoken by the host's speech model, played as it arrives;
+            "Read Replies Aloud" in Settings reads each new reply). The host answers in the same
+            request and keeps nothing. One voice for every reply: Settings' description is spoken
+            once (voice design) and that sample is the reference each piece is read with
+            (localStorage mtplx.chat.voice).
+  Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
              going" on (the default) each reply is a resumable chat (x-mtplx-resume): if the
              connection drops or a phone sleeps, the page retries with the same resume key
              and the host replays the whole reply instead of generating it again. Leaving
@@ -172,7 +180,7 @@ var S = {key: "", tag: "", hash: "", models: [], byId: {}, convs: [], cur: null,
          loaded: {}, agent: {agent: false}, blobs: {}, watching: {}, signinErr: null, device: "", oc: null, ocDetails: {}, ocForm: {},
          mem: {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}},
          home: {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0},
-         settings: {resume: true, model: "", tools: true, minutes: 20, memory: false}};
+         settings: {resume: true, model: "", tools: true, minutes: 20, memory: false, voiceAuto: false, voiceDesc: ""}};
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -1861,6 +1869,8 @@ function msgHTML(m) {
     if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
     h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">' + esc(L("Copy", "复制")) + "</button>" : "") +
+      (m.content && V.ok ? '<button type="button" class="linkish speak-msg" aria-pressed="' + (reading(m) ? "true" : "false") + '">' +
+        esc(reading(m) ? L("Stop Reading", "停止朗读") : L("Read Aloud", "朗读")) + "</button>" : "") +
       (m.kind === "agent" && m.status === "interrupted" && m.agent && m.agent.id && !m.desk ?
         '<button type="button" class="linkish check-msg">' + esc(L("Check Result", "查看结果")) + "</button>" : "") +
       (isLast(m) && !m.desk && !isEverything(S.cur) ? '<button type="button" class="linkish retry-msg">' +
@@ -1979,6 +1989,7 @@ function newConv() {
 }
 function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
+  if (V.read && V.read.conv !== S.cur) voiceStop();
   closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur);
 }
 function deleteConv(id) {
@@ -2224,6 +2235,9 @@ function endReply(conv, msg, status, error) {
     memApply(conv, msg).catch(function () {});
     schedPropose(conv, msg);
     setTimeout(function () { maybeCompact(conv); }, 0);
+    // "Read Replies Aloud": only a reply sent from this page (Send unlocked the sound) in the open chat
+    if (conv === S.cur && V.ok && S.settings.voiceAuto && V.unlocked && msg.content &&
+        document.visibilityState === "visible" && !V.rec) readAloud(conv, msg);
   }
 }
 
@@ -2597,6 +2611,339 @@ function renderPreviews() {
   }).join("");
 }
 
+// ---------------------------------------------------------------- voice: dictation and Read Aloud
+
+// Owner, 2026-12-18: "now that we have studio, can we actually enable speech to text and text to speech
+// on the website chat?" Studio (mtplx-studio.py) answers /v1/voice/transcribe and /v1/voice/speak in the
+// same request, on its own lane (not behind music or video jobs), with router leases that don't wait for
+// chats (they are part of one), and keeps nothing. Measured on the host: a 4 s recording is text in ~1 s;
+// a piece of ~150-350 characters is speech in ~2.2 s, so the first piece is kept short and the next one
+// is fetched while one plays.
+var STUDIO = HOST + "/studio";
+var VOICE_NAME = "mtplx.chat.voice";
+var VOICE_DEFAULT = "A clear, warm, friendly voice at a natural pace.";
+var MIC_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/>' +
+  '<path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+var V = {ok: false, info: null, rec: null, recState: "", recCancel: false, t0: 0, timer: 0,
+         read: null, audio: null, unlocked: false, refP: null, refFor: ""};
+
+async function loadVoice() {
+  try {
+    var r = await fetch(STUDIO + "/v1/voice", {headers: authHeaders()});
+    var was = V.ok;
+    V.info = r.ok ? await r.json() : null;
+    V.ok = !!(V.info && V.info.voice);
+    renderVoice();
+    if (V.ok !== was && S.cur && !isOC(S.cur)) renderLog(true);   // Read Aloud under the replies
+  } catch (e) {}
+}
+function canRecord() { return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+function renderVoice() {
+  $("#mic").hidden = !(V.ok && canRecord());
+  $("#voice-set").hidden = !V.ok;
+  renderRec();
+}
+function reading(m) { return !!(V.read && V.read.id === m.id); }
+async function voiceWhyResp(r) {
+  var t = await errText(r);
+  if (r.status === 403) return L("your key may not use Studio", "你的密钥不能使用 Studio");
+  if (r.status === 429 || r.status === 503) return t || L("the host is busy; try again in a moment", "主机正忙，请稍后再试");
+  return t || L("the host answered " + r.status, "主机返回了 " + r.status);
+}
+function voiceWhy(e) {
+  if (e instanceof TypeError) return L("couldn't reach the host", "无法连接主机");
+  return (e && e.message) || L("something went wrong", "出了点问题");
+}
+
+// -- dictation: tap the microphone, talk, tap again; the words go into the message box
+function recMime() {
+  var c = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
+  for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
+  return "";
+}
+function recClock(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function renderRec() {
+  var mic = $("#mic"), bar = $("#rec-bar"), st = V.recState;
+  mic.classList.toggle("rec", st === "rec");
+  mic.classList.toggle("wait", st === "sending");
+  mic.disabled = st === "sending";
+  mic.innerHTML = st === "rec" ? STOP_SVG : MIC_SVG;
+  var lab = st === "rec" ? L("Finish Dictating", "结束口述") : st === "sending" ? L("Writing it down", "正在转成文字") : L("Dictate", "口述");
+  mic.setAttribute("aria-label", lab); mic.title = lab;
+  bar.hidden = !st;
+  bar.classList.toggle("sending", st === "sending");
+  bar.querySelector(".rec-text").textContent = st === "rec"
+    ? L("Listening ", "正在听 ") + recClock((Date.now() - V.t0) / 1000)
+    : L("Writing it down…", "正在转成文字…");
+  bar.querySelector(".rec-cancel").hidden = st !== "rec";
+}
+async function recStart() {
+  if (V.rec || V.recState) return;
+  voiceStop();
+  var stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+  } catch (e) {
+    return toast(e && (e.name === "NotAllowedError" || e.name === "SecurityError")
+      ? L("The page may not use the microphone. Allow it in your browser's settings for this site.", "页面没有使用麦克风的权限。请在浏览器的网站设置里允许。")
+      : L("No microphone was found.", "没有找到麦克风。"));
+  }
+  var mime = recMime(), rec, parts = [];
+  try { rec = new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 32000} : undefined); }
+  catch (e) {
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    return toast(L("This browser can't record sound.", "这个浏览器无法录音。"));
+  }
+  rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) parts.push(ev.data); };
+  rec.onstop = function () {
+    stream.getTracks().forEach(function (t) { t.stop(); });     // the browser's microphone light goes off
+    clearInterval(V.timer);
+    var cancelled = V.recCancel;
+    V.rec = null;
+    if (cancelled || !parts.length || !S.key) { V.recState = ""; renderRec(); return; }
+    transcribe(new Blob(parts, {type: rec.mimeType || mime || "audio/webm"}));
+  };
+  V.rec = rec; V.recCancel = false; V.recState = "rec"; V.t0 = Date.now();
+  rec.start(1000);
+  var most = (V.info && V.info.max_record_s) || 300;
+  V.timer = setInterval(function () {
+    renderRec();
+    if ((Date.now() - V.t0) / 1000 >= most - 1) recStop();   // the host transcribes 5 minutes at most
+  }, 500);
+  renderRec();
+}
+function recStop(cancel) {
+  if (!V.rec) return;
+  V.recCancel = !!cancel;
+  try { V.rec.stop(); } catch (e) { V.rec = null; V.recState = ""; clearInterval(V.timer); renderRec(); }
+}
+async function transcribe(blob) {
+  V.recState = "sending"; renderRec();
+  try {
+    if (blob.size > ((V.info && V.info.max_bytes) || 10485760)) throw bErr("the recording is too long", "录音太长了");
+    var r = await fetch(STUDIO + "/v1/voice/transcribe", {method: "POST", body: blob,
+      headers: authHeaders({"Content-Type": blob.type || "audio/webm"})});
+    if (!r.ok) throw new Error(await voiceWhyResp(r));
+    var text = ((await r.json()).text || "").trim();
+    if (text) insertText(text);
+    else toast(L("Didn't catch any words. Try again a little closer to the microphone.", "没有听到说话内容。请靠近麦克风再试一次。"));
+  } catch (e) {
+    toast(L("Not written down: ", "没有转成文字：") + voiceWhy(e));
+  } finally { V.recState = ""; renderRec(); }
+}
+var CJK = /[⺀-鿿가-힯豈-﫿＀-￯]/;
+function insertText(text) {
+  // at the cursor (a text box keeps its selection when it loses focus; a value set by the page puts it at
+  // the end), replacing any selected words
+  var t = $("#input"), v = t.value, a = t.selectionStart, b = t.selectionEnd;
+  if (typeof a !== "number" || typeof b !== "number" || a > v.length) a = b = v.length;
+  var before = v.slice(0, a), after = v.slice(b);
+  var gapL = before && !/\s$/.test(before) && !(CJK.test(before.slice(-1)) && CJK.test(text[0])) ? " " : "";
+  var gapR = after && !/^\s/.test(after) && !(CJK.test(after[0]) && CJK.test(text.slice(-1))) ? " " : "";
+  t.value = before + gapL + text + gapR + after;
+  var at = (before + gapL + text).length;
+  t.setSelectionRange(at, at);
+  t.dispatchEvent(new Event("input"));                 // autosize, and OpenCode's Send/Stop button
+  if (window.matchMedia && matchMedia("(pointer: fine)").matches) t.focus();   // phones: no keyboard popping up
+}
+$("#mic").addEventListener("click", function () { if (V.recState === "rec") recStop(); else recStart(); });
+$("#rec-bar").addEventListener("click", function (e) { if (e.target.closest(".rec-cancel")) recStop(true); });
+
+// -- Read Aloud: the reply in pieces, each spoken on the host and played as it arrives
+function speechText(s) {
+  // what a listener needs: no tags, code, link addresses or Markdown marks
+  return memStrip(s || "")
+    .replace(/```[\s\S]*?(```|$)/g, "\n" + L("(Code left out.)", "（代码略）") + "\n")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/[^\s)]+/g, L("(link)", "（链接）"))
+    .replace(/<[^>]+>/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\|?[\s:|-]*-{3,}[\s:|-]*$/gm, "")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/(\*\*|__|~~)(\S[\s\S]*?)\1/g, "$2")
+    .replace(/\*(\S[^*\n]*?)\*/g, "$1")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+function speechPieces(text) {
+  // sentences (Chinese and Japanese ones too), packed into pieces: a short first one so the voice starts
+  // soon, then up to 350 characters (the host takes 600)
+  var sents = [], cur = "";
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    cur += ch;
+    if (/[。！？!?\n]/.test(ch) || (/[.;:]/.test(ch) && /\s/.test(text[i + 1] || " "))) {
+      if (cur.trim()) sents.push(cur.trim());
+      cur = "";
+    }
+  }
+  if (cur.trim()) sents.push(cur.trim());
+  var parts = [];
+  sents.forEach(function (x) {
+    while (x.length > 350) {
+      var cut = Math.max(x.lastIndexOf(", ", 340), x.lastIndexOf("，", 340), x.lastIndexOf("、", 340));
+      if (cut < 80) cut = x.lastIndexOf(" ", 340);
+      if (cut < 80) cut = 340;
+      parts.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim();
+    }
+    if (x) parts.push(x);
+  });
+  var out = [], buf = "";
+  parts.forEach(function (x) {
+    if (!/[\p{L}\p{N}]/u.test(x)) return;                      // nothing to say
+    var most = out.length ? 350 : 160;
+    if (buf && (buf + " " + x).length > most) { out.push(buf); buf = x; }
+    else buf = buf ? buf + (CJK.test(buf.slice(-1)) ? "" : " ") + x : x;
+  });
+  if (buf) out.push(buf);
+  return out;
+}
+function silentWav() {
+  // 0.05 s of silence: played inside a tap so the page may play sound later (Safari, Chrome)
+  var n = 400, b = new Uint8Array(44 + n), d = new DataView(b.buffer), w = function (o, t) {
+    for (var i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  w(0, "RIFF"); d.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true);
+  d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true);
+  d.setUint16(34, 8, true); w(36, "data"); d.setUint32(40, n, true); b.fill(128, 44);
+  return "data:audio/wav;base64," + btoa(String.fromCharCode.apply(null, b));
+}
+function unlockAudio() {
+  // must run inside the tap: one audio element, started once by a person, may play later on its own
+  if (!V.audio) { V.audio = new Audio(); V.audio.preload = "auto"; }
+  if (V.unlocked) return;
+  V.unlocked = true;
+  V.audio.src = silentWav();
+  var p = V.audio.play();
+  if (p && p.catch) p.catch(function () { V.unlocked = false; });
+}
+function playUrl(url, signal) {
+  return new Promise(function (resolve, reject) {
+    var a = V.audio, settled = false;
+    function done(err) {
+      if (settled) return;
+      settled = true; a.onended = a.onerror = null; signal.removeEventListener("abort", onAbort);
+      if (err) reject(err); else resolve();
+    }
+    function onAbort() { try { a.pause(); } catch (e) {} done(); }
+    signal.addEventListener("abort", onAbort);
+    a.onended = function () { done(); };
+    a.onerror = function () { done(bErr("the browser couldn't play the sound", "浏览器无法播放这段声音")); };
+    a.src = url;
+    var p = a.play();
+    if (p && p.catch) p.catch(function (e) {
+      done(e && e.name === "NotAllowedError" ? bErr("tap Read Aloud to start it", "请点“朗读”开始") : e);
+    });
+  });
+}
+function voiceDesc() { return (S.settings.voiceDesc || "").trim() || VOICE_DEFAULT; }
+function blobToDataUrl(b) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function () { resolve(fr.result); };
+    fr.onerror = function () { reject(fr.error); };
+    fr.readAsDataURL(b);
+  });
+}
+async function speakReq(body, signal) {
+  for (var tries = 0; ; tries++) {
+    var r = await fetch(STUDIO + "/v1/voice/speak", {method: "POST", signal: signal,
+      headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)});
+    if (r.ok) return r.blob();
+    if (tries < 2 && (r.status === 429 || r.status === 503)) {     // busy: once or twice more
+      await sleepOr(1500 * (tries + 1), signal);
+      if (signal && signal.aborted) throw new DOMException("stopped", "AbortError");
+      continue;
+    }
+    throw new Error(await voiceWhyResp(r));
+  }
+}
+function voiceRef() {
+  // the voice every piece is read in: the description spoken once by the voice-design model, kept in
+  // this browser with the words it says (the speech model needs both to read in that voice)
+  var desc = voiceDesc();
+  if (V.refP && V.refFor === desc) return V.refP;
+  var saved = loadJSON(localStorage, VOICE_NAME, null);
+  if (saved && saved.desc === desc && saved.data && saved.text) { V.refFor = desc; return (V.refP = Promise.resolve(saved)); }
+  var text = L("Hello. This is the voice I'll use to read your replies.", "你好。我会用这个声音为你朗读回复。");
+  V.refFor = desc;
+  V.refP = speakReq({text: text, voice: desc}).then(blobToDataUrl).then(function (data) {
+    var ref = {desc: desc, text: text, data: data, at: Date.now()};
+    try { localStorage.setItem(VOICE_NAME, JSON.stringify(ref)); } catch (e) {}
+    return ref;
+  });
+  V.refP.catch(function () { if (V.refFor === desc) { V.refP = null; V.refFor = ""; } });
+  return V.refP;
+}
+function paintRead(R) {
+  var m = R && R.conv === S.cur && S.cur && S.cur.messages.find(function (x) { return x.id === R.id; });
+  if (m) paint(m);
+}
+function voiceStop() {
+  var R = V.read;
+  if (!R) return;
+  V.read = null;
+  R.ctrl.abort();
+  if (V.audio) try { V.audio.pause(); } catch (e) {}
+  paintRead(R);
+}
+function readAloud(conv, m) {
+  voiceStop();
+  unlockAudio();                                  // first, while this is still the tap
+  var pieces = speechPieces(speechText(m.content));
+  if (!pieces.length) return toast(L("Nothing to read aloud in this reply.", "这条回复里没有可以朗读的内容。"));
+  var ctrl = new AbortController(), R = {id: m.id, conv: conv, ctrl: ctrl, got: []};
+  V.read = R;
+  paintRead(R);
+  function piece(i) {
+    if (i >= pieces.length || R.got[i]) return R.got[i];
+    R.got[i] = voiceRef().then(function (ref) {
+      return speakReq({text: pieces[i], ref: ref.data, ref_text: ref.text}, ctrl.signal);
+    }).then(function (b) { return URL.createObjectURL(b); });
+    R.got[i].catch(function () {});               // handled where it is awaited
+    return R.got[i];
+  }
+  (async function () {
+    try {
+      for (var i = 0; i < pieces.length; i++) {
+        var url = await piece(i);
+        piece(i + 1);                             // the next one is made while this one plays
+        if (V.read !== R) return;
+        await playUrl(url, ctrl.signal);
+        if (V.read !== R) return;
+      }
+    } catch (e) {
+      if (V.read === R && !ctrl.signal.aborted) toast(L("Couldn't read it aloud: ", "无法朗读：") + voiceWhy(e));
+    } finally {
+      if (V.read === R) { V.read = null; paintRead(R); }
+      R.got.forEach(function (p) { if (p) p.then(function (u) { URL.revokeObjectURL(u); }, function () {}); });
+    }
+  })();
+}
+$("#voice-auto").addEventListener("change", function () {
+  S.settings.voiceAuto = this.checked; saveSettings();
+  if (this.checked) unlockAudio();
+});
+$("#voice-try").addEventListener("click", function () {
+  // hear the voice: the sample itself (made now if the description changed)
+  var btn = this, label = L("Hear This Voice", "试听这个声音");
+  S.settings.voiceDesc = $("#voice-desc").value.trim().slice(0, 300); saveSettings();
+  voiceStop();
+  unlockAudio();
+  btn.disabled = true; btn.textContent = L("Making the voice…", "正在生成声音…");
+  var ctrl = new AbortController();
+  voiceRef().then(function (ref) {
+    btn.textContent = L("Playing…", "正在播放…");
+    return playUrl(ref.data, ctrl.signal);
+  }).catch(function (e) {
+    toast(L("Couldn't make the voice: ", "无法生成声音：") + voiceWhy(e));
+  }).then(function () { btn.disabled = false; btn.textContent = label; });
+});
+
 // ---------------------------------------------------------------- sign-in and layout
 
 function showSignin(en, zh) {
@@ -2615,13 +2962,14 @@ async function start(key) {
   S.key = key; S.signinErr = null;
   await loadModels();
   await loadAgentInfo();
+  loadVoice();                           // the microphone and Read Aloud, if the key may use Studio
   S.hash = await sha256hex(key);
   // the home base's own code: not S.hash, which the host stores for every key
   S.homeToken = await sha256hex("mtplx-home:" + key);
   S.tag = S.hash.slice(0, 16);
   await keyWhoami();                     // also moves this device's data across after a replaced key
   S.convs = loadJSON(localStorage, convKey(), []);
-  S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false},
+  S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false, voiceAuto: false, voiceDesc: ""},
                              loadJSON(localStorage, SETTINGS_NAME, {}));
   try {
     S.device = localStorage.getItem("mtplx.chat.device") || "";
@@ -2672,6 +3020,7 @@ function resumeAgent() {
 }
 function signOut(en, zh) {
   if (S.busy) stop();
+  voiceStop(); recStop(true); V.ok = false; renderVoice();
   clearTimeout(S.home.timer);
   // forget the stored key only if it is this tab's: another tab may have saved a new one (Replace my key)
   try {
@@ -2740,7 +3089,11 @@ $("#signin-form").addEventListener("submit", async function (ev) {
   }
 });
 
-$("#composer").addEventListener("submit", function (ev) { ev.preventDefault(); send(); });
+$("#composer").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  if (V.ok && S.settings.voiceAuto) unlockAudio();
+  send();
+});
 $("#input").addEventListener("input", autosize);
 $("#input").addEventListener("keydown", function (ev) {
   var touch = window.matchMedia("(pointer: coarse)").matches;
@@ -2864,6 +3217,9 @@ $("#msgs").addEventListener("click", function (ev) {
   } else if (t.closest(".check-msg")) {
     var cm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     if (cm && !S.busy) pollAgent(S.cur, cm);
+  } else if (t.closest(".speak-msg")) {
+    var vm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    if (vm) { if (reading(vm)) voiceStop(); else readAloud(S.cur, vm); }
   } else if (t.closest(".copy-msg") || t.closest(".retry-msg")) {
     var id = t.closest(".msg").dataset.id;
     var m = S.cur && S.cur.messages.find(function (x) { return x.id === id; });
@@ -5270,6 +5626,9 @@ $("#open-settings").addEventListener("click", function () {
     : L("Start a chat first.", "请先开始一个对话。");
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
+  $("#voice-auto").checked = !!S.settings.voiceAuto;
+  $("#voice-desc").value = S.settings.voiceDesc || "";
+  renderVoice();
   fillDefaultModel();
   openSheet($("#settings"));
   // renderHome above ran before the dialog was open, so it skipped these
@@ -5280,7 +5639,9 @@ $("#settings").addEventListener("close", function () {
     S.cur.system = $("#system").value; S.cur.updated = Date.now(); saveConvs();
   }
   S.settings.resume = $("#resume").checked;
-  S.settings.minutes = +$("#minutes").value || 20; saveSettings();
+  S.settings.minutes = +$("#minutes").value || 20;
+  S.settings.voiceAuto = $("#voice-auto").checked;
+  S.settings.voiceDesc = $("#voice-desc").value.trim().slice(0, 300); saveSettings();
 });
 $("#delete-all").addEventListener("click", function () {
   if (!confirm(homeOn() ? L("Delete every chat for this key, in this browser and on your home base?",
@@ -5316,7 +5677,7 @@ MtplxI18n.onChange(function () {
   var abtn = $("#conn-add-btn");
   if (abtn.disabled) abtn.textContent = L("Checking…", "正在检查…");
   if (!S.key) return;
-  renderList(); renderModels(); setBusyUI();
+  renderList(); renderModels(); setBusyUI(); renderRec();
   renderLog(true);
   if ($("#settings").open) {
     $("#system").placeholder = S.cur

@@ -7,7 +7,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' https://mtplx-host.taild96075.ts.net https://*.ts.net; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title data-en="Chat · Lucky &amp; Sourdough" data-zh="聊天 · Lucky 与 Sourdough">Chat · Lucky &amp; Sourdough</title>
 <!--
   Chat with the host's models in the browser. Logic: chat.js (read its header for how
@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261218a">
-<link rel="stylesheet" href="chat.css?v=20261214b">
+<link rel="stylesheet" href="chat.css?v=20261218a">
 <script src="i18n.js?v=20261214c"></script>
 </head>
 <body class="chat-page">
@@ -132,6 +132,8 @@
       <div id="approve-bar" class="approve-box approve-bar" hidden></div>
       <div id="oc-perm" class="approve-box approve-bar oc-perm" role="alert" hidden></div>
       <div id="previews" class="previews" hidden></div>
+      <div id="rec-bar" class="rec-bar" role="status" hidden><span class="rec-dot" aria-hidden="true"></span><span class="rec-text"></span>
+        <button type="button" class="linkish small rec-cancel" data-en="Cancel" data-zh="取消">Cancel</button></div>
       <div class="row">
         <div class="tool-row">
           <button type="button" id="attach" class="icon-btn" aria-label="Attach a picture" title="Attach a picture"
@@ -146,6 +148,7 @@
         <div class="field">
           <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" aria-label="Message"
                     data-en-ph="Message" data-zh-ph="发消息" data-en-aria="Message" data-zh-aria="消息"></textarea>
+          <button type="button" id="mic" class="mic" hidden aria-label="Dictate" title="Dictate"></button>
           <button type="submit" id="send" class="send" aria-label="Send" title="Send"></button>
         </div>
       </div>
@@ -231,6 +234,16 @@
       </select></div>
     </div>
     <p class="note"><span data-lang="en">The host finishes a reply if you leave or lose the connection.</span><span data-lang="zh">你离开或断线时，主机会把回复写完。</span><span class="info" data-en-tip="Privacy|It&#x27;s locked to your key and deleted 15 minutes after it reaches you." data-zh-tip="隐私|回复用你的密钥加密，送达 15 分钟后删除。"></span></p>
+    <div id="voice-set" hidden>
+    <label for="voice-desc"><span data-lang="en">Voice for Read Aloud</span><span data-lang="zh">朗读用的声音</span> <span class="muted" data-lang="en">(describe it)</span><span class="muted" data-lang="zh">（用文字描述）</span></label>
+    <div class="group"><textarea id="voice-desc" rows="2" maxlength="300" placeholder="A clear, warm, friendly voice at a natural pace."
+              data-en-ph="A clear, warm, friendly voice at a natural pace." data-zh-ph="例如：清晰、温暖、友好的声音，语速自然。"></textarea></div>
+    <div class="group">
+      <label class="check toggle"><input type="checkbox" id="voice-auto"><span data-lang="en">Read Replies Aloud</span><span data-lang="zh">自动朗读回复</span></label>
+      <button type="button" id="voice-try" class="row-btn" data-en="Hear This Voice" data-zh="试听这个声音">Hear This Voice</button>
+    </div>
+    <p class="note"><span data-lang="en">Tap the microphone to dictate. Read Aloud is under each reply.</span><span data-lang="zh">点麦克风可以口述。每条回复下面都有“朗读”。</span><span class="info" data-en-tip="Privacy|Your recording, or the text being read, goes to the host's speech models and is deleted as soon as the answer comes back. The voice sample is kept in this browser." data-zh-tip="隐私|你的录音或要朗读的文字会发给主机上的语音模型，结果一返回就删除。声音样本保存在这个浏览器里。"></span></p>
+    </div>
     <div class="group"><button type="button" id="delete-all" class="row-btn danger" data-en="Delete All Chats" data-zh="删除全部对话">Delete All Chats</button></div>
     </section>
     <section class="tab-panel" data-panel="memory" role="tabpanel">
@@ -434,6 +447,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261218e"></script>
+<script src="chat.js?v=20261218f"></script>
 </body>
 </html>

@@ -346,6 +346,23 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
   display: grid; place-items: center; background: var(--accent-fill); color: #fff; cursor: pointer;
 }
 .send.stop { background: var(--text); color: var(--bg); }
+/* dictation: the microphone beside Send (same size, quieter); red while it listens */
+.mic {
+  flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 0; padding: 0; margin: 0 4px 0 0;
+  display: grid; place-items: center; background: transparent; color: var(--muted); cursor: pointer;
+}
+.mic.rec { background: var(--bad); color: #fff; }
+.mic.wait { color: var(--accent-soft); animation: pulse 1.6s infinite; }
+.mic:disabled { cursor: default; }
+.mic:active { opacity: 0.55; }
+.rec-bar {
+  max-width: 46rem; margin: 0 auto 0.5rem; display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.88rem; color: var(--text2); padding: 0 0.3rem; font-variant-numeric: tabular-nums;
+}
+.rec-bar[hidden] { display: none; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; animation: pulse 1.6s infinite; }
+.rec-bar.sending .rec-dot { background: var(--accent-soft); }
+.rec-bar .rec-cancel { margin-left: auto; }
 .previews { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
 .pv { position: relative; }
 .pv img { width: 4rem; height: 4rem; object-fit: cover; border-radius: 12px; display: block; }
@@ -436,7 +453,9 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
 .group, .push-box { background: var(--group); border-radius: 12px; overflow: hidden; margin: 0.35rem 0 0.4rem; }
 .group > * + * { border-top: 0.5px solid var(--line); }
 .group > textarea { display: block; width: 100%; background: transparent; border-radius: 0; padding: 0.75rem 0.9rem; resize: vertical; min-height: 6rem; box-shadow: none !important; }
-.settings-body > label:not(.check), .tab-panel > label:not(.check), .mem-box > label:not(.check), .home-box > label:not(.check) {
+.group > textarea#voice-desc { min-height: 3.4rem; }
+.settings-body > label:not(.check), .tab-panel > label:not(.check), .mem-box > label:not(.check), .home-box > label:not(.check),
+#voice-set > label:not(.check) {
   display: block; font-weight: 400; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.9rem;
 }
 .tab-panel > label:first-child { margin-top: 0.2rem; }
@@ -734,6 +753,7 @@ body.in-opencode #browser-chip { display: none !important; }
   .sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--fill2); }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .mic.wait, .rec-dot { animation: none; } }
 
 /* Reduce Motion: no slides; things appear in place */
 @media (prefers-reduced-motion: reduce) {
