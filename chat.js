@@ -52,9 +52,10 @@
              chat (#chat=<id>). chat.webmanifest lets iPhones add the page to the Home
              Screen, the only place Safari allows it.
    Voice     For keys with Studio access (GET /studio/v1/voice): a microphone in the message field
-            (dictation: the recording goes to the host's speech-to-text, the words land in the box,
-            never sent by themselves) and Read Aloud under each reply (the text in pieces of about
-            a sentence or three, each spoken by the host's speech model, played as it arrives;
+            (dictation: the recording goes to the host's speech-to-text; the microphone's stop puts
+            the words in the box, Send while it listens sends them at once) and Read Aloud under
+            each reply (the text in pieces of about a sentence or three, each spoken by the host's
+            speech model, played as it arrives;
             "Read Replies Aloud" in Settings reads each new reply). The host answers in the same
             request and keeps nothing. One voice for every reply: Settings' description is spoken
             once (voice design) and that sample is the reference each piece is read with
@@ -2552,6 +2553,8 @@ function stop() {
 }
 
 function send() {
+  // while dictating, Send sends what was said without showing it first (a Stop button stays Stop)
+  if (V.recState && !$("#send").classList.contains("stop")) return sendDictation();
   if (isOC(S.cur)) return ocSend();                     // straight into the OpenCode session
   if (S.busy && S.busy.conv === S.cur) return stop();
   if (isEverything(S.cur)) {               // the home base files it and answers it (see Everything)
@@ -2654,7 +2657,7 @@ var VOICE_DEFAULT = "A clear, warm, friendly voice at a natural pace.";
 var MIC_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" ' +
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/>' +
   '<path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
-var V = {ok: false, info: null, rec: null, recState: "", recCancel: false, t0: 0, timer: 0,
+var V = {ok: false, info: null, rec: null, stream: null, recState: "", recCancel: false, sendAfter: false, t0: 0, timer: 0,
          read: null, audio: null, unlocked: false, refP: null, refFor: ""};
 
 async function loadVoice() {
@@ -2685,7 +2688,10 @@ function voiceWhy(e) {
   return (e && e.message) || L("something went wrong", "出了点问题");
 }
 
-// -- dictation: tap the microphone, talk, tap again; the words go into the message box
+// -- dictation: tap the microphone, talk, tap again; the words go into the message box. Send while it
+// listens (or while it writes the words down) sends them straight away, with no look first (owner,
+// 2026-12-19: "if I press send, it should just send without preview. If I press stop, then it can show
+// the transcribed preview").
 function recMime() {
   var c = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
   for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
@@ -2698,13 +2704,14 @@ function renderRec() {
   mic.classList.toggle("wait", st === "sending");
   mic.disabled = st === "sending";
   mic.innerHTML = st === "rec" ? STOP_SVG : MIC_SVG;
-  var lab = st === "rec" ? L("Finish Dictating", "结束口述") : st === "sending" ? L("Writing it down", "正在转成文字") : L("Dictate", "口述");
+  var busy = V.sendAfter ? L("Sending what you said", "正在发送你说的话") : L("Writing it down", "正在转成文字");
+  var lab = st === "rec" ? L("Finish Dictating", "结束口述") : st === "sending" ? busy : L("Dictate", "口述");
   mic.setAttribute("aria-label", lab); mic.title = lab;
   bar.hidden = !st;
   bar.classList.toggle("sending", st === "sending");
   bar.querySelector(".rec-text").textContent = st === "rec"
     ? L("Listening ", "正在听 ") + recClock((Date.now() - V.t0) / 1000)
-    : L("Writing it down…", "正在转成文字…");
+    : busy + "…";
   bar.querySelector(".rec-cancel").hidden = st !== "rec";
 }
 async function recStart() {
@@ -2727,13 +2734,20 @@ async function recStart() {
   rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) parts.push(ev.data); };
   rec.onstop = function () {
     stream.getTracks().forEach(function (t) { t.stop(); });     // the browser's microphone light goes off
+    if (V.rec !== rec) return;                                  // given up on already (recGone)
     clearInterval(V.timer);
     var cancelled = V.recCancel;
-    V.rec = null;
-    if (cancelled || !parts.length || !S.key) { V.recState = ""; renderRec(); return; }
+    V.rec = null; V.stream = null;
+    if (cancelled || !S.key) { V.recState = ""; V.sendAfter = false; renderRec(); return; }
+    if (!parts.length) {
+      var go = V.sendAfter;
+      V.recState = ""; V.sendAfter = false; renderRec();
+      return toast(go ? L("Didn't catch any words, so nothing was sent.", "没有听到说话内容，所以没有发送。")
+                      : L("Didn't catch any words. Try again a little closer to the microphone.", "没有听到说话内容。请靠近麦克风再试一次。"));
+    }
     transcribe(new Blob(parts, {type: rec.mimeType || mime || "audio/webm"}));
   };
-  V.rec = rec; V.recCancel = false; V.recState = "rec"; V.t0 = Date.now();
+  V.rec = rec; V.stream = stream; V.recCancel = false; V.sendAfter = false; V.recState = "rec"; V.t0 = Date.now();
   rec.start(1000);
   var most = (V.info && V.info.max_record_s) || 300;
   V.timer = setInterval(function () {
@@ -2743,23 +2757,50 @@ async function recStart() {
   renderRec();
 }
 function recStop(cancel) {
-  if (!V.rec) return;
+  var rec = V.rec;
+  if (!rec) return;
   V.recCancel = !!cancel;
-  try { V.rec.stop(); } catch (e) { V.rec = null; V.recState = ""; clearInterval(V.timer); renderRec(); }
+  // the button answers at the tap: the recorder's stop event comes a moment later (longer in Safari),
+  // and writing the words down starts from it
+  clearInterval(V.timer);
+  V.recState = cancel ? "" : "sending";
+  if (cancel) V.sendAfter = false;
+  renderRec();
+  try { rec.stop(); } catch (e) { return recGone(); }
+  setTimeout(function () {
+    if (V.rec !== rec) return;
+    recGone();
+    if (!cancel) toast(L("The recording didn't finish. Try again.", "录音没有完成。请再试一次。"));
+  }, 10000);
+}
+function recGone() {
+  // a recorder that won't stop: let go of the microphone and start fresh
+  if (V.stream) V.stream.getTracks().forEach(function (t) { t.stop(); });
+  clearInterval(V.timer);
+  V.rec = null; V.stream = null; V.recState = ""; V.sendAfter = false; renderRec();
+}
+function sendDictation() {
+  // Send while dictating: what was said goes out as soon as it is written down (with anything typed)
+  V.sendAfter = true;
+  if (V.recState === "rec") recStop(); else renderRec();
 }
 async function transcribe(blob) {
   V.recState = "sending"; renderRec();
+  var text = "", err = null;
   try {
     if (blob.size > ((V.info && V.info.max_bytes) || 10485760)) throw bErr("the recording is too long", "录音太长了");
     var r = await fetch(STUDIO + "/v1/voice/transcribe", {method: "POST", body: blob,
       headers: authHeaders({"Content-Type": blob.type || "audio/webm"})});
     if (!r.ok) throw new Error(await voiceWhyResp(r));
-    var text = ((await r.json()).text || "").trim();
-    if (text) insertText(text);
-    else toast(L("Didn't catch any words. Try again a little closer to the microphone.", "没有听到说话内容。请靠近麦克风再试一次。"));
-  } catch (e) {
-    toast(L("Not written down: ", "没有转成文字：") + voiceWhy(e));
-  } finally { V.recState = ""; renderRec(); }
+    text = ((await r.json()).text || "").trim();
+  } catch (e) { err = e; }
+  var go = V.sendAfter;
+  V.recState = ""; V.sendAfter = false; renderRec();
+  if (err) return toast((go ? L("Not sent: ", "没有发送：") : L("Not written down: ", "没有转成文字：")) + voiceWhy(err));
+  if (!text) return toast(go ? L("Didn't catch any words, so nothing was sent.", "没有听到说话内容，所以没有发送。")
+                             : L("Didn't catch any words. Try again a little closer to the microphone.", "没有听到说话内容。请靠近麦克风再试一次。"));
+  insertText(text);
+  if (go && S.key) send();
 }
 var CJK = /[⺀-鿿가-힯豈-﫿＀-￯]/;
 function insertText(text) {
@@ -2778,6 +2819,9 @@ function insertText(text) {
 }
 $("#mic").addEventListener("click", function () { if (V.recState === "rec") recStop(); else recStart(); });
 $("#rec-bar").addEventListener("click", function (e) { if (e.target.closest(".rec-cancel")) recStop(true); });
+// iPhones show a button's pressed look (:active) only where a touch listener is: without one the
+// microphone and Send gave no sign of a tap
+$("#composer").addEventListener("touchstart", function () {}, {passive: true});
 
 // -- Read Aloud: the reply in pieces, each spoken on the host and played as it arrives
 function speechText(s) {
