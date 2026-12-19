@@ -1254,6 +1254,34 @@ function replaceConv(old, fresh) {
   if (i >= 0) S.convs[i] = fresh; else S.convs.push(fresh);
   if (S.cur === old) S.cur = fresh;
 }
+// When this browser's storage is full, saveLocal keeps older chats without their pictures (the
+// message says how many: `dropped`), and after a reload that copy is all this page has. The home
+// base still has them: opening such a chat puts them back here, in memory, so the model sees them
+// again and a change made here sends them back whole (the home base keeps them anyway). The copy
+// in storage stays as it is, so the warning still shows while storage is full (owner, 2026-12-18).
+var PICS_ASKED = {};
+function picsMissing(c) {
+  return !!c && c.messages.some(function (m) { return m.dropped && !(m.images && m.images.length); });
+}
+async function picsBack(conv) {
+  if (!conv || !homeOn() || PICS_ASKED[conv.id] || !picsMissing(conv)) return;
+  var id = conv.id, fresh;
+  PICS_ASKED[id] = true;
+  try { fresh = await homeGetChat(id); } catch (e) { PICS_ASKED[id] = false; return; }   // offline: next time
+  var c = S.convs.find(function (x) { return x.id === id; });
+  if (!fresh || !c) return;
+  var had = {}, n = 0;
+  (fresh.messages || []).forEach(function (m) {
+    if (m && m.id && Array.isArray(m.images) && m.images.length) had[m.id] = m.images;
+  });
+  c.messages.forEach(function (m) {
+    if (m.dropped && !(m.images && m.images.length) && had[m.id]) { m.images = had[m.id].slice(); delete m.dropped; n++; }
+  });
+  if (n && S.cur === c) {
+    var log = $("#log"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    renderLog(!atEnd);
+  }
+}
 async function homePush(c) {
   if (!homeOn() || !c.messages.length) return;
   var sent = c.updated || 0;
@@ -1341,6 +1369,7 @@ async function homeSync() {
     }
     if (S.home.error) { S.home.error = ""; renderHome(); }
     if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
+    picsBack(S.cur);                         // the chat open at load, once the home base answers
     deskWatch();
     pushOpenPending();
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
@@ -1990,7 +2019,7 @@ function newConv() {
 function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
   if (V.read && V.read.conv !== S.cur) voiceStop();
-  closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur);
+  closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur); picsBack(S.cur);
 }
 function deleteConv(id) {
   var c = S.convs.find(function (x) { return x.id === id; });
