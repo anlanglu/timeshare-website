@@ -45,9 +45,8 @@ var MODELS = [
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
 var JOBS = {
-  image: { name: ["Image Job", "图像任务"], short: ["Image", "图像"], gb: 52, ms: 4000 },
   "3d":  { name: ["3D Job", "3D 任务"],    short: ["3D", "3D"],    gb: 34, ms: 6000 },
-  comfy: { name: ["ComfyUI Job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 54, ms: 5000 },   // Qwen Image 2.1, the most used; 16–100 GB by workflow
+  comfy: { name: ["ComfyUI Job", "ComfyUI 任务"], short: ["ComfyUI", "ComfyUI"], gb: 54, ms: 5000 },   // Qwen Image 2.1, the most used; 16–100 GB by workflow (the image service, 52 GB, was retired 2026-12-19)
   studio: { name: ["Studio Job", "Studio 任务"], short: ["Studio", "Studio"], gb: 12, ms: 2500 },   // 5–30 GB per step; 12 = a sound or a transcript
   video: { name: ["Video Job", "视频任务"], short: ["Video", "视频"], gb: 92, ms: 9000 }
 };
@@ -75,8 +74,8 @@ var PARTS = {
     where: ["Your browser. The page itself comes from GitHub Pages.", "你的浏览器。页面本身来自 GitHub Pages。"],
     see: ["The Chat button at the top of this page.", "本页顶部的“聊天”按钮。"] },
   oc: { label: ["OpenCode", "OpenCode"], sub: ["on your computer, with your files", "在你的电脑上，带着你的文件"],
-    text: ["Your editor and agent run on your computer, next to your files. The client installer saves your key in OpenCode's settings and adds the host's models, the media tools (image, video, 3D), ComfyUI, Studio and the memory plugin. Only the conversation, and any file you hand a tool, travel to the host.",
-           "你的编辑器和智能体在你的电脑上运行，文件也在那里。客户端安装脚本把你的密钥存进 OpenCode 的设置，并加上主机的模型、媒体工具（图像、视频、3D）、ComfyUI、Studio 和记忆插件。只有对话内容，以及你交给工具的文件，才会传到主机。"],
+    text: ["Your editor and agent run on your computer, next to your files. The client installer saves your key in OpenCode's settings and adds the host's models, the media tools (video, 3D), ComfyUI (pictures), Studio and the memory plugin. Only the conversation, and any file you hand a tool, travel to the host.",
+           "你的编辑器和智能体在你的电脑上运行，文件也在那里。客户端安装脚本把你的密钥存进 OpenCode 的设置，并加上主机的模型、媒体工具（视频、3D）、ComfyUI（图片）、Studio 和记忆插件。只有对话内容，以及你交给工具的文件，才会传到主机。"],
     where: ["Your Mac or Windows PC.", "你的 Mac 或 Windows 电脑。"],
     see: ["Client Setup tab.", "“客户端设置”页。"] },
   agents: { label: ["Claude and Other Agents", "Claude 等智能体"], sub: ["claude.ai, Claude Code, Codex…", "claude.ai、Claude Code、Codex…"],
@@ -114,7 +113,7 @@ var PARTS = {
            "每个模型占 34.5–79.5 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
-  media: { label: ["Media Tools", "媒体工具"], sub: ["image, video, 3D, ComfyUI, Studio", "图像、视频、3D、ComfyUI、Studio"],
+  media: { label: ["Media Tools", "媒体工具"], sub: ["ComfyUI (pictures), video, 3D, Studio", "ComfyUI（图片）、视频、3D、Studio"],
     text: ["Separate services on the Mac's GPU. Before each job they ask the router for memory (5–92 GB), and while chats are running a job waits (15 minutes at most). The finished files are locked to your key until you download them.",
            "在 Mac 的 GPU 上运行的几个独立服务。每个任务开始前先向路由器申请内存（5–92 GB）；有聊天在进行时任务会等待（最多 15 分钟）。完成的文件用你的密钥加密，等你下载。"],
     where: ["The host.", "主机。"],
@@ -463,7 +462,7 @@ function initMemory(root) {
   var stories = {
     small: [["inkling", 0], ["inkling", 700], ["inkling", 1400]],
     big: [["inkling", 0], ["qwen48", 800], ["qwen4ou8", 4200]],
-    image: [["qwen48", 0], ["job:image", 5200], ["qwen48", 10500]]
+    image: [["qwen48", 0], ["job:comfy", 5200], ["qwen48", 10500]]
   };
   root.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;

@@ -99,7 +99,7 @@ var RETIRED = "retired";
 // Media jobs come from the image, video and 3D services' own logs (they never
 // pass through the router as requests); one entry per service, counted in jobs.
 var MEDIA = {
-  "media-image": { en: "Images", zh: "图像", color: "var(--m-image)" },
+  "media-image": { en: "Image Service (Retired)", zh: "图像服务（已停用）", color: "var(--m-image)" },   // retired 2026-12-19; its history stays
   "media-video": { en: "Video", zh: "视频", color: "var(--m-video)" },
   "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" },
   "media-comfy": { en: "ComfyUI", zh: "ComfyUI", color: "var(--m-comfy)" },
