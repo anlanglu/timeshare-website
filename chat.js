@@ -2428,6 +2428,35 @@ function agentTask(conv, msg, files) {
   return t;
 }
 
+// A quiet check's runs that find nothing are in no chat, so a reply here would start from the chat's last
+// agent reply and miss what those runs left in their folder (2026-12-19: the trading check keeps its day's log
+// there). So a reply starts from the chat's last agent reply and then, after it, the newest run of each quiet
+// check posting to this chat, if that run finished later (the host's own times). The host copies them in that
+// order, so the newest files win; one deleted meanwhile (the next check removes the one before) leaves the rest.
+// The home base does the same for scheduled runs and Everything (mtplx-assist.py quiet_carry).
+function quietIn(conv) {
+  return conv && !isOC(conv) && homeOn() ? (S.home.scheds || []).filter(function (x) {
+    return x.chat === conv.id && /^agent_[A-Za-z0-9_-]{4,64}$/.test(x.quiet_task || "");
+  }) : [];
+}
+async function taskDoneAt(id) {
+  // when the host finished a task (seconds), or 0 when it isn't done or is gone
+  try {
+    var r = await fetch(TASKS + "/v1/agent/tasks/" + encodeURIComponent(id), {headers: authHeaders()});
+    var v = r.ok ? await r.json() : null;
+    return v && v.status === "done" ? (+v.finished || 1) : 0;
+  } catch (e) { return 0; }
+}
+async function quietCarry(conv, first) {
+  var qs = quietIn(conv).filter(function (x) { return x.quiet_task !== first; });
+  if (!qs.length) return first ? [first] : [];
+  var after = first ? await taskDoneAt(first) : 0;
+  var later = (await Promise.all(qs.map(async function (x) { return {id: x.quiet_task, at: await taskDoneAt(x.quiet_task)}; })))
+    .filter(function (t) { return t.at && t.at > after; })
+    .sort(function (a, b) { return a.at - b.at; }).map(function (t) { return t.id; });
+  return (first ? [first] : []).concat(later).slice(-4);      // the host takes 4 at most
+}
+
 async function runAgent(conv, msg) {
   var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
@@ -2443,10 +2472,10 @@ async function runAgent(conv, msg) {
     return {path: "attachments/picture-" + idx + "-" + (k + 1) + ".jpg", content: u.split(",")[1], encoding: "base64"};
   });
   var mh = await memHistFiles(conv);        // older lines of its memory notes, where the agent looks: its folder
-  var body = {task: agentTask(conv, msg, files) + mh.said, model: model.id, session: conv.id, files: files.concat(mh.files),
-              inherit: prev ? [prev.agent.id] : [], max_minutes: +S.settings.minutes || 20};
   var canSched = !!(S.home.url && S.agent.schedules);
-  if (canSched && homeOn()) await schedList().catch(function () {});     // its schedules as they are now
+  if ((canSched || quietOK()) && homeOn()) await schedList().catch(function () {});     // its schedules as they are now
+  var body = {task: agentTask(conv, msg, files) + mh.said, model: model.id, session: conv.id, files: files.concat(mh.files),
+              inherit: await quietCarry(conv, prev ? prev.agent.id : ""), max_minutes: +S.settings.minutes || 20};
   if (canSched) body.schedules = schedInfo(conv);
   var sys = [conv.memory && conv.memory.text, !canSched && conv.sched && conv.sched.text,
              conv.system && conv.system.trim()].filter(Boolean).join("\n\n");
@@ -5245,7 +5274,8 @@ async function schedList() {
   S.home.scheds = items.map(function (s) {
     return {id: s.id, name: s.name, when: s.when, tools: !!s.tools, chat: s.chat || "", task: String(s.task || "").slice(0, 150),
             quiet: !!s.quiet, last_status: s.last_status || "", last_check: s.last_check || null, last_error: s.last_error || "",
-            last_report: s.last_report || 0, quiet_runs: s.quiet_runs || 0, next: s.next || 0};
+            last_report: s.last_report || 0, quiet_runs: s.quiet_runs || 0, next: s.next || 0,
+            quiet_task: typeof s.quiet_task === "string" ? s.quiet_task : ""};
   });
   renderChecks();
   if (checksFor(S.cur).some(function (x) { return !CHECKS.logs[x.id]; })) checksRefresh(true);
@@ -5906,6 +5936,96 @@ document.addEventListener("visibilitychange", function () {
   }
 });
 
+// ---------------------------------------------------------------- a newer version of this page
+// A page that stays open (an iPhone Home Screen app can, for days) keeps running the code it loaded. On
+// 2026-12-19 such a page saved an agent's quiet check as an ordinary schedule: it didn't know `quiet` yet.
+// So the page asks for chat.html again when it comes back to the screen after 30 s away, when it gets back
+// online, and every 10 minutes while it is shown. When the files that copy names (each `?v=`) differ from
+// this page's, it reloads at once on coming back, keeping the open chat (#chat=), if nothing would be lost:
+// no reply being written here, nothing typed or attached, no sheet open, no dictation. Otherwise (and while
+// the person is looking at it) a bar above the message field says so, with Reload. A reload asks for a new
+// address (?r=, taken away again at load), so no cached copy of the old page comes back. One automatic
+// reload per newer version: if the page that came back is still the old one, the bar shows instead.
+var PAGEV = {mine: "", at: 0, busy: false, stale: "", hiddenAt: 0};
+function pageFiles(doc) {
+  // the versioned files a page loads, e.g. "chat.css?v=20261219b|chat.js?v=20261219c|i18n.js?v=…"
+  var out = [];
+  Array.prototype.forEach.call(doc.querySelectorAll("script[src], link[rel=stylesheet][href]"), function (e) {
+    var m = /([\w.-]+\.(?:js|css))\?v=([\w.-]+)/.exec(e.getAttribute("src") || e.getAttribute("href") || "");
+    if (m) out.push(m[1] + "?v=" + m[2]);
+  });
+  return out.sort().join("|");
+}
+PAGEV.mine = pageFiles(document);
+function pageSearch() { return location.search.replace(/([?&])r=\d+(&|$)/, "$1").replace(/[?&]$/, ""); }
+(function () {
+  if (/[?&]r=\d+/.test(location.search)) {
+    try { history.replaceState(null, "", location.pathname + pageSearch() + location.hash); } catch (e) {}
+  }
+  var d = null;                                  // the words that were in the message field at a Reload
+  try { d = JSON.parse(sessionStorage.getItem("mtplx.chat.draft") || "null"); sessionStorage.removeItem("mtplx.chat.draft"); } catch (e) {}
+  if (d && typeof d.text === "string" && d.text && !$("#input").value) {
+    $("#input").value = d.text;
+    $("#input").dispatchEvent(new Event("input"));
+  }
+})();
+function pageSafe() {
+  return !S.busy && !V.recState && !S.images.length && !S.renaming && !($("#input").value || "").trim() &&
+         !document.querySelector("dialog[open]");
+}
+function pageReload() {
+  var c = S.cur, text = $("#input").value || "";
+  var h = c && S.convs.indexOf(c) >= 0 && !isOC(c) && (c.messages || []).length && /^[A-Za-z0-9_-]{8,64}$/.test(c.id)
+    ? "#chat=" + c.id : "";
+  try {
+    if (text.trim()) sessionStorage.setItem("mtplx.chat.draft", JSON.stringify({text: text}));
+    sessionStorage.setItem("mtplx.chat.reloaded", JSON.stringify({to: PAGEV.stale, at: Date.now()}));
+  } catch (e) {}
+  var q = pageSearch();
+  location.replace(location.pathname + (q ? q + "&" : "?") + "r=" + Date.now() + h);
+}
+function pageMayAuto() {
+  // not twice for the same newer version: the page that came back may still be the old one (a cache)
+  try {
+    var r = JSON.parse(sessionStorage.getItem("mtplx.chat.reloaded") || "null");
+    return !(r && r.to === PAGEV.stale && Date.now() - r.at < 30 * 60e3);
+  } catch (e) { return true; }
+}
+function renderPageNew() {
+  var b = $("#page-new");
+  b.hidden = !PAGEV.stale;
+  if (PAGEV.stale) b.innerHTML = "<span>" + esc(L("A newer version of this page is ready.", "这个页面有新版本了。")) + "</span>" +
+    '<button type="button" class="btn small primary page-reload">' + esc(L("Reload", "重新加载")) + "</button>";
+}
+async function pageCheck(force, back) {
+  // back: the page has just come back to the screen, so it may reload at once
+  if (PAGEV.busy || !PAGEV.mine || document.visibilityState !== "visible") return;
+  if (!force && Date.now() - PAGEV.at < 10 * 60e3) return;
+  PAGEV.busy = true; PAGEV.at = Date.now();
+  try {
+    var r = await fetch(location.pathname + "?check=" + Date.now(), {cache: "no-store", credentials: "same-origin"});
+    if (!r.ok) return;
+    var theirs = pageFiles(new DOMParser().parseFromString(await r.text(), "text/html"));
+    PAGEV.stale = theirs && theirs !== PAGEV.mine ? theirs : "";
+    if (PAGEV.stale && back && pageSafe() && pageMayAuto()) return pageReload();
+    renderPageNew();
+  } catch (e) {
+  } finally { PAGEV.busy = false; }
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState !== "visible") { PAGEV.hiddenAt = Date.now(); return; }
+  var away = PAGEV.hiddenAt && Date.now() - PAGEV.hiddenAt >= 30e3;
+  PAGEV.hiddenAt = 0;
+  if (away) pageCheck(true, true);
+});
+window.addEventListener("online", function () { pageCheck(true, false); });
+setInterval(function () { pageCheck(false, false); }, 60e3);
+$("#page-new").addEventListener("click", function (ev) {
+  if (!ev.target.closest(".page-reload")) return;
+  if (S.images.length && !confirm(L("Reload now? The pictures waiting to be sent will be removed.", "现在重新加载？等待发送的图片会被移除。"))) return;
+  pageReload();
+});
+
 // ---------------------------------------------------------------- language switch
 
 // One handler rebuilds every runtime-drawn part of the page from the current S.
@@ -5922,7 +6042,7 @@ MtplxI18n.onChange(function () {
   var abtn = $("#conn-add-btn");
   if (abtn.disabled) abtn.textContent = L("Checking…", "正在检查…");
   if (!S.key) return;
-  renderList(); renderModels(); setBusyUI(); renderRec();
+  renderList(); renderModels(); setBusyUI(); renderRec(); renderPageNew();
   renderLog(true);
   if ($("#settings").open) {
     $("#system").placeholder = S.cur

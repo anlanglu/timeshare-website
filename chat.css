@@ -660,6 +660,10 @@ body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !i
 .approve-box { border: 0; background: var(--warn-tint); border-radius: 14px; padding: 0.65rem 0.85rem; margin: 0.5rem 0; font-size: 0.9rem; overflow-wrap: anywhere; }
 .approve-box .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .approve-bar { margin-bottom: 0.5rem; }
+/* a newer version of the page is ready (chat.js "a newer version of this page") */
+.page-new { display: flex; align-items: center; gap: 0.75rem; background: var(--accent-tint); }
+.page-new[hidden] { display: none; }
+.page-new .btn { margin-left: auto; flex-shrink: 0; white-space: nowrap; }
 /* the home base browser: watch it, or take over (tap the picture to click, type below) */
 .bview { width: min(96vw, 60rem); max-height: 96dvh; }
 .bview-body { padding: 0.75rem 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
