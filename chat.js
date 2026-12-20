@@ -245,10 +245,10 @@ function storedConv(c) {
   })});
 }
 function saveConvs() { saveLocal(); homePushSoon(); }
-// Several tabs of this browser share one stored list (audit 2026-12-11, W1: the last tab to save
-// used to wipe the others' chats). Each save first takes in what another tab stored: chats it
-// added, newer copies of chats it changed, and the chats it deleted (remembered 30 days as
-// mtplx.chat.gone.<tag>, so a merge never brings one back). A storage event does the same.
+// Several tabs of this browser share one store (audit 2026-12-11, W1: the last tab to save used to
+// wipe the others' chats). Each save first takes in what another tab stored: chats it added, newer
+// copies of chats it changed, and the chats it deleted (remembered 30 days as mtplx.chat.gone.<tag>,
+// so a merge never brings one back).
 function goneKey() { return "mtplx.chat.gone." + S.tag; }
 function goneLoad() {
   var g = loadJSON(localStorage, goneKey(), {}) || {}, now = Date.now(), out = {};
@@ -260,16 +260,9 @@ function goneAdd(ids) {
   [].concat(ids).forEach(function (id) { g[id] = now; });
   try { localStorage.setItem(goneKey(), JSON.stringify(g)); } catch (e) {}
 }
-function mergeStored() {
-  // true when this tab's list changed
-  if (!S.tag) return false;
-  var raw = null;
-  try { raw = localStorage.getItem(convKey()); } catch (e) {}
-  if (raw === S.wrote && !S.goneSeen) return false;      // nothing new since this tab saved
-  var stored = null;
-  try { stored = raw ? JSON.parse(raw) : null; } catch (e) {}
-  S.goneSeen = false;
-  if (!Array.isArray(stored)) return false;
+function mergeChats(stored, took) {
+  // takes in chats another tab saved (`stored`: new ones and newer copies) and drops the ones deleted
+  // elsewhere; true when this tab's list changed. took(id) hears of each chat taken as stored.
   var gone = goneLoad(), changed = false, mine = {};
   S.convs = S.convs.filter(function (c) {
     var del = gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c) &&
@@ -281,9 +274,9 @@ function mergeStored() {
   stored.forEach(function (sc) {
     if (!sc || !sc.id || !Array.isArray(sc.messages) || (gone[sc.id] && gone[sc.id] >= (sc.updated || 0))) return;
     var lc = mine[sc.id];
-    if (!lc) { S.convs.push(sc); changed = true; }
+    if (!lc) { S.convs.push(sc); changed = true; if (took) took(sc.id); }
     else if ((sc.updated || 0) > (lc.updated || 0)) {
-      if (!(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; }
+      if (!(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; if (took) took(sc.id); }
       else if (sc.title !== lc.title || sc.named !== lc.named || sc.pinned !== lc.pinned) {
         // a reply is being written here: its messages stay, but the other tab's new name or pin
         // is taken, or this tab's save at the end of the reply would undo it (plausible list)
@@ -293,11 +286,253 @@ function mergeStored() {
   });
   return changed;
 }
+
+// ---------------------------------------------------------------- where chats are kept
+// Chats used to be one localStorage entry, and a browser keeps about 5 MB there for a site (Safari counts
+// most text at 2 bytes a character). On 2026-12-19 the owner's four chats came to 2.9 million characters,
+// 1.9 million of them five meal photos, so every save failed, left the pictures out of the saved copy and
+// said "Storage was full" (the pictures stayed in memory, so the next save failed again); the text alone
+// grew about 100,000 characters a day. Now each chat is its own record in IndexedDB, database
+// "mtplx-chat", where a site may keep gigabytes:
+//   convs  {k: "<tag>/<chat id>", json}             the chat as saved (storedConv), as JSON
+//   meta   {k, tag, id, updated}                     small: read at each save to see what changed elsewhere
+// saveLocal notes the chats whose JSON changed since this tab last read or wrote them (IDB.pend), and one
+// save at a time (IDB.q) first takes in other tabs' newer copies and deletions (mergeChats), then writes
+// the changes in one transaction: a stored copy that is newer stays (another tab's, taken in next), except
+// for the chat a reply is being written in here; chats on the gone list go. Then a localStorage ping
+// (mtplx.chat.ping.<tag>) tells the other tabs to look. A list an older page kept in localStorage is
+// taken in at load (and whenever a tab still running one writes it), the newer copy of each chat winning,
+// then removed. Without IndexedDB (or when it doesn't open or read) the page keeps the localStorage list
+// as before (lsSave).
+var IDB = {db: null, mode: "", wrote: {}, pend: {}, q: Promise.resolve(), queued: false, again: false, takeLS: false, told: false};
+function idbOpen(ver) {
+  return new Promise(function (res) {
+    var done = false, fin = function (db) {
+      if (done) { if (db) db.close(); return; }
+      done = true; res(db);
+    };
+    setTimeout(function () { fin(null); }, 8000);
+    var rq;
+    try { rq = ver ? indexedDB.open("mtplx-chat", ver) : indexedDB.open("mtplx-chat"); } catch (e) { fin(null); return; }
+    rq.onupgradeneeded = function () {
+      var db = rq.result;
+      ["convs", "meta"].forEach(function (n) { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, {keyPath: "k"}); });
+    };
+    rq.onsuccess = function () {
+      var db = rq.result;
+      if (!db.objectStoreNames.contains("convs") || !db.objectStoreNames.contains("meta")) {
+        // made without its stores (something opened the name first): add them in a new version, once
+        var v = db.version + 1; db.close();
+        if (ver) fin(null); else idbOpen(v).then(fin);
+        return;
+      }
+      db.onversionchange = function () { db.close(); if (IDB.db === db) IDB.db = null; };
+      db.onclose = function () { if (IDB.db === db) IDB.db = null; };
+      fin(db);
+    };
+    rq.onerror = function () { fin(null); };
+  });
+}
+async function chatsOpen() {
+  if (IDB.mode) return;
+  IDB.db = await idbOpen();
+  if (!IDB.mode) IDB.mode = IDB.db ? "idb" : "ls";
+}
+async function idbDo(fn) {
+  // Safari can drop an open connection (a page back from the background: "Connection to Indexed Database
+  // server lost"): open it again and try once more. A transaction that failed changed nothing.
+  for (var i = 0; ; i++) {
+    var db = IDB.db || (IDB.db = await idbOpen());
+    if (!db) throw new Error("IndexedDB didn't open");
+    try { return await fn(db); }
+    catch (e) {
+      if (i || (e && e.name === "QuotaExceededError")) throw e;
+      if (IDB.db === db) { try { db.close(); } catch (x) {} IDB.db = null; }
+    }
+  }
+}
+function tagRange(tag) { return IDBKeyRange.bound(tag + "/", tag + "/￿"); }
+function idbAll(db, store, tag) {
+  return new Promise(function (res, rej) {
+    var tx = db.transaction(store, "readonly"), rq = tx.objectStore(store).getAll(tagRange(tag));
+    tx.oncomplete = function () { res(rq.result || []); };
+    tx.onabort = tx.onerror = function () { rej(tx.error || rq.error || new Error("IndexedDB read failed")); };
+  });
+}
+function idbGet(db, keys) {
+  return new Promise(function (res, rej) {
+    var tx = db.transaction("convs", "readonly"), st = tx.objectStore("convs"), out = [];
+    keys.forEach(function (k) { st.get(k).onsuccess = function (e) { if (e.target.result) out.push(e.target.result); }; });
+    tx.oncomplete = function () { res(out); };
+    tx.onabort = tx.onerror = function () { rej(tx.error || new Error("IndexedDB read failed")); };
+  });
+}
+function idbWrite(db, tag, puts, dels) {
+  // puts [{id, updated, json, force, older}]: a stored copy that is newer stays (unless force), and with
+  // `older` (an old page's list, a key's move) one as new stays too. dels {id: deleted at}: gone unless
+  // changed since. Resolves to the ids left as they were.
+  return new Promise(function (res, rej) {
+    var tx = db.transaction(["convs", "meta"], "readwrite"), cs = tx.objectStore("convs"), ms = tx.objectStore("meta"), kept = [];
+    puts.forEach(function (p) {
+      var k = tag + "/" + p.id, nu = p.updated || 0;
+      ms.get(k).onsuccess = function (e) {
+        var o = e.target.result, ou = o ? o.updated || 0 : 0;
+        if (o && !p.force && (ou > nu || (p.older && ou >= nu))) { kept.push(p.id); return; }
+        cs.put({k: k, json: p.json}); ms.put({k: k, tag: tag, id: p.id, updated: nu});
+      };
+    });
+    Object.keys(dels).forEach(function (id) {
+      var k = tag + "/" + id;
+      ms.get(k).onsuccess = function (e) {
+        var o = e.target.result;
+        if (o && (o.updated || 0) <= dels[id]) { cs.delete(k); ms.delete(k); }
+      };
+    });
+    tx.oncomplete = function () { res(kept); };
+    tx.onabort = function () { rej(tx.error || new Error("IndexedDB write failed")); };
+  });
+}
+function idbDrop(db, keys) {
+  return new Promise(function (res, rej) {
+    var tx = db.transaction(["convs", "meta"], "readwrite");
+    keys.forEach(function (k) { tx.objectStore("convs").delete(k); tx.objectStore("meta").delete(k); });
+    tx.oncomplete = function () { res(); };
+    tx.onabort = function () { rej(tx.error || new Error("IndexedDB write failed")); };
+  });
+}
+async function idbTakeLS(db, tag) {
+  // an older page's list in localStorage: each chat goes in unless the store has it as new, then the list goes
+  var name = "mtplx.chat.convs." + tag, raw = null, list = null;
+  try { raw = localStorage.getItem(name); } catch (e) {}
+  if (raw === null) return;
+  try { list = JSON.parse(raw); } catch (e) {}
+  if (!Array.isArray(list)) return;                   // not a list: left as it is
+  var gone = goneLoad();
+  var puts = list.filter(function (c) {
+    return c && typeof c.id === "string" && c.id && Array.isArray(c.messages) && !(gone[c.id] && gone[c.id] >= (c.updated || 0));
+  }).map(function (c) { return {id: c.id, updated: c.updated || 0, json: JSON.stringify(c), older: true}; });
+  if (puts.length) await idbWrite(db, tag, puts, {});
+  try { if (localStorage.getItem(name) === raw) localStorage.removeItem(name); } catch (e) {}
+}
+async function chatsLoad(tag) {
+  IDB.wrote = {};
+  await chatsOpen();
+  if (IDB.mode === "idb") {
+    try {
+      return await idbDo(async function (db) {
+        await idbTakeLS(db, tag);
+        var rows = await idbAll(db, "convs", tag), out = [];
+        rows.forEach(function (r) {
+          var c = null;
+          try { c = JSON.parse(r.json); } catch (e) {}
+          if (c && c.id && Array.isArray(c.messages)) { out.push(c); IDB.wrote[r.k] = r.json; }
+        });
+        return out;
+      });
+    } catch (e) { IDB.mode = "ls"; }                  // for this page; the next load tries again
+  }
+  return loadJSON(localStorage, convKey(), []);
+}
+function pingKey(tag) { return "mtplx.chat.ping." + (tag || S.tag); }
+async function idbPass(tag) {
+  // one save: take in what other tabs did, then write what changed here; true when this tab's list changed
+  var mine = function () { return !!S.key && S.tag === tag; }, changed = false;
+  var pend = Object.keys(IDB.pend).filter(function (k) { return IDB.pend[k].tag === tag; })
+    .map(function (k) { var p = IDB.pend[k]; delete IDB.pend[k]; return p; });
+  try {
+    await idbDo(async function (db) {
+      if (IDB.takeLS && mine()) { IDB.takeLS = false; await idbTakeLS(db, tag); }
+      var metas = await idbAll(db, "meta", tag);
+      if (mine()) {
+        var have = {}, gone = goneLoad();
+        S.convs.forEach(function (c) { have[c.id] = c; });
+        var want = metas.filter(function (m) {
+          if (gone[m.id] && gone[m.id] >= (m.updated || 0)) return false;
+          return !have[m.id] || (m.updated || 0) > (have[m.id].updated || 0);
+        }).map(function (m) { return m.k; });
+        var recs = want.length ? await idbGet(db, want) : [], json = {}, list = [];
+        recs.forEach(function (r) {
+          try { var c = JSON.parse(r.json); if (c && c.id) { list.push(c); json[c.id] = r.json; } } catch (e) {}
+        });
+        if (mine() && mergeChats(list, function (id) { IDB.wrote[tag + "/" + id] = json[id]; })) changed = true;
+      }
+      var gone2 = goneLoad(), dels = {}, here = {};
+      if (mine()) S.convs.forEach(function (c) { here[c.id] = 1; });
+      metas.forEach(function (m) { if (gone2[m.id] && gone2[m.id] >= (m.updated || 0) && !here[m.id]) dels[m.id] = gone2[m.id]; });
+      var puts = pend.filter(function (p) { return !(gone2[p.id] && gone2[p.id] >= (p.updated || 0) && !here[p.id]); });
+      if (!puts.length && !Object.keys(dels).length) return;
+      var kept = await idbWrite(db, tag, puts, dels);
+      puts.forEach(function (p) { if (kept.indexOf(p.id) < 0) IDB.wrote[tag + "/" + p.id] = p.json; });
+      Object.keys(dels).forEach(function (id) { delete IDB.wrote[tag + "/" + id]; });
+      if (kept.length) IDB.again = true;               // newer in the store: take it in
+      try { localStorage.setItem(pingKey(tag), Date.now() + "." + Math.random().toString(36).slice(2, 8)); } catch (e) {}
+    });
+  } catch (e) {
+    pend.forEach(function (p) { var k = tag + "/" + p.id; if (!IDB.pend[k]) IDB.pend[k] = p; });   // tried again at the next save
+    if (!IDB.told && mine()) {
+      IDB.told = true;                                // once a page: every save would say it again
+      toast(e && e.name === "QuotaExceededError"
+        ? L("This device's storage is full: chats aren't being saved in this browser.", "这台设备的存储空间已满：对话没有保存在这个浏览器里。")
+        : L("Chats couldn't be saved in this browser: " + ((e && e.message) || "unknown error"), "对话无法保存在这个浏览器里：" + ((e && e.message) || "未知错误")));
+    }
+  }
+  return changed;
+}
+function idbQueue(tag) {
+  var run = function () { IDB.queued = false; return idbPass(tag); };
+  var p = IDB.q.then(run, run);
+  IDB.q = p.then(function (changed) {
+    if (changed && S.key) renderAll();
+    if (IDB.again) { IDB.again = false; idbQueue(tag); }
+  }, function () {});
+  return p;
+}
+function chatsPull() {
+  // take in what other tabs saved; true when this tab's list changed
+  if (IDB.mode === "idb") return S.tag ? idbQueue(S.tag) : Promise.resolve(false);
+  return Promise.resolve(lsMerge());
+}
+function chatsFlush() {
+  // the save waiting to start (saveSoon) now, then until the store has it (3 s at most)
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveConvs(); }
+  return Promise.race([IDB.q, sleep(3000)]);
+}
+async function chatIds(tag) {
+  // every chat of this key in this browser, other tabs' too
+  var ids = S.convs.map(function (c) { return c.id; });
+  if (IDB.mode !== "idb") return ids;
+  try {
+    var m = await idbDo(function (db) { return idbAll(db, "meta", tag); });
+    m.forEach(function (x) { if (ids.indexOf(x.id) < 0) ids.push(x.id); });
+  } catch (e) {}
+  return ids;
+}
+async function idbMove(from, to) {
+  // a replaced key's chats go under the new key's tag (a copy already there as new stays), then the old go
+  await chatsOpen();
+  if (IDB.mode !== "idb") return;
+  try {
+    await idbDo(async function (db) {
+      var rows = await idbAll(db, "convs", from), metas = await idbAll(db, "meta", from), up = {};
+      if (!rows.length) return;
+      metas.forEach(function (m) { up[m.k] = m.updated || 0; });
+      await idbWrite(db, to, rows.map(function (r) {
+        return {id: r.k.slice(from.length + 1), updated: up[r.k] || 0, json: r.json, older: true};
+      }), {});
+      await idbDrop(db, rows.map(function (r) { return r.k; }));
+    });
+  } catch (e) {}
+}
 window.addEventListener("storage", function (e) {
   if (!S.key || !S.tag) return;
-  if (e.key === goneKey()) S.goneSeen = true;
-  if (e.key === convKey() || e.key === goneKey()) { if (mergeStored()) renderAll(); }
-  else if (e.key === SETTINGS_NAME) {          // another tab changed a setting: take it, so a save here keeps it
+  if (IDB.mode === "idb") {
+    if (e.key === convKey()) IDB.takeLS = true;      // a tab still running an older page saved its list
+    if (e.key === convKey() || e.key === goneKey() || e.key === pingKey()) { chatsPull(); return; }
+  } else {
+    if (e.key === goneKey()) S.goneSeen = true;
+    if (e.key === convKey() || e.key === goneKey()) { if (lsMerge()) renderAll(); return; }
+  }
+  if (e.key === SETTINGS_NAME) {               // another tab changed a setting: take it, so a save here keeps it
     S.settings = Object.assign(S.settings, loadJSON(localStorage, SETTINGS_NAME, {}));
     renderModels();
   } else if (e.key === memKey() && !S.home.url) {     // browser-only memory changed in another tab
@@ -306,7 +541,32 @@ window.addEventListener("storage", function (e) {
   }
 });
 function saveLocal() {
-  if (mergeStored()) setTimeout(renderAll, 0);
+  if (IDB.mode === "ls") return lsSave();
+  if (IDB.mode !== "idb" || !S.tag) return;           // nothing loaded yet
+  var tag = S.tag;
+  S.convs.forEach(function (c) {
+    var k = tag + "/" + c.id, json = JSON.stringify(storedConv(c));
+    if (json !== (IDB.pend[k] ? IDB.pend[k].json : IDB.wrote[k]))
+      IDB.pend[k] = {tag: tag, id: c.id, updated: c.updated || 0, json: json, force: !!(S.busy && S.busy.conv === c)};
+  });
+  if (!IDB.queued) { IDB.queued = true; idbQueue(tag); }
+}
+
+// Without IndexedDB: the whole list in one localStorage entry, as before 2026-12-19.
+function lsMerge() {
+  // true when this tab's list changed
+  if (!S.tag) return false;
+  var raw = null;
+  try { raw = localStorage.getItem(convKey()); } catch (e) {}
+  if (raw === S.wrote && !S.goneSeen) return false;      // nothing new since this tab saved
+  var stored = null;
+  try { stored = raw ? JSON.parse(raw) : null; } catch (e) {}
+  S.goneSeen = false;
+  if (!Array.isArray(stored)) return false;
+  return mergeChats(stored);
+}
+function lsSave() {
+  if (lsMerge()) setTimeout(renderAll, 0);
   // Storage full: pictures leave only the copy kept here (storedConv makes new message objects),
   // never the chats in memory, which the home base copy is made from (audit W8)
   var strip = 0, dropped = 0;
@@ -326,7 +586,7 @@ function saveLocal() {
   if (dropped) toast(L("Storage was full: pictures in older chats were removed from this browser.", "存储空间已满：较早对话里的图片已从这个浏览器中移除。"));
 }
 var saveTimer = 0;
-function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveConvs, 1500); }
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { saveTimer = 0; saveConvs(); }, 1500); }
 
 // ---------------------------------------------------------------- memory
 // The same note rules as the OpenCode plugin (mtplx-memory) and the home base
@@ -1255,11 +1515,12 @@ function replaceConv(old, fresh) {
   if (i >= 0) S.convs[i] = fresh; else S.convs.push(fresh);
   if (S.cur === old) S.cur = fresh;
 }
-// When this browser's storage is full, saveLocal keeps older chats without their pictures (the
-// message says how many: `dropped`), and after a reload that copy is all this page has. The home
-// base still has them: opening such a chat puts them back here, in memory, so the model sees them
-// again and a change made here sends them back whole (the home base keeps them anyway). The copy
-// in storage stays as it is, so the warning still shows while storage is full (owner, 2026-12-18).
+// Until 2026-12-19 a full localStorage made saveLocal keep older chats without their pictures (the
+// message says how many: `dropped`), and after a reload that copy was all this page had. The home base
+// still has them: once it answers, each such chat gets them back here (and in IndexedDB, which has room,
+// so this happens once), so the model sees them again and a change made here sends them back whole (the
+// home base keeps them anyway). Without IndexedDB they come back in memory only (lsSave would drop them
+// again).
 var PICS_ASKED = {};
 function picsMissing(c) {
   return !!c && c.messages.some(function (m) { return m.dropped && !(m.images && m.images.length); });
@@ -1278,6 +1539,7 @@ async function picsBack(conv) {
   c.messages.forEach(function (m) {
     if (m.dropped && !(m.images && m.images.length) && had[m.id]) { m.images = had[m.id].slice(); delete m.dropped; n++; }
   });
+  if (n && IDB.mode === "idb") saveLocal();
   if (n && S.cur === c) {
     var log = $("#log"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     renderLog(!atEnd);
@@ -1370,7 +1632,7 @@ async function homeSync() {
     }
     if (S.home.error) { S.home.error = ""; renderHome(); }
     if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
-    picsBack(S.cur);                         // the chat open at load, once the home base answers
+    S.convs.filter(picsMissing).forEach(picsBack);    // pictures an older page left out, once the home base answers
     deskWatch();
     pushOpenPending();
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
@@ -3071,8 +3333,9 @@ async function start(key) {
   // the home base's own code: not S.hash, which the host stores for every key
   S.homeToken = await sha256hex("mtplx-home:" + key);
   S.tag = S.hash.slice(0, 16);
+  await chatsOpen();                     // where chats are kept (IndexedDB, else localStorage)
   await keyWhoami();                     // also moves this device's data across after a replaced key
-  S.convs = loadJSON(localStorage, convKey(), []);
+  S.convs = await chatsLoad(S.tag);
   S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false, voiceAuto: false, voiceDesc: ""},
                              loadJSON(localStorage, SETTINGS_NAME, {}));
   try {
@@ -3124,6 +3387,7 @@ function resumeAgent() {
 }
 function signOut(en, zh) {
   if (S.busy) stop();
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveLocal(); }    // noted now, written after
   voiceStop(); recStop(true); V.ok = false; renderVoice();
   clearTimeout(S.home.timer);
   // forget the stored key only if it is this tab's: another tab may have saved a new one (Replace my key)
@@ -4791,7 +5055,7 @@ var REPL = {
 async function replAdopt(rec) {
   // the host has the new key: this browser keeps it where the old one was, with its data moved
   var h = await sha256hex(rec.key);
-  moveLocal(rec.oldTag, h.slice(0, 16));
+  await moveLocal(rec.oldTag, h.slice(0, 16));
   try {
     if (rec.session) sessionStorage.setItem(KEY_NAME, rec.key);
     else localStorage.setItem(KEY_NAME, rec.key);
@@ -4837,9 +5101,10 @@ function classLabel(c) {
           restricted: L("uncensored models, images, video, 3D", "无审查模型、图像、视频、3D")}[c] || c;
 }
 // this device's own data for a key lives under its tag: move it when the key changes
-function moveLocal(from, to) {
+async function moveLocal(from, to) {
   // the old copy goes only once it is under the new tag: copied, merged (chats, by id) or the same
   if (!from || !to || from === to) return;
+  await idbMove(from, to);
   ["mtplx.chat.convs.", "mtplx.memory.", "mtplx.home."].forEach(function (pre) {
     ["", ".moved"].forEach(function (suf) {
       try {
@@ -4891,7 +5156,7 @@ async function keyWhoami() {
     S.me = r.ok ? await r.json() : null;
   } catch (e) { S.me = null; }
   if (S.me && prev && S.me.prev_replaced) {
-    moveLocal(prev.tag, S.tag);
+    await moveLocal(prev.tag, S.tag);
     try { localStorage.removeItem(PREV_NAME); } catch (e) {}
   }
   renderKey();
@@ -5918,14 +6183,15 @@ $("#settings").addEventListener("close", function () {
   S.settings.voiceAuto = $("#voice-auto").checked;
   S.settings.voiceDesc = $("#voice-desc").value.trim().slice(0, 300); saveSettings();
 });
-$("#delete-all").addEventListener("click", function () {
+$("#delete-all").addEventListener("click", async function () {
   if (!confirm(homeOn() ? L("Delete every chat for this key, in this browser and on your home base?",
                             "确定删除用当前密钥保存的所有对话吗？这个浏览器和家庭基地上的都会删除。")
                         : L("Delete every chat saved in this browser for this key?", "确定删除这个浏览器里用当前密钥保存的所有对话吗？"))) return;
   if (S.busy) stop();
-  mergeStored();                             // every chat, including another tab's
-  goneAdd(S.convs.map(function (c) { return c.id; }));
-  S.convs.forEach(function (c) { homeDelete(c.id); });
+  await chatsPull();
+  var ids = await chatIds(S.tag);           // every chat, including another tab's
+  goneAdd(ids);
+  ids.forEach(homeDelete);
   S.convs = []; S.cur = null; saveConvs(); $("#settings").close(); renderAll();
 });
 document.addEventListener("visibilitychange", function () {
@@ -5934,6 +6200,8 @@ document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "hidden" && S.busy && S.settings.resume) {
     post("/v1/chat/jobs/background", {session: S.busy.conv.id}, true);
   }
+  // a phone may end a page it hid without warning: the save waiting to start (saveSoon) goes now
+  if (document.visibilityState === "hidden" && saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveConvs(); }
 });
 
 // ---------------------------------------------------------------- a newer version of this page
@@ -5973,7 +6241,7 @@ function pageSafe() {
   return !S.busy && !V.recState && !S.images.length && !S.renaming && !($("#input").value || "").trim() &&
          !document.querySelector("dialog[open]");
 }
-function pageReload() {
+async function pageReload() {
   var c = S.cur, text = $("#input").value || "";
   var h = c && S.convs.indexOf(c) >= 0 && !isOC(c) && (c.messages || []).length && /^[A-Za-z0-9_-]{8,64}$/.test(c.id)
     ? "#chat=" + c.id : "";
@@ -5981,6 +6249,7 @@ function pageReload() {
     if (text.trim()) sessionStorage.setItem("mtplx.chat.draft", JSON.stringify({text: text}));
     sessionStorage.setItem("mtplx.chat.reloaded", JSON.stringify({to: PAGEV.stale, at: Date.now()}));
   } catch (e) {}
+  await chatsFlush();                        // the chats as they are now, saved first
   var q = pageSearch();
   location.replace(location.pathname + (q ? q + "&" : "?") + "r=" + Date.now() + h);
 }
