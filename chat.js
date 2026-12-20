@@ -5756,11 +5756,19 @@ function schedPropose(conv, msg) {
     return o.op === "add"
       ? {op: "add", pending: true, when: String(o.when || "").slice(0, 60), name: String(o.name || "").slice(0, 60),
          task: String(o.task || "").slice(0, 20000), tools: o.tools !== false, quiet: o.quiet === true, model: msg.model || conv.model || "",
-         chat: schedChatOK() ? (o.chat === "new" ? "" : conv.id) : null}
+         ask: o.chat === "new" ? "new" : "this"}      // the chat itself is settled at Add (schedChatFor)
       : {op: "remove", pending: true, name: String(o.name || "").slice(0, 80)};
   });
   conv.updated = Date.now();
   saveConvs();
+}
+// Where an added schedule's results go. Settled when Add is pressed, after the home base has answered: a reply
+// can finish before it has (a phone picking a reply up after a reload), and the first build settled it then, so
+// the owner's "Quiet trading check" (2026-12-19), asked for this chat, was added with none: a new chat each run.
+// A suggestion from before keeps what it had, except one left with none.
+function schedChatFor(conv, o) {
+  if (o.chat != null) return o.chat;
+  return schedChatOK() ? (o.ask === "new" ? "" : conv.id) : null;
 }
 async function schedAdd(conv, msg, o) {
   // the person pressed Add (or Remove) on one suggestion
@@ -5772,6 +5780,7 @@ async function schedAdd(conv, msg, o) {
       if (o.quiet && !quietOK()) throw bErr("your home base needs an update for quiet checks (run its installer again)",
                                             "家庭基地需要更新才能做安静检查（重新运行它的安装程序）");
       var same = (await schedList()).filter(function (x) { return x.name.toLowerCase() === o.name.toLowerCase(); });
+      o.chat = schedChatFor(conv, o);
       var body = {when: o.when, task: o.task, tools: o.tools, model: o.model, name: o.name};
       if (o.quiet) body.quiet = true;
       if (o.chat != null) body.chat = o.chat;
@@ -5821,13 +5830,14 @@ function schedOpsHTML(m) {
   var tz = homeTz();
   return '<div class="mem-ops sched-ops">' + m.schedOps.map(function (o, i) {
     var what = "“" + esc(o.name) + "”", line, undo = false;
+    var goes = o.chat != null ? o.chat : schedChatOK() ? (o.ask === "new" ? "" : "here") : null;     // as schedChatFor
     var when = esc(whenText(o.when) + (tz.same ? "" : " " + L(tz.name + " time", tz.name + " 时间")));
     if (o.pending) {
       return '<div class="mem-op sched-ask">' + (o.op === "add"
         ? "⏰ " + esc(L("Schedule ", "定时任务 ")) + what + ": " + when + (o.tools ? esc(L(", with tools", "，使用工具")) : "") +
           (o.quiet ? esc(L(", only posted when it finds something", "，只在有发现时发出来")) : "") +
-          (o.chat == null ? "" : " · " + esc(o.chat ? L("results come to this chat", "结果发到这个对话")
-                                                    : L("each result in a new chat", "每次结果一个新对话"))) +
+          (goes == null ? "" : " · " + esc(goes ? L("results come to this chat", "结果发到这个对话")
+                                                : L("each result in a new chat", "每次结果一个新对话"))) +
           '<div class="sched-task">' + esc(o.task) + "</div>"
         : esc(L("Remove the schedule ", "删除定时任务 ")) + what) +
         '<div class="btns"><button type="button" class="btn small primary sched-go" data-i="' + i + '">' +
