@@ -51,7 +51,8 @@ var CHAT = [ // weights only; a long conversation reserves extra on top (retired
   { name: "Gemma 4 Uncensored", gb: 58.5 },
   { name: "Gemma 4 31B", gb: 79.5 },
   { name: "Muse Glimmer 1.5", gb: 67.5 },
-  { name: "Muse Glimmer Uncensored", gb: 67.5 }
+  { name: "Muse Glimmer Uncensored", gb: 67.5 },
+  { name: "Mistral 5 Nano Uncensored", gb: 66.5 }
 ];
 var TOOLS = {
   video: {
