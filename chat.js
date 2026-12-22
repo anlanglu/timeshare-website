@@ -5490,6 +5490,7 @@ async function renderSchedules() {
   var pick = $("#sched-chat-new");
   $("#sched-chat-wrap").hidden = !schedChatOK();
   $("#sched-quiet-wrap").hidden = !quietOK();
+  $("#sched-ex-window").hidden = !windowOK();
   if (schedChatOK()) pick.innerHTML = chatChoices(pick.value || "");
 }
 
@@ -5518,13 +5519,25 @@ function whenText(rule) {
     var k = +m[1], hrs = m[2].charAt(0) === "h";
     return L("every " + (k === 1 ? "" : k + " ") + (hrs ? "hour" : "minute") + (k === 1 ? "" : "s"), "每 " + k + (hrs ? " 小时" : " 分钟"));
   }
-  if ((m = r.match(new RegExp("^([a-z]{3}(?:,[a-z]{3})*) " + T + "$")))) {
-    var idx = m[1].split(",").map(function (x) { return DAYS.indexOf(x); });
-    if (idx.every(function (i) { return i >= 0; })) {
-      var names = idx.map(day);
-      var list = zh ? names.join("、") : names.length < 3 ? names.join(" and ")
-        : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-      return L("every " + list + " at " + at(m[2]), "每" + list + " " + at(m[2]));
+  var dayList = function (word) {
+    var idx = word.split(",").map(function (x) { return DAYS.indexOf(x); });
+    if (!idx.every(function (i) { return i >= 0; })) return "";
+    var names = idx.map(day);
+    return zh ? names.join("、") : names.length < 3 ? names.join(" and ")
+      : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  };
+  if ((m = r.match(new RegExp("^([a-z]{3}(?:,[a-z]{3})*) " + T + "$"))) && dayList(m[1]))
+    return L("every " + dayList(m[1]) + " at " + at(m[2]), "每" + dayList(m[1]) + " " + at(m[2]));
+  // a time window (home base feature "sched-window"): "weekdays 06:00-19:00 every 15m", "weekdays every 30m"
+  if ((m = r.match(new RegExp("^(daily|weekdays|weekends|[a-z]{3}(?:,[a-z]{3})*)(?: " + T + "-" + T + ")? every (\\d+)(m|h)$")))) {
+    var days = m[1] === "daily" ? "" : m[1] === "weekdays" ? L("weekdays", "工作日") : m[1] === "weekends" ? L("weekends", "周末")
+      : dayList(m[1]);
+    if (days !== "" || m[1] === "daily") {
+      var n = +m[4], hrs = m[5] === "h";
+      var gap = L("every " + (n === 1 ? "" : n + " ") + (hrs ? "hour" : "minute") + (n === 1 ? "" : "s"),
+                  "每 " + n + (hrs ? " 小时" : " 分钟"));
+      return zh ? (days || "每天") + (m[2] ? " " + at(m[2]) + " 至 " + at(m[3]) : "") + " " + gap
+        : (days ? days + ", " : "") + gap + (m[2] ? " from " + at(m[2]) + " to " + at(m[3]) : "");
     }
   }
   return String(rule || "");
@@ -5683,6 +5696,10 @@ $("#checks-body").addEventListener("click", async function (ev) {
 });
 setInterval(function () { if (checksFor(S.cur).length) checksRefresh($("#checks-view").open); }, 20000);
 document.addEventListener("visibilitychange", function () { if (checksFor(S.cur).length) checksRefresh(true); });
+function windowOK() {
+  // the home base can keep a repeating schedule to a time window ("weekdays 06:00-19:00 every 15m")
+  return homeOn() && (S.home.features || []).indexOf("sched-window") >= 0;
+}
 function schedChatOK() {
   // the home base can send a schedule's results to a chosen chat (older ones make a new chat each run)
   return homeOn() && (S.home.features || []).indexOf("sched-chat") >= 0;
@@ -5739,7 +5756,7 @@ function schedSnapshot(conv) {
 function schedInfo(conv) {
   // for an agent task (body.schedules): the home base's zone and schedules, so the host can offer its tools
   var tz = homeTz(), chats = schedChatOK();
-  return {tz: tz.name, utc: tz.utc, here: tz.same ? "" : browserTz(), chats: chats,
+  return {tz: tz.name, utc: tz.utc, here: tz.same ? "" : browserTz(), chats: chats, windows: windowOK(),
           list: (S.home.scheds || []).map(function (x) {
             return {name: x.name, when: x.when, tools: !!x.tools, quiet: !!x.quiet, here: chats && !!conv && x.chat === conv.id,
                     task: x.task || ""};   // so the agent can tell a duplicate under another name
