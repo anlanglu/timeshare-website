@@ -529,6 +529,15 @@ input[type=range] { display: block; width: 100%; height: 36px; margin-top: 0.3re
 .cast-i b .sw { margin-right: 0.5rem; vertical-align: 0; }
 .cast-i span.small { display: block; margin: 0.1rem 0 0.4rem; }
 .cast-i p { font-size: 0.86rem; color: var(--text2); }
+/* feature dots on the model cards: green = has it, red = doesn't (the label dims too, so it never rests on colour alone) */
+ul.feats { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.85rem; margin-top: 0.55rem; font-size: 0.78rem; color: var(--text2); }
+ul.feats li { position: relative; padding-left: 0.85rem; }
+ul.feats li::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+ul.feats li.no { color: var(--muted); }
+ul.feats li.no::before { background: var(--bad); }
+ul.feats li.bits { padding-left: 0; color: var(--text); font-weight: 650; }
+ul.feats li.bits::before { content: none; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #panel-learn details, #panel-media details { margin-top: 0; border-top: 0.5px solid var(--line); padding: 0.3rem 0; }
 #panel-learn details:first-of-type, #panel-media details:first-of-type { border-top: none; }
 #panel-learn details summary, #panel-media details summary { font-size: 0.92rem; color: var(--text); padding: 0.35rem 0; min-height: 44px; display: flex; align-items: center; }
