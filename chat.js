@@ -892,7 +892,10 @@ function MEM_HOWTO(lang) {
   // v4 (owner, 2026-12-22: "I want it more clear for the model when to save to notes and when to save to memory"):
   // the day-trading agent kept making a new note per rule ("Option order timing"), which a scheduled check then
   // never read; another chat made a note called "Profile". So: what goes in the profile, what goes in a note, and
-  // add to the topic's note (the names of all notes are in the memory text: memOthers)
+  // add to the topic's note (the names of all notes are in the memory text: memOthers). Also (owner, same day: "make
+  // the model say that it saves something only after they actually saved"): a reply can't know whether its tags
+  // worked, so it's told not to say it saved anything; the line under the reply says it once it's done (memClaim
+  // catches a reply that says it anyway with nothing behind it)
   var pick = lang ? function (en, zh) { return lang === "zh" ? zh : en; } : L;
   return pick("You can save short facts about this person for their future chats, in one of two places. " +
     "Their profile, with <remember>Vegetarian</remember>: only facts about the person themselves that a chat on any " +
@@ -914,9 +917,11 @@ function MEM_HOWTO(lang) {
     "copy: save the new version with replaces=\"words from the old line\", like <remember note=\"Garden\" " +
     "replaces=\"bed 2\">Tomatoes moved to bed 3</remember>, and it takes the old line's place. A note holds 4,000 " +
     "characters, the profile 1,600. When they ask you to forget something, end your reply with <forget>words from that " +
-    "fact</forget> (add note=\"...\" for a fact in a note). The page hides these tags, shows the person what was saved " +
-    "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
-    "from their next chat.",
+    "fact</forget> (add note=\"...\" for a fact in a note). The page hides these tags and, once a change is done, " +
+    "shows the person what was saved or removed and lets them undo it. So do not write the tags anywhere else or " +
+    "explain them, and don't say in words that you saved, updated or forgot something (no \"Saved to memory\", " +
+    "\"Noted in your profile\" or \"I'll remember that\"): you can't see whether it worked, and the line the page " +
+    "shows under your reply is how they know. Saved facts apply from their next chat.",
     "你可以为这个用户保存简短的信息，供他们以后的对话使用，保存的地方有两个。" +
     "个人资料，写 <remember>素食者</remember>：只放关于这个人本身、任何话题的对话都可能用到的信息：他们是谁、" +
     "生活中的人和宠物、住在哪里、使用的语言、喜好，以及希望你怎样回答。每个对话、每次定时任务和每个请求都会读个人资料。" +
@@ -935,7 +940,9 @@ function MEM_HOWTO(lang) {
     "<remember note=\"花园\" replaces=\"二号床\">番茄移到了三号床</remember>，它就会取代旧的那一行。" +
     "每个笔记最多 4,000 个字符，个人资料最多 1,600 个。" +
     "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是笔记里的信息，加上 note=\"...\"）。" +
-    "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
+    "页面会隐藏这些标签，改动完成后告诉用户保存或删除了什么，并允许撤销。所以不要在别处写这些标签，也不要解释它们；" +
+    "也不要用文字说你保存、更新或忘掉了什么（不要写“已保存到记忆”“已记在你的个人资料里”“我会记住的”）：" +
+    "你看不到它是否成功，用户要看页面在你的回复下面显示的那一行。" +
     "保存的信息从用户的下一个对话开始生效。");
 }
 
@@ -968,6 +975,41 @@ function realTags(s, tagRe) {
   var out = [], code = codeRanges(s), re = new RegExp(tagRe.source, "gi"), m;
   while ((m = re.exec(s))) if (tagCounts(s, m.index, m[0].length, code)) out.push(m);
   return out;
+}
+// A reply that says it saved something but has no save in it (owner, 2026-12-22: "make the model say that it
+// saves something only after they actually saved"). The instructions tell the model not to say it at all; this
+// catches a reply that does anyway with no tag behind it, and says so under it. In the owner's 303 replies it
+// matched the 3 that claimed a save with none ("saved to memory", "Exit-plan memory updated") and nothing else
+// (not "as saved in your notes", "notes updated in <file>"). mtplx-assist.py MEM_CLAIM_* are the same patterns.
+var MEM_CLAIM_W = '(?:"[^"\\n]{1,40}"|\u201c[^\u201d\\n]{1,40}\u201d|(?!and\\b|or\\b)[A-Za-z][\\w\'\u2019-]*)';
+var MEM_CLAIM_EN = new RegExp("\\b(?:saved|stored|added|noted|recorded|remembered|put|written|wrote|kept|filed)\\b" +
+  "(?:\\s+(?:it|that|this|these|them|those|both|all|everything))?\\s+(?:to|in|into|under)\\s+(?:your|my|the|a)?\\s*" +
+  "(?:new\\s+)?(?:" + MEM_CLAIM_W + "\\s+){0,2}?(?:memory|memories|profile|notes?)\\b(?!\\.\\w)" +
+  "|\\b(?:memory|profile)\\s+(?:is\\s+|was\\s+|has\\s+been\\s+)?(?:updated|saved)\\b" +
+  "|\\bI(?:'ll|\u2019ll|\\s+will)\\s+(?:also\\s+)?remember\\b", "gi");
+var MEM_CLAIM_ZH = /(?:已经?|我(?:已经?|会|将|帮你|这就)?)(?:保存|记下|存入|存到|存进|写入|写进|更新)了?[^。！？\n]{0,20}(?:记忆|个人资料|笔记)|我(?:会|将|已经?)?记住/g;
+var MEM_CLAIM_NOT = /\b(?:as|already|were|was|is|are|not|never|no)\s+$/i;
+function memClaim(s) {
+  // the sentence of a reply that says it saved something to memory, or ""
+  var v = String(s || "").replace(/<(remember|forget|schedule|unschedule)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/`([^`\n]*)`/g, "$1");
+  var res = [MEM_CLAIM_EN, MEM_CLAIM_ZH];
+  var end = function (i) {   // a sentence ends at a line break, 。！？, or . ! ? before a space
+    var c = v[i];
+    return c === "\n" || "。！？".indexOf(c) >= 0 || (".!?".indexOf(c) >= 0 && (i + 1 >= v.length || /\s/.test(v[i + 1])));
+  };
+  for (var k = 0; k < res.length; k++) {
+    var re = new RegExp(res[k].source, res[k].flags), m;
+    while ((m = re.exec(v))) {
+      if (MEM_CLAIM_NOT.test(v.slice(Math.max(0, m.index - 12), m.index))) continue;
+      var a = m.index, b = m.index + m[0].length;
+      while (a > 0 && !end(a - 1)) a--;
+      while (b < v.length && !end(b)) b++;
+      var line = v.slice(a, b + 1).replace(/\*+/g, "").replace(/^[\s#>]+/, "").replace(/\s+/g, " ").trim();
+      return line.length > 160 ? line.slice(0, 159) + "…" : line;
+    }
+  }
+  return "";
 }
 function memStrip(s, live) {
   // what the person sees: the reply without its memory tags (or one still being written)
@@ -1199,7 +1241,14 @@ async function memApply(conv, msg) {
     }
     if (op === "forget" && (text || note) && forgets++ < 2) ops.push({op: op, text: text, note: note});
   }
-  if (!ops.length) return;
+  if (!ops.length) {
+    var claim = memClaim(msg.content);    // it says it saved something, with no save behind it
+    if (!claim) return;
+    msg.memOps = [{op: "claim", text: claim}];
+    conv.updated = Date.now(); saveConvs();
+    if (conv === S.cur) paint(msg);
+    return;
+  }
   msg.memOps = ops;                         // claimed at once, so it is never applied twice
   if (conv === S.cur) paint(msg);
   for (var i = 0; i < ops.length; i++) await memRunOp(ops[i], msg.model || conv.model);
@@ -1309,6 +1358,11 @@ function toggleOp(row) {
 function memOpsHTML(m) {
   if (!m.memOps || !m.memOps.length) return "";
   return '<div class="mem-ops">' + m.memOps.map(function (o, i) {
+    if (o.op === "claim") {
+      return opRow(m, "mem", i, esc(L("Nothing was saved to memory. The reply says ", "记忆里什么也没有保存。回复里说")) +
+        "“" + esc(o.text) + "”" + esc(L(", but it had no save in it.", "，但其实没有保存。")),
+        o.ro ? "" : '<button type="button" class="linkish mem-claim">' + esc(L("Ask It to Save", "请它保存")) + "</button>");
+    }
     var where = o.note ? L('the note "' + o.note + '"', "笔记“" + o.note + "”") : L("your profile", "你的个人资料");
     var what = "“" + esc(o.text || o.note) + "”", line, undo = false;
     var retry = !o.ro && !o.undone && !o.retrying && (o.error || o.full);
@@ -2672,6 +2726,7 @@ function memNote(m) {
   // next reply, which can make room (the home base's mem_note says the same, in English)
   var ops = (m.memOps || []).filter(Boolean);
   var parts = ops.map(function (o) {
+    if (o.op === "claim") return "it said it saved something, but nothing was saved: it had no save tag";
     var where = o.note ? 'the note "' + o.note + '"' : "the profile";
     if (o.undone) return "a change to " + where + ", undone by the person";
     if (o.error) return "a change to " + where + " failed";
@@ -3647,6 +3702,11 @@ $("#msgs").addEventListener("click", function (ev) {
       so.undone = true; S.cur.updated = Date.now(); saveConvs(); paint(sm);
       if ($("#settings").open) renderSchedules();
     }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
+  } else if (t.closest(".mem-claim")) {
+    // a reply that said it saved something with no save in it: the words to ask again, in the box, not sent
+    var ci = $("#input"), ask = L("Please save that to memory.", "请把这个保存到记忆里。");
+    ci.value = ci.value.trim() ? ci.value.replace(/\s*$/, " ") + ask : ask;
+    autosize(); ci.focus();
   } else if (t.closest(".mem-retry")) {
     var rm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     var ro = rm && rm.memOps && rm.memOps[+t.closest(".mem-retry").dataset.i];
