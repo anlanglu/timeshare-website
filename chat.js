@@ -813,11 +813,27 @@ function memSnapshot(query, prefer) {
     parts.push(L('Their saved note "' + n.title + '":\n', "他们保存的笔记“" + n.title + "”：\n") + n.text +
                (hist[n.slug] ? "\n" + histPointer(n.slug) : ""));
   });
+  var others = memOthers(notes.map(function (n) { return n.slug; }));
+  if (others) parts.push(others);
   var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; don't mention it unless asked.",
                                                    "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
   return {text: text + MEM_HOWTO(), v: MEM_TEXT_V,
           save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
           at: Date.now()};
+}
+var MEM_OTHERS_MAX = 60;
+function memOthers(shown) {
+  // the names of the notes this memory copy doesn't show, so a save goes into the topic's note instead of a new
+  // one (the home base: note_names)
+  var names = S.mem.notes.filter(function (n) { return shown.indexOf(n.slug) < 0; })
+    .map(function (n) { return n.title; }).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+  if (!names.length) return "";
+  var more = names.length - MEM_OTHERS_MAX;
+  names = names.slice(0, MEM_OTHERS_MAX);
+  return L("Their other notes, not shown here: " + names.map(function (t) { return '"' + t + '"'; }).join(", ") +
+           (more > 0 ? " and " + more + " more" : "") + ".",
+           "他们的其他笔记（这里没有显示）：" + names.map(function (t) { return "“" + t + "”"; }).join("、") +
+           (more > 0 ? "，还有 " + more + " 个" : "") + "。");
 }
 // The notes a long chat saves to were often not in its memory copy: it was taken when the chat started (the
 // day-trading chat began before its "Options exits" note existed, so it never saw it), and picked by the first
@@ -858,8 +874,9 @@ async function memRefresh(conv) {
 // v2 (2026-12-18) added replaces=: an agent had saved a new copy of a running list each day until its note was
 // full, and the newest copy wasn't saved. v3 (the same day): memory is not a log. A chat keeps its memory text
 // word for word, so memRenew gives an older one a fresh copy (the cache of its opening is lost either way), or,
-// with memory out of reach, the current instructions in place of its old ones (the home base: mem_text).
-var MEM_TEXT_V = 3, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
+// with memory out of reach, the current instructions in place of its old ones (the home base: mem_text). v4
+// (2026-12-22): profile or note, and the names of the other notes.
+var MEM_TEXT_V = 4, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
 function memRenew(conv) {
   var m = conv.memory;
   if (!m || !m.save || !m.text || m.v === MEM_TEXT_V) return;
@@ -872,12 +889,24 @@ function memRenew(conv) {
   m.v = MEM_TEXT_V;
 }
 function MEM_HOWTO(lang) {
+  // v4 (owner, 2026-12-22: "I want it more clear for the model when to save to notes and when to save to memory"):
+  // the day-trading agent kept making a new note per rule ("Option order timing"), which a scheduled check then
+  // never read; another chat made a note called "Profile". So: what goes in the profile, what goes in a note, and
+  // add to the topic's note (the names of all notes are in the memory text: memOthers)
   var pick = lang ? function (en, zh) { return lang === "zh" ? zh : en; } : L;
-  return pick("You can save short facts about this person for their future chats. To save one, end your reply with " +
-    "a line like <remember>Vegetarian</remember>, or <remember note=\"Garden\">Tomatoes are in bed 2</remember> for " +
-    "one of their projects. Save when they ask you to remember something, and also on your own when you learn " +
-    "something lasting: who they are (work, where they live, languages), how they want you to answer, or an ongoing " +
-    "project and its key decisions. Do not save one-off requests, guesses or things already saved; never passwords, " +
+  return pick("You can save short facts about this person for their future chats, in one of two places. " +
+    "Their profile, with <remember>Vegetarian</remember>: only facts about the person themselves that a chat on any " +
+    "topic might need: who they are, the people and pets in their life, where they live, languages, tastes, how they " +
+    "want you to answer. Every chat, scheduled run and request reads the profile. " +
+    "A note, with <remember note=\"Garden\">Tomatoes are in bed 2</remember>: what belongs to one topic or project " +
+    "(trading, health, a trip, a hobby): its rules, targets, decisions and current plan. A note is read only in chats " +
+    "and scheduled runs about its topic, so keep each topic in one note, its rules above all: when a note named above " +
+    "covers the topic, use its exact name (if several do, the broadest one, where the topic's rules are). Make a new note only for a topic none of them covers, and name it after the " +
+    "topic in a word or two (\"Garden\", \"Health\", \"Japan trip\"), never after one fact, day or item (not " +
+    "\"Watering time\", \"Dec 17 plan\" or \"AAPL position\"). Never make a note called \"Profile\". If you're unsure, " +
+    "ask whether a chat on another topic would need it: if so, the profile; if not, the topic's note. " +
+    "Save when they ask you to remember something, and also on your own when you learn something lasting about them " +
+    "or one of their topics. Do not save one-off requests, guesses or things already saved; never passwords, " +
     "keys or other secrets. Memory is not a log: don't save day-by-day entries, running totals or each update of a " +
     "list or status. Keep those in the chat, or in a file in your work folder when you have one, and save only what " +
     "lasts (a target, a rule, a decision, the current plan). At most 2 per " +
@@ -885,20 +914,27 @@ function MEM_HOWTO(lang) {
     "copy: save the new version with replaces=\"words from the old line\", like <remember note=\"Garden\" " +
     "replaces=\"bed 2\">Tomatoes moved to bed 3</remember>, and it takes the old line's place. A note holds 4,000 " +
     "characters, the profile 1,600. When they ask you to forget something, end your reply with <forget>words from that " +
-    "fact</forget> (add note=\"...\" for a project note). The page hides these tags, shows the person what was saved " +
+    "fact</forget> (add note=\"...\" for a fact in a note). The page hides these tags, shows the person what was saved " +
     "or removed, and lets them undo it, so do not write the tags anywhere else or explain them. Saved facts apply " +
     "from their next chat.",
-    "你可以为这个用户保存简短的信息，供他们以后的对话使用。要保存一条，就在回复的最后另起一行写上 " +
-    "<remember>素食者</remember>；如果是关于他们某个项目的，就写 <remember note=\"花园\">番茄种在二号床</remember>。" +
-    "当用户请你记住某件事时保存；另外，当你了解到长期有效的信息时也可以主动保存：他们是谁（工作、住在哪里、使用的语言）、" +
-    "希望你怎样回答，或者某个正在进行的项目及其关键决定。不要保存一次性的请求、猜测或已经保存过的内容；" +
+    "你可以为这个用户保存简短的信息，供他们以后的对话使用，保存的地方有两个。" +
+    "个人资料，写 <remember>素食者</remember>：只放关于这个人本身、任何话题的对话都可能用到的信息：他们是谁、" +
+    "生活中的人和宠物、住在哪里、使用的语言、喜好，以及希望你怎样回答。每个对话、每次定时任务和每个请求都会读个人资料。" +
+    "笔记，写 <remember note=\"花园\">番茄种在二号床</remember>：属于某一个话题或项目（交易、健康、一次旅行、一个爱好）" +
+    "的内容：它的规则、目标、决定和当前的计划。只有关于这个话题的对话和定时任务才会读到这个笔记，所以每个话题放在一个笔记里，" +
+    "尤其是它的规则：如果上面列出的某个笔记涵盖了这个话题，就用它的确切名字（如果有好几个，就用最宽泛的那个，也就是放这个话题规则的那个）。只有没有任何笔记涵盖的新话题才新建笔记，" +
+    "用一两个词按话题命名（“花园”“健康”“日本旅行”），不要按某一条信息、某一天或某一项命名（不要用“浇水时间”" +
+    "“12 月 17 日计划”“AAPL 持仓”）。不要新建名叫“个人资料”或“Profile”的笔记。拿不准时，问自己：别的话题的对话" +
+    "需要它吗？需要就放个人资料，不需要就放这个话题的笔记。" +
+    "当用户请你记住某件事时保存；另外，当你了解到关于他们或他们某个话题的长期有效的信息时也可以主动保存。" +
+    "不要保存一次性的请求、猜测或已经保存过的内容；" +
     "绝不保存密码、密钥或其他机密。记忆不是日志：不要保存每天的记录、累计数字，或清单、状态的每一次更新。" +
     "这些留在对话里，或者（如果你有工作文件夹）写进那里的文件；只保存长期有效的内容（目标、规则、决定、当前的计划）。" +
     "每条回复最多保存 2 条，每条都要简短。" +
     "如果已保存的内容有了变化（计划、状态、清单），不要再存一份：用 replaces=\"旧的那一行里的词\" 保存新版本，例如 " +
     "<remember note=\"花园\" replaces=\"二号床\">番茄移到了三号床</remember>，它就会取代旧的那一行。" +
     "每个笔记最多 4,000 个字符，个人资料最多 1,600 个。" +
-    "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是项目笔记，加上 note=\"...\"）。" +
+    "当用户请你忘掉某件事时，在回复最后写上 <forget>那条信息里的词</forget>（如果是笔记里的信息，加上 note=\"...\"）。" +
     "页面会隐藏这些标签，告诉用户保存或删除了什么，并允许撤销，所以不要在别处写这些标签，也不要解释它们。" +
     "保存的信息从用户的下一个对话开始生效。");
 }
