@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261222b">
-<link rel="stylesheet" href="chat.css?v=20261219c">
+<link rel="stylesheet" href="chat.css?v=20261222a">
 <script src="i18n.js?v=20261214c"></script>
 </head>
 <body class="chat-page">
@@ -311,6 +311,10 @@
             <label for="sched-chat-new" data-en="Results go to" data-zh="结果发到">Results go to</label>
             <select id="sched-chat-new"><option value="">A New Chat Each Time</option></select>
           </div>
+          <div id="sched-model-wrap" hidden>
+            <label for="sched-model-new" data-en="Model" data-zh="模型">Model</label>
+            <select id="sched-model-new"><option value="">Default Model</option></select>
+          </div>
           <div id="sched-quiet-wrap" hidden>
             <label class="check toggle"><input type="checkbox" id="sched-quiet"><span data-lang="en">Only Post When It Finds Something</span><span data-lang="zh">只在有发现时发出来</span></label>
             <p class="muted small"><span data-lang="en">For frequent checks. A run with nothing to report only updates when it last checked.</span><span data-lang="zh">适合频繁的检查。没有可报告内容的运行只更新“上次检查”的时间。</span><span class="info" data-en-tip="Quiet checks|Each run is told to answer “nothing to report” when nothing needs you and it did nothing. Those runs add nothing to the chat and send no notification; the chat shows one line with when it last checked. A run that found or did something is posted and notifies you. A failure is posted once, not at every run." data-zh-tip="安静检查|每次运行时，如果没有需要你处理的事、它也没做任何事，就回答“无事可报”。这样的运行不会往对话里加消息，也不发通知；对话里只显示一行“上次检查”的时间。有发现或做了事的运行才会发出来并通知你。出错只发一次，不会每次都发。"></span></p>
@@ -463,6 +467,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261222c"></script>
+<script src="chat.js?v=20261222d"></script>
 </body>
 </html>

@@ -5571,13 +5571,17 @@ async function renderSchedules() {
       var to = !schedChatOK() ? "" : '<label class="sched-to"><span>' + esc(L("Results go to", "结果发到")) + "</span>" +
         '<select data-act="sched-chat" aria-label="' + esc(L("Where the results of ", "结果发到哪里：") + s.name) + '">' +
         chatChoices(s.chat || "") + "</select></label>";
+      var mdl = !schedModelOK() || !S.models.length ? "" : '<label class="sched-to"><span>' + esc(L("Model", "模型")) + "</span>" +
+        '<select data-act="sched-model" aria-label="' + esc(L("The model “" + s.name + "” runs on", "“" + s.name + "”用的模型")) + '">' +
+        modelChoices(s.model || "", schedModelBlank(s.chat)) + "</select></label>";
       return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span>" +
         (s.task ? '<span class="note-snip sched-task-snip">' + esc(String(s.task).slice(0, 160)) + (String(s.task).length > 160 ? "…" : "") + "</span>" : "") +
         (s.quiet && s.last_check && s.last_check.note ? '<span class="note-snip">' + esc(L("Last check: ", "上次检查：") + s.last_check.note) + "</span>" : "") +
-        to + "</div>" +
+        "</div>" +
         '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run Now", "立即运行")) + "</button>" +
         '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button>" +
+        (to || mdl ? '<div class="sched-picks">' + to + mdl + "</div>" : "") +
         (quietOK() ? '<label class="check toggle sched-quiet-row"><input type="checkbox" data-act="sched-quiet"' + (s.quiet ? " checked" : "") +
                      ' aria-label="' + esc(L("Only post results of “" + s.name + "” when it finds something", "“" + s.name + "”只在有发现时发出来")) + '"><span>' +
                      esc(L("Only Post When It Finds Something", "只在有发现时发出来")) + "</span></label>" : "") + "</div>";
@@ -5588,7 +5592,32 @@ async function renderSchedules() {
   $("#sched-quiet-wrap").hidden = !quietOK();
   $("#sched-ex-window").hidden = !windowOK();
   if (schedChatOK()) pick.innerHTML = chatChoices(pick.value || "");
+  var mpick = $("#sched-model-new");
+  $("#sched-model-wrap").hidden = !homeOn() || !S.models.length;
+  mpick.innerHTML = modelChoices(mpick.value || "", schedModelBlank(schedChatOK() ? pick.value : ""));
 }
+// A schedule runs on the model it names; with none, on its chat's model, else the default for new chats
+// (mtplx-assist.py pick_model). Owner, 2026-12-22: "If it has its preferred model I need to be able to configure it".
+function schedModelOK() {
+  // the home base can change a schedule's model (older ones take it only when the schedule is added)
+  return homeOn() && (S.home.features || []).indexOf("sched-model") >= 0;
+}
+function schedModelBlank(chat) {
+  return chat ? L("Same as Its Chat", "跟它的对话一样") : L("Default Model", "默认模型");
+}
+function modelChoices(cur, blank) {
+  // a retired model shows as the one the host runs instead (SUCCESSOR); one this key can't use stays named
+  var id = S.byId[cur] ? cur : S.byId[SUCCESSOR[cur]] ? SUCCESSOR[cur] : cur;
+  var opts = S.models.map(function (m) { return {id: m.id, name: m.name}; });
+  if (id && !S.byId[id]) opts.push({id: id, name: id + L(" (not available to your key)", "（你的密钥不能用）")});
+  return '<option value="">' + esc(blank) + "</option>" + opts.map(function (o) {
+    return '<option value="' + esc(o.id) + '"' + (o.id === id ? " selected" : "") + ">" + esc(o.name) + "</option>";
+  }).join("");
+}
+$("#sched-chat-new").addEventListener("change", function () {
+  var o = $("#sched-model-new").options[0];
+  if (o) o.textContent = schedModelBlank(this.value);
+});
 
 // ---------------------------------------------------------------- schedules from a reply
 // Agents suggest schedules with tools (see the header); replies from before 2026-12-11 may still
@@ -6226,6 +6255,19 @@ $("#sched-list").addEventListener("change", async function (ev) {
     renderSchedules();
     return;
   }
+  if (row && t.dataset.act === "sched-model") {
+    var who = row.querySelector("b").textContent, pick = t.options[t.selectedIndex].textContent;
+    t.disabled = true;
+    try {
+      await hbFetch("PUT", "/api/schedules/" + encodeURIComponent(row.dataset.sid), {model: t.value});
+      toast(t.value ? L("“" + who + "” now runs on " + pick + ".", "“" + who + "”现在用 " + pick + "。")
+        : row.querySelector("select[data-act=sched-chat]") && row.querySelector("select[data-act=sched-chat]").value
+          ? L("“" + who + "” now uses its chat's model.", "“" + who + "”现在用它的对话的模型。")
+          : L("“" + who + "” now uses the default model.", "“" + who + "”现在用默认模型。"));
+    } catch (e) { toast(L("Not changed: ", "没有更改：") + homeErrText(e)); }
+    renderSchedules();
+    return;
+  }
   if (!row || t.dataset.act !== "sched-chat") return;
   var name = row.querySelector("b").textContent, opt = t.options[t.selectedIndex];
   t.disabled = true;
@@ -6244,9 +6286,10 @@ $("#sched-add-btn").addEventListener("click", async function () {
     var body = {when: when, task: task, tools: $("#sched-tools").checked};
     if (schedChatOK()) body.chat = $("#sched-chat-new").value;
     if (quietOK() && $("#sched-quiet").checked) body.quiet = true;
+    if ($("#sched-model-new").value) body.model = $("#sched-model-new").value;
     await hbFetch("POST", "/api/schedules", body);
     $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false; $("#sched-quiet").checked = false;
-    $("#sched-chat-new").value = "";
+    $("#sched-chat-new").value = ""; $("#sched-model-new").value = "";
     $("#sched-add").open = false;
     toast(L("Schedule added", "定时任务已添加。"));
   } catch (e) { toast(L("Not added: ", "没有添加：") + homeErrText(e)); }
