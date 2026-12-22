@@ -91,7 +91,12 @@ var MODELS = {
   // Studio's blue in stripes (app.css); `line` is the solid colour for strokes such as gauges
   "mtplx-gemma4u":   { name: "Gemma 4 26B-A4B Uncensored", color: "var(--m-gemma4u)", line: "var(--m-studio)", port: 8015 },
   // 3D's violet in stripes the other way (app.css)
-  "mtplx-gemma4":    { name: "Gemma 4 31B", color: "var(--m-gemma4)", line: "var(--m-3d)", port: 8016 }
+  "mtplx-gemma4":    { name: "Gemma 4 31B", color: "var(--m-gemma4)", line: "var(--m-3d)", port: 8016 },
+  // ComfyUI's coral and the retired image service's pink, in stripes (app.css)
+  "mtplx-glimmer":   { name: "Muse Glimmer 1.5 30B", color: "var(--m-glimmer)", line: "var(--m-comfy)", port: 8017 },
+  "mtplx-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-image)", port: 8018 },
+  // qwen48's orange in stripes (app.css)
+  "mtplx-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", line: "var(--m-qwen48)", port: 8019 }
 };
 // Models removed from the host arrive from stats.json as one "retired" entry
 // (generate_dashboard.py counts every provider without a conf there).
@@ -107,7 +112,7 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["mtplx-qwen48", "mtplx-gemma4", "mtplx-qwen4ou8", "mtplx-gemma4u", "mtplx-inkling"];   // the 6-bit qwen4/qwen4ou: "Retired" since 2026-12-14
+var CHAT_ORDER = ["mtplx-qwen48", "mtplx-gemma4", "mtplx-glimmer", "mtplx-qwen4ou8", "mtplx-mistral5u", "mtplx-gemma4u", "mtplx-glimmerou", "mtplx-inkling"];   // the 6-bit qwen4/qwen4ou: "Retired" since 2026-12-14
 var modelInfo = function (key) {
   if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };

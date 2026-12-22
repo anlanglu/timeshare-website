@@ -23,7 +23,16 @@
    modes); Studio, the solid blue, sits far away among the media jobs. Gauges use the solid blue.
    A tenth, gemma4 (Gemma 4 31B, 2026-12-18), is 3D's violet in stripes the other way (45°),
    stacked between qwen48 and qwen4ou8 (validated in that order, both modes; 3D sits among the
-   media jobs). Gauges use the solid violet. */
+   media jobs). Gauges use the solid violet.
+   An eleventh and twelfth, Muse Glimmer 1.5 (2026-12-21): glimmer is ComfyUI's coral in 135°
+   stripes, stacked between gemma4 and qwen4ou8; glimmerou (OpenUncensored) is the retired image
+   service's pink in 45° stripes, between gemma4u and inkling. Validated in that order, both modes
+   (adjacent CVD 6.5 dark / 6.9 light: legal only because the stripes are a second cue).
+   Gauges use the solid coral and pink.
+   A thirteenth, mistral5u (Mistral 5 Nano OpenUncensored, 2026-12-21), is qwen48's orange (Mistral's
+   own colour) in 45° stripes, stacked between qwen4ou8 and gemma4u. Validated in that order, both
+   modes, with the media jobs after the chat models: no pair worse than before. Its gauge is the solid
+   orange, like qwen48's; the two never run together (69 + 64 GB is over the budget). */
 :root {
   color-scheme: dark;
   --bg: #000000;                       /* page */
@@ -55,6 +64,9 @@
   --m-qwen48: var(--m-qwen4);          /* qwen4's orange, which it took over on 2026-12-14 */
   --m-gemma4u: repeating-linear-gradient(135deg, var(--m-studio) 0 3px, transparent 3px 5px);   /* Studio's blue in stripes */
   --m-gemma4: repeating-linear-gradient(45deg, var(--m-3d) 0 3px, transparent 3px 5px);   /* 3D's violet, stripes the other way */
+  --m-glimmer: repeating-linear-gradient(135deg, var(--m-comfy) 0 3px, transparent 3px 5px);   /* ComfyUI's coral in stripes */
+  --m-glimmerou: repeating-linear-gradient(45deg, var(--m-image) 0 3px, transparent 3px 5px);   /* the retired image service's pink in stripes */
+  --m-mistral5u: repeating-linear-gradient(45deg, var(--m-qwen4) 0 3px, transparent 3px 5px);   /* qwen48's orange in stripes */
   --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767; --m-studio: #3987e5;   /* the blue slot, freed when qwen4ou retired; validated 2026-12-14 (dataviz, adjacent after ComfyUI) */
   --wait-1: #3987e5; --wait-2: #86b6ef; --wait-3: #cde2fb;   /* a sequential ramp: started at once → waited longest */
   --dur-waited: #e6ebf5;

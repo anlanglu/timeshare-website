@@ -49,7 +49,9 @@ var CHAT = [ // weights only; a long conversation reserves extra on top (retired
   { name: "Qwen4 35B-A3B 8-bit", def: true, gb: 69 },
   { name: "Qwen4 OpenUncensored 8-bit", gb: 68 },
   { name: "Gemma 4 Uncensored", gb: 58.5 },
-  { name: "Gemma 4 31B", gb: 79.5 }
+  { name: "Gemma 4 31B", gb: 79.5 },
+  { name: "Muse Glimmer 1.5", gb: 67.5 },
+  { name: "Muse Glimmer Uncensored", gb: 67.5 }
 ];
 var TOOLS = {
   video: {

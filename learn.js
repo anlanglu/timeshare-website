@@ -40,7 +40,9 @@ var MODELS = [
   { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
   { k: "qwen48",    name: "Qwen4 35B-A3B 8-bit",                base: 69, kib: 48, ctx: 458752, color: "var(--m-qwen48)",   pre: [5698, 3268], dec: 138 },
   { k: "gemma4u",   name: "Gemma 4 26B-A4B Uncensored",         base: 58.5, kib: 64, ctx: 262144, color: "var(--m-gemma4u)", pre: [3212, 1741], dec: 64 },
-  { k: "gemma4",    name: "Gemma 4 31B",                        base: 79.5, kib: 160, ctx: 98304, color: "var(--m-gemma4)", pre: [643, 325], dec: 23 }
+  { k: "gemma4",    name: "Gemma 4 31B",                        base: 79.5, kib: 160, ctx: 98304, color: "var(--m-gemma4)", pre: [643, 325], dec: 23 },
+  { k: "glimmer",   name: "Muse Glimmer 1.5 30B",               base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmer)", pre: [770, 603], dec: 26 },
+  { k: "glimmerou", name: "Muse Glimmer 1.5 30B OpenUncensored", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
@@ -108,7 +110,7 @@ var PARTS = {
            "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它用保存的指纹核对你的密钥（从不保存密钥本身），估算所需内存，维持排队秩序，并启动或停掉模型来腾出空间。100 GB 预算归它管：媒体工具每个任务开始前都向它申请内存，任务服务器里的智能体也和其他人一样通过它调用模型。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  models: { label: ["Chat Models", "聊天模型"], sub: ["5 models, 34.5–79.5 GB", "5 个模型，34.5–79.5 GB"],
+  models: { label: ["Chat Models", "聊天模型"], sub: ["7 models, 34.5–79.5 GB", "7 个模型，34.5–79.5 GB"],
     text: ["Each model takes 34.5–79.5 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.",
            "每个模型占 34.5–79.5 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
