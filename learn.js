@@ -1,6 +1,6 @@
 /* "How it works" tab: small interactive explainers. Everything here runs in the
    browser from numbers copied out of the host's configs and benchmarks
-   (mtplx-host/model-config/*.conf, benchmark/results/M5Max-128GB). They are teaching approximations, not
+   (local-ai-host/model-config/*.conf, benchmark/results/M5Max-128GB). They are teaching approximations, not
    live data: if the host's configs change, update the tables below.
    Started lazily by index.html the first time the tab is opened.
    i18n: translatable table fields are [English, 中文] pairs read at draw time
@@ -12,7 +12,7 @@ var $ = function (s, r) { return (r || document).querySelector(s); };
 var esc = function (s) {
   return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
 };
-var L = window.MtplxI18n.L, isZh = window.MtplxI18n.isZh;
+var L = window.LocalAiI18n.L, isZh = window.LocalAiI18n.isZh;
 // Read an [English, 中文] pair NOW (at draw time), so a language switch re-renders it.
 var T = function (v) { return L(v[0], v[1]); };
 var fmtTok = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n); };
@@ -574,13 +574,13 @@ var api = {
     initSpeed($("#learn-speed"));
   }
 };
-window.MtplxLearn = api;
+window.LocalAiLearn = api;
 
 // Language switch: swap every container for a fresh empty one (cloneNode(false)
 // keeps the id, drops the children AND the listeners bound on them, so nothing
 // double-binds), reset the guard, and rebuild now if this tab is on screen.
 // If it is hidden, the next showTab() call to start() rebuilds it anyway.
-MtplxI18n.onChange(function () {
+LocalAiI18n.onChange(function () {
   ["learn-map", "learn-journey", "learn-memory", "learn-context", "learn-speed"].forEach(function (id) {
     var old = document.getElementById(id);
     if (old) old.parentNode.replaceChild(old.cloneNode(false), old);
