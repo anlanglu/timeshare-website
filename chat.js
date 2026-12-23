@@ -98,7 +98,9 @@
              (POST /api/everything/asks), which files it into the chat it belongs in, answers
              it there as this page would (agentTask / buildMessages have Python twins in
              local-ai-assist.py: change them together), adds both to that chat, and fills in the
-             reply here ("working" until then; deskPoll follows it). Requests from other AI
+             reply here ("working" until then; deskPoll follows it). The Tools button counts here
+             too (sent as `tools`). Schedules an answer suggests are kept on the filed reply and
+             added from either place (schedHome). Requests from other AI
              agents arrive the same way, over the home base's /everything/mcp (msg.desk.via
              names the agent). See "Everything (home base)" below.
    Keys      Made in the person's own browser (makeKey), never on the host. "Request one" on
@@ -1631,6 +1633,10 @@ function replaceConv(old, fresh) {
   var i = S.convs.indexOf(old);
   if (i >= 0) S.convs[i] = fresh; else S.convs.push(fresh);
   if (S.cur === old) S.cur = fresh;
+  // Everything shows the suggested schedules of the replies filed in other chats from those chats
+  if (isEverything(S.cur) && !isEverything(fresh)) S.cur.messages.forEach(function (m) {
+    if (m.desk && m.desk.chat && m.desk.chat.id === fresh.id && (schedHome(S.cur, m).msg.schedOps || []).length) paint(m);
+  });
 }
 // Until 2026-12-19 a full localStorage made saveLocal keep older chats without their pictures (the
 // message says how many: `dropped`), and after a reload that copy was all this page had. The home base
@@ -2147,6 +2153,7 @@ function renderModels() {
     (other ? L(", or switch to ", "，或者换用已经加载的 ") + other.name + L(", which is.", "。") : L(".", "。"));
   if (S.cur && S.cur.compacting && !compactStuck(S.cur)) hint.textContent += L(" Summarising older messages in the background.",
     " 正在后台总结较早的消息。");
+  if (isEverything(S.cur)) everythingHint();     // it has its own; the status poll redraws this line
   renderTools();
 }
 function renderTools() {
@@ -3714,20 +3721,22 @@ $("#msgs").addEventListener("click", function (ev) {
     if (t.closest(".retry-msg")) retry(id);
     else navigator.clipboard.writeText(memStrip(m.content)).then(function () { toast(L("Copied", "已复制")); });
   } else if (t.closest(".sched-go") || t.closest(".sched-skip")) {
-    var gm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    var ga = schedHome(S.cur, S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; }));
+    var gc = ga.conv, gm = ga.msg;
     var btn = t.closest(".sched-go") || t.closest(".sched-skip");
     var go = gm && gm.schedOps && gm.schedOps[+btn.dataset.i];
     if (!go || !go.pending) return;
-    if (t.closest(".sched-skip")) { go.pending = false; go.skipped = true; S.cur.updated = Date.now(); saveConvs(); paint(gm); return; }
+    if (t.closest(".sched-skip")) { go.pending = false; go.skipped = true; gc.updated = Date.now(); saveConvs(); schedPaint(gc, gm); return; }
     btn.disabled = true;
-    schedAdd(S.cur, gm, go);
+    schedAdd(gc, gm, go);
   } else if (t.closest(".sched-undo")) {
-    var sm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    var sa = schedHome(S.cur, S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; }));
+    var sc = sa.conv, sm = sa.msg;
     var so = sm && sm.schedOps && sm.schedOps[+t.closest(".sched-undo").dataset.i];
     if (!so || so.undone) return;
     t.disabled = true;
     schedUndo(so).then(function () {
-      so.undone = true; S.cur.updated = Date.now(); saveConvs(); paint(sm);
+      so.undone = true; sc.updated = Date.now(); saveConvs(); schedPaint(sc, sm);
       if ($("#settings").open) renderSchedules();
     }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
   } else if (t.closest(".mem-claim")) {
@@ -4145,7 +4154,7 @@ $("#home-join-btn").addEventListener("click", async function () {
 // One chat, at the top of the list, that knows about all the others (local-ai-assist.py, "Everything").
 // What is asked there goes to the home base (POST /api/everything/asks): a short model call files it
 // into the chat it belongs in, it is answered there as this page would answer it (that chat's
-// memory, history, files, and Tools if its last reply used them), the request and answer are added
+// memory, history and files, with Tools when the Tools button is on), the request and answer are added
 // to that chat, and Everything shows them with "Filed in <chat>". A request that fits no chat is
 // answered in Everything. Other AI agents can ask it too, at <home base>/everything/mcp with an
 // Everything key (Settings → Home Base). Its replies are made on the home base, so this page only
@@ -4186,7 +4195,10 @@ async function everythingSend(text) {
   if (DESK.sending) return false;
   DESK.sending = true;
   try {
-    var r = await hbFetch("POST", "/api/everything/asks", {message: text});
+    var ask = {message: text};
+    // the Tools button, as in any other chat (owner, 2026-12-23); a key without Tools leaves it to the home base
+    if (S.agent.agent) ask.tools = toolsOn();
+    var r = await hbFetch("POST", "/api/everything/asks", ask);
     if (r.data && r.data.conv) takeHomeCopy(r.data.conv);
     deskWatch();
     return true;
@@ -4261,8 +4273,12 @@ function renderComposer() {
     return;
   }
   $("#input").placeholder = ev ? L("Ask Everything", "问“总管”") : L("Message", "发消息");
-  if (ev) $("#hint").textContent = L("Each request goes to the chat it belongs in and is answered there; the answer shows here too.",
-                                    "每个请求都会被放进它所属的对话，并在那里回答；回答也会显示在这里。");
+  if (ev) everythingHint();
+}
+function everythingHint() {
+  $("#hint").textContent = L("Each request goes to the chat it belongs in and is answered there; the answer shows here too.",
+                             "每个请求都会被放进它所属的对话，并在那里回答；回答也会显示在这里。") +
+    (S.agent.agent && !toolsOn() ? L(" Tools are off: it can't look things up or change files.", " 工具已关闭：不能查资料，也不能改文件。") : "");
 }
 
 // Settings → Home Base → Everything: whether other agents may ask it, and their key
@@ -6071,7 +6087,7 @@ async function schedAdd(conv, msg, o) {
   } catch (e) {}
   conv.updated = Date.now();
   saveConvs();
-  if (conv === S.cur) paint(msg);
+  schedPaint(conv, msg);
   if ($("#settings").open) renderSchedules();
 }
 async function schedUndo(o) {
@@ -6082,9 +6098,26 @@ async function schedUndo(o) {
   } else if (o.removed) await hbFetch("POST", "/api/schedules", o.removed);
   await schedList().catch(function () {});
 }
+function schedHome(conv, m) {
+  // where a reply's suggested schedules live: an answer Everything filed in another chat keeps them there, so
+  // one Add settles both places
+  var d = isEverything(conv) && m && m.desk && m.desk.chat;
+  if (!d || !d.msg) return {conv: conv, msg: m};
+  var c = S.convs.find(function (x) { return x.id === d.id; });
+  var x = c && c.messages.find(function (y) { return y.id === d.msg; });
+  return x ? {conv: c, msg: x} : {conv: conv, msg: m};
+}
+function schedPaint(conv, msg) {
+  // the reply itself, or Everything's copy of it when that is what is open
+  if (conv === S.cur) return paint(msg);
+  if (isEverything(S.cur)) S.cur.messages.forEach(function (m) { if (schedHome(S.cur, m).msg === msg) paint(m); });
+}
 function schedOpsHTML(m) {
+  var at = schedHome(S.cur, m), away = at.msg !== m;
+  m = at.msg;
   if (!m.schedOps || !m.schedOps.length) return "";
-  var tz = homeTz();
+  var tz = homeTz(), here = away ? L("results go to “" + convLabel(at.conv) + "”", "结果发到“" + convLabel(at.conv) + "”")
+                                 : L("results come to this chat", "结果发到这个对话");
   return '<div class="mem-ops sched-ops">' + m.schedOps.map(function (o, i) {
     var what = "“" + esc(o.name) + "”", line, undo = false;
     var goes = o.chat != null ? o.chat : schedChatOK() ? (o.ask === "new" ? "" : "here") : null;     // as schedChatFor
@@ -6093,8 +6126,7 @@ function schedOpsHTML(m) {
       return '<div class="mem-op sched-ask">' + (o.op === "add"
         ? "⏰ " + esc(L("Schedule ", "定时任务 ")) + what + ": " + when + (o.tools ? esc(L(", with tools", "，使用工具")) : "") +
           (o.quiet ? esc(L(", only posted when it finds something", "，只在有发现时发出来")) : "") +
-          (goes == null ? "" : " · " + esc(goes ? L("results come to this chat", "结果发到这个对话")
-                                                : L("each result in a new chat", "每次结果一个新对话"))) +
+          (goes == null ? "" : " · " + esc(goes ? here : L("each result in a new chat", "每次结果一个新对话"))) +
           '<div class="sched-task">' + esc(o.task) + "</div>"
         : esc(L("Remove the schedule ", "删除定时任务 ")) + what) +
         '<div class="btns"><button type="button" class="btn small primary sched-go" data-i="' + i + '">' +
@@ -6111,8 +6143,7 @@ function schedOpsHTML(m) {
     else if (o.op === "add") {
       line = "⏰ " + esc(o.replaced ? L("Updated the schedule ", "已更新定时任务 ") : L("Scheduled ", "已安排定时任务 ")) + what + ": " + when +
         (o.tools ? esc(L(", with tools", "，使用工具")) : "") + (o.quiet ? esc(L(", only posted when it finds something", "，只在有发现时发出来")) : "") +
-        (o.chat == null ? "" : " · " + esc(o.chat ? L("results come to this chat", "结果发到这个对话")
-                                                  : L("each result in a new chat", "每次结果一个新对话"))) +
+        (o.chat == null ? "" : " · " + esc(o.chat ? here : L("each result in a new chat", "每次结果一个新对话"))) +
         (o.next ? " · " + esc(L("next ", "下次 ") + fmtNext(o.next)) : "");
       undo = true;
     } else if (o.missing) line = esc(L("No schedule called ", "没有名为这个的定时任务：")) + what;

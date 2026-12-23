@@ -555,7 +555,8 @@ label.check.toggle.sched-quiet-row { flex: 1 0 100%; min-height: 36px; padding: 
 .ev-icon { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 7px; background: var(--accent-fill); color: #fff; flex: none; }
 .ev-icon svg { width: 16px; height: 16px; }
 .everything-row .conv-open .muted { align-self: center; }
-body.in-everything .tool-row { display: none; }
+/* its Tools button, as in any chat; no pictures there yet, and it always uses the saved memory */
+body.in-everything #attach, body.in-everything #mem-chip { display: none; }
 .desk-from { font-size: 0.78rem; opacity: 0.85; margin-bottom: 0.15rem; }
 .filed-link {
   display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; margin-top: 0.55rem; padding: 0.4rem 0.85rem;
