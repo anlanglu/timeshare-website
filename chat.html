@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="chat.webmanifest">
 <link rel="stylesheet" href="app.css?v=20261223a">
-<link rel="stylesheet" href="chat.css?v=20261222a">
+<link rel="stylesheet" href="chat.css?v=20261223a">
 <script src="i18n.js?v=20261223a"></script>
 </head>
 <body class="chat-page">
@@ -109,7 +109,7 @@
           <span id="model-state" class="model-state" aria-live="polite"></span>
           <span class="model-pick"><span id="model-name" class="model-name" aria-hidden="true"></span><select id="model" aria-label="This chat's model" data-en-aria="This chat's model" data-zh-aria="本对话的模型"></select></span>
         </div>
-        <div id="oc-title" class="oc-title" hidden><span class="t"></span><span class="sub"></span></div>
+        <div id="oc-title" class="oc-title" hidden><span class="t"></span><span class="sub"><span class="proj"></span><span id="oc-model-pick" class="model-pick" hidden><span id="oc-model-name" class="model-name" aria-hidden="true"></span><select id="oc-model" aria-label="This session's model" data-en-aria="This session's model" data-zh-aria="这个会话的模型"></select></span></span></div>
       </div>
       <button id="new-chat2" class="icon-btn plain" type="button" aria-label="New Chat" title="New Chat"
               data-en-aria="New Chat" data-zh-aria="新建对话" data-en-title="New Chat" data-zh-title="新建对话"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5z"/></svg></button>
@@ -467,6 +467,6 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="chat.js?v=20261223a"></script>
+<script src="chat.js?v=20261223b"></script>
 </body>
 </html>

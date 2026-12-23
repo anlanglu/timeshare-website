@@ -622,7 +622,11 @@ body.in-everything .tool-row { display: none; }
 }
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-title .sub { font-size: 0.75rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-title .sub { display: flex; align-items: center; justify-content: center; min-width: 0; max-width: 100%;
+  font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.oc-title .proj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oc-title .proj:not(:empty) + .model-pick:not([hidden]) { margin-left: 0.3em; }   /* a flex item drops its last space */
+.oc-title .model-pick { flex: 0 1 auto; }   /* the session's model: like a chat's, the select laid over the name */
 body.in-opencode .chat-title, body.in-opencode .model-row, body.in-opencode #model, body.in-opencode #tools, body.in-opencode #mem-chip,
 body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !important; }
 .oc-tool { margin: 0.4rem 0; padding: 0.45rem 0.75rem; border-radius: 10px; background: var(--fill); font-size: 0.88rem; }

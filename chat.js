@@ -4233,7 +4233,7 @@ function renderComposer() {
   $("#oc-perm").hidden = !(oc && S.cur.permissions && S.cur.permissions.length);
   if (oc) {
     $("#oc-title .t").textContent = S.cur.title || L("OpenCode session", "OpenCode 会话");
-    $("#oc-title .sub").textContent = (S.cur.project ? S.cur.project + " · " : "") + "OpenCode";
+    ocModelHead(S.cur);
     $("#oc-perm").innerHTML = ocPermHTML(S.cur);
     $("#input").placeholder = ocFresh(S.cur) ? L("First message for OpenCode", "给 OpenCode 的第一条消息") : L("Message OpenCode", "给 OpenCode 发消息");
     $("#hint").textContent = ocFresh(S.cur) ? L("Starts a new session in this project, in OpenCode on your home base.", "在家庭基地上的 OpenCode 里，用这个项目开始一个新会话。")
@@ -4314,6 +4314,66 @@ function isOC(c) { return !!(c && c.oc); }
 function ocFresh(c) { return !!(c && c.oc === "new"); }
 function ocListOpen() { try { return localStorage.getItem("mtplx.oc.open") !== "0"; } catch (e) { return true; } }
 function ocPath(sid, rest) { return "/api/opencode/sessions/" + encodeURIComponent(sid) + (rest || ""); }
+// --- a session's model: the Local AI models in OpenCode's settings (the home base lists only those)
+function ocModelOK() { return ocOK() && (S.home.features || []).indexOf("opencode-model") >= 0; }
+async function ocModels(force) {
+  if (!ocModelOK()) return null;
+  var had = S.ocModels;
+  if (had && !force && Date.now() - had.at < 60000) return had;
+  try {
+    var v = (await hbFetch("GET", "/api/opencode/models")).data;
+    S.ocModels = {models: v.models || [], default: v.default || {}, at: Date.now()};
+  } catch (e) { return had || null; }
+  return S.ocModels;
+}
+function ocModelKey(m) { return m && m.provider && m.id ? m.provider + "|" + m.id : ""; }
+function ocModelList() { return (ocModelOK() && S.ocModels && S.ocModels.models) || []; }
+function ocModelFind(key) { return ocModelList().find(function (m) { return ocModelKey(m) === key; }); }
+function ocCurModel(c) {
+  // a session without a model of its own uses OpenCode's default
+  return c && c.model && c.model.id ? c.model : (S.ocModels && S.ocModels.default) || {};
+}
+function ocModelName(ref) {
+  var m = ocModelFind(ocModelKey(ref)) || ocModelList().find(function (x) { return ref && x.id === ref.id; });
+  return m ? m.name : (ref && ref.id) || "";
+}
+function ocModelOptions(cur) {
+  var k = ocModelKey(cur), list = ocModelList(), h = "";
+  if (k && !ocModelFind(k)) {               // e.g. one of OpenCode's own models, picked in OpenCode itself
+    h += '<option value="' + esc(k) + '" selected disabled>' + esc(cur.id + " " + L("(not a Local AI model)", "（不是 Local AI 模型）")) + "</option>";
+  }
+  return h + list.map(function (m) {
+    return '<option value="' + esc(ocModelKey(m)) + '"' + (ocModelKey(m) === k ? " selected" : "") + ">" + esc(m.name) + "</option>";
+  }).join("");
+}
+function ocModelHead(c) {
+  // the model under the session's name, a picker like a chat's
+  var pick = $("#oc-model-pick"), show = !ocFresh(c) && ocModelList().length > 0, proj = c.project || "";
+  $("#oc-title .proj").textContent = show ? (proj ? proj + " ·" : "") : (proj ? proj + " · " : "") + "OpenCode";
+  pick.hidden = !show;
+  if (!show) return;
+  var cur = ocCurModel(c), sel = $("#oc-model"), opts = ocModelOptions(cur);
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }   // left alone while it is open
+  sel.value = ocModelKey(cur);
+  sel.disabled = !!c.modelSaving;
+  $("#oc-model-name").textContent = ocModelName(cur) || L("Model", "模型");
+}
+async function ocSetModel(key) {
+  var c = S.cur, m = ocModelFind(key);
+  if (!isOC(c) || ocFresh(c) || !m || key === ocModelKey(ocCurModel(c))) return;
+  var was = c.model;
+  c.model = {provider: m.provider, id: m.id}; c.modelSaving = true; renderComposer();
+  try {
+    c.model = (await hbFetch("PUT", ocPath(c.oc, "/model"), {provider: m.provider, id: m.id})).data.model || c.model;
+    toast(c.busy ? L("Now " + m.name + ": it takes over at the next step.", "已换成 " + m.name + "：从下一步开始使用。")
+                 : L("Now " + m.name + ": the next reply uses it.", "已换成 " + m.name + "：下一条回复会用它。"));
+  } catch (e) {
+    c.model = was;
+    toast(L("Couldn't change the model: ", "无法更换模型：") + homeErrText(e));
+  }
+  c.modelSaving = false;
+  if (S.cur === c) renderComposer();
+}
 async function ocLoad() {
   if (!ocOK()) { S.oc = null; renderOC(); renderList(); return; }
   try {
@@ -4461,8 +4521,10 @@ function ocOpen(sid) {
   if (sid === "new") return ocNew();
   var s = (S.oc && S.oc.sessions || []).find(function (x) { return x.id === sid; }) || {id: sid, title: "", project: ""};
   S.cur = {id: "oc:" + sid, oc: sid, title: s.title, project: s.project, messages: [], permissions: [], forms: [],
-           busy: s.busy, stamp: "", older: "", loading: true};
+           busy: s.busy, stamp: "", older: "", loading: true, model: {}};
   closeSide(); renderAll(); ocWatch();
+  var c = S.cur;
+  ocModels().then(function () { if (S.cur === c) renderComposer(); });
 }
 async function ocNew() {
   // a new session: pick one of OpenCode's projects, then the first message starts it
@@ -4470,7 +4532,12 @@ async function ocNew() {
            messages: [], permissions: [], forms: [], loading: true};
   S.cur = c; closeSide(); renderAll();
   try {
-    c.projects = (await hbFetch("GET", "/api/opencode/projects")).data.projects || [];
+    var got = await Promise.all([hbFetch("GET", "/api/opencode/projects"), ocModels()]);
+    c.projects = got[0].data.projects || [];
+    var lastM = "";
+    try { lastM = localStorage.getItem("local-ai.oc.model") || ""; } catch (e) {}
+    var pm = ocModelFind(lastM);
+    c.model = pm ? {provider: pm.provider, id: pm.id} : ((S.ocModels && S.ocModels.default) || {});
     var last = "";
     try { last = localStorage.getItem("mtplx.oc.project") || ""; } catch (e) {}
     var pick = c.projects.find(function (p) { return p.directory === last; }) || c.projects[0];
@@ -4498,6 +4565,7 @@ async function ocWatch() {
       ocMerge(c, v);
       Object.assign(c, {title: v.title, project: v.project, permissions: v.permissions || [], forms: v.forms || [],
                         busy: !!v.busy, stamp: v.stamp, loading: false, error: ""});
+      if (!c.modelSaving) c.model = v.model || {};
       var row = (S.oc.sessions || []).find(function (x) { return x.id === c.oc; });
       if (row) { row.busy = c.busy; row.waiting = c.permissions.length; row.asking = c.forms.length; row.title = c.title; }
       if (changed) { ocPaint(); renderList(); }
@@ -4553,6 +4621,9 @@ function ocNewHTML(c) {
     '<select id="oc-project">' + c.projects.map(function (p) {
       return '<option value="' + esc(p.directory) + '"' + (p.directory === c.directory ? " selected" : "") + ">" + esc(p.name) + "</option>";
     }).join("") + '</select><p class="muted small oc-new-dir">' + esc((c.projects.find(function (p) { return p.directory === c.directory; }) || {}).path || c.directory) + "</p>" +
+    (ocModelList().length ? '<label class="oc-new-label" for="oc-new-model">' + esc(L("Model", "模型")) + "</label>" +
+      '<select id="oc-new-model">' + ocModelOptions(ocCurModel(c)) + '</select><p class="muted small oc-new-dir">' +
+      esc(L("Local AI models only. You can change it later at the top of the session.", "只有 Local AI 模型。之后可以在会话顶部更换。")) + "</p>" : "") +
     '<p class="muted">' + esc(L("Type the first message below. OpenCode works in this folder on your home base.",
                                 "在下面输入第一条消息。OpenCode 会在家庭基地上的这个文件夹里工作。")) + "</p></div>";
 }
@@ -4589,7 +4660,7 @@ function ocMsgHTML(m, c) {
   });
   if (live && !(m.parts || []).length) h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(L("Working…", "工作中…")) + "</div>";
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
-  if (!live && m.model) h += '<div class="meta"><span>' + esc(m.model + (m.agent ? " · " + m.agent : "")) + "</span></div>";
+  if (!live && m.model) h += '<div class="meta"><span>' + esc(ocModelName({id: m.model}) + (m.agent ? " · " + m.agent : "")) + "</span></div>";
   return h + "</div>";
 }
 function ocLoadImages() {
@@ -4744,7 +4815,9 @@ async function ocSend() {
     if (!c.directory) { toast(L("Pick a project first.", "请先选择一个项目。")); return; }
     $("#send").disabled = true;
     try {
-      var id = (await hbFetch("POST", "/api/opencode/sessions", {directory: c.directory, text: text, images: images})).data.id;
+      var nb = {directory: c.directory, text: text, images: images};
+      if (ocModelFind(ocModelKey(c.model))) nb.model = {provider: c.model.provider, id: c.model.id};
+      var id = (await hbFetch("POST", "/api/opencode/sessions", nb)).data.id;
       try { localStorage.setItem("mtplx.oc.project", c.directory); } catch (e) {}
       input.value = ""; autosize(); S.images = []; renderPreviews();
       try { S.oc.sessions = (await hbFetch("GET", "/api/opencode/sessions")).data.sessions || []; } catch (e) {}
@@ -4784,7 +4857,16 @@ document.addEventListener("click", function (ev) {
   var e = ev.target.closest && ev.target.closest(".oc-earlier-btn");
   if (e) ocEarlier(e);
 });
+$("#oc-model").addEventListener("change", function () { ocSetModel(this.value); });
 document.addEventListener("change", function (ev) {
+  if (ev.target.id === "oc-new-model" && ocFresh(S.cur)) {
+    var nm = ocModelFind(ev.target.value);
+    if (nm) {
+      S.cur.model = {provider: nm.provider, id: nm.id};
+      try { localStorage.setItem("local-ai.oc.model", ev.target.value); } catch (e) {}
+    }
+    return;
+  }
   if (ev.target.id !== "oc-project" || !ocFresh(S.cur)) return;
   var p = S.cur.projects.find(function (x) { return x.directory === ev.target.value; });
   if (p) { S.cur.directory = p.directory; S.cur.project = p.name; renderLog(true); renderComposer(); }
