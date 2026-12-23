@@ -217,6 +217,23 @@ function ago(t) {
   if (s < 86400) return Math.floor(s / 3600) + L("h", " 小时前");
   return new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"});
 }
+function replyTime(t) {
+  // when a reply was written, under it: the time today, "Yesterday" or the weekday this week, else the date;
+  // the full date and time in its bubble
+  if (!t) return "";
+  var d = new Date(t), now = new Date(), zh = LocalAiI18n.lang() === "zh", loc = zh ? "zh-CN" : undefined;
+  var hm = d.toLocaleTimeString(loc, {hour: "numeric", minute: "2-digit"});
+  var day0 = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+  var days = Math.round((day0(now) - day0(d)) / 86400000), word;
+  if (days <= 0) word = hm;
+  else if (days === 1) word = L("Yesterday ", "昨天 ") + hm;
+  else if (days < 7) word = d.toLocaleDateString(loc, {weekday: "short"}) + " " + hm;
+  else word = d.toLocaleString(loc, d.getFullYear() === now.getFullYear()
+    ? {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}
+    : {year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+  var full = d.toLocaleString(loc, {weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit"});
+  return '<time class="reply-time" datetime="' + esc(d.toISOString()) + '" title="' + esc(full) + '">' + esc(word) + "</time>";
+}
 function fmtSize(n) {
   n = +n || 0;
   if (n < 1024) return n + " B";
@@ -2259,7 +2276,8 @@ function msgHTML(m) {
     if (m.status === "interrupted") bits.push(statWord("interrupted"));
     if (m.finish === "length") bits.push(L("cut off at the length limit", "已达到长度上限，回复被截断"));
     if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
-    h += '<div class="meta"><span>' + esc(bits.join(" · ")) + "</span>" +
+    var when = replyTime(m.ended || m.started);
+    h += '<div class="meta"><span>' + when + (when && bits.length ? " · " : "") + esc(bits.join(" · ")) + "</span>" +
       (m.content ? '<button type="button" class="linkish copy-msg">' + esc(L("Copy", "复制")) + "</button>" : "") +
       (m.content && V.ok ? '<button type="button" class="linkish speak-msg" aria-pressed="' + (reading(m) ? "true" : "false") + '">' +
         esc(reading(m) ? L("Stop Reading", "停止朗读") : L("Read Aloud", "朗读")) + "</button>" : "") +
@@ -4661,7 +4679,11 @@ function ocMsgHTML(m, c) {
   });
   if (live && !(m.parts || []).length) h += '<div class="waiting"><span class="dot pulse"></span> ' + esc(L("Working…", "工作中…")) + "</div>";
   if (m.error) h += '<p class="chat-error">' + esc(m.error) + "</p>";
-  if (!live && m.model) h += '<div class="meta"><span>' + esc(ocModelName({id: m.model}) + (m.agent ? " · " + m.agent : "")) + "</span></div>";
+  if (!live) {
+    // the finish time where the home base gives it (since 2026-12-23), else when the reply started
+    var when = replyTime(m.completed || m.time), who = m.model ? ocModelName({id: m.model}) + (m.agent ? " · " + m.agent : "") : "";
+    if (when || who) h += '<div class="meta"><span>' + when + (when && who ? " · " : "") + esc(who) + "</span></div>";
+  }
   return h + "</div>";
 }
 function ocLoadImages() {
