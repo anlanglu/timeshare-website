@@ -145,12 +145,15 @@ function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; retu
 var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
-var PREFERRED = ["mtplx-qwen4-35b-a3b-8bit", "mtplx-qwen4-35b-a3b-openuncensored-8bit",
-                 "mtplx-inkling-2-mini-optimized-quality"];   // qwen48 is the default (2026-12-14)
+var PREFERRED = ["mtplx-qwen4-35b-a3b-8bit", "mtplx-qwen4-35b-a3b-openuncensored-8bit"];   // qwen48 is the default (2026-12-14)
 // The 6-bit Qwen4 packs were retired 2026-12-14: a chat or setting that still names one carries on
-// with its 8-bit successor (same base model and access class), as the host does.
+// with its 8-bit successor (same base model and access class), as the host does. Inkling and the two
+// Gemmas (retired 2026-12-22) carry on with the default model of their class.
 var SUCCESSOR = {"mtplx-qwen4-35b-a3b": "mtplx-qwen4-35b-a3b-8bit",
-                 "mtplx-qwen4-35b-a3b-openuncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit"};
+                 "mtplx-qwen4-35b-a3b-openuncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit",
+                 "mtplx-inkling-2-mini-optimized-quality": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-gemma-4-31b": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-gemma-4-26b-a4b-uncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit"};
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 // The router's queue notice; older replies may contain it, so it is also removed from history.
 var QUEUE_NOTICE = /\[mtplx\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;

@@ -45,11 +45,8 @@ function chips(items, cur) {
 // sec = typical time once the job is running (benchmark/results/M5Max-128GB).
 var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
-  { name: "Inkling 2 Mini",    gb: 34.5 },
   { name: "Qwen4 35B-A3B 8-bit", def: true, gb: 69 },
   { name: "Qwen4 OpenUncensored 8-bit", gb: 68 },
-  { name: "Gemma 4 Uncensored", gb: 58.5 },
-  { name: "Gemma 4 31B", gb: 79.5 },
   { name: "Muse Glimmer 1.5", gb: 67.5 },
   { name: "Muse Glimmer Uncensored", gb: 67.5 },
   { name: "Mistral 5 Nano Uncensored", gb: 66.5 }
@@ -115,7 +112,7 @@ var TOOLS = {
     get: ["A written review from one of the host’s vision models, ending with VERDICT: ok or problem (with a reference: ARTIFACTS and LIKENESS 0–10).", "主机上的视觉模型给出一段文字评价，最后给出结论 VERDICT: ok 或 problem（提供参考图时，还会给出 ARTIFACTS 和 0–10 分的 LIKENESS）。"],
     good: ["Checking a keyframe before an hours-long video, comparing a likeness, or letting a chat model that can't see judge a picture.", "在开始耗时几小时的视频之前检查关键帧、比较相似度，或者让不能看图的聊天模型也能判断一张图片。"],
     tips: [
-      ["If your chat model can see pictures (every Qwen4 and Gemma 4 model can), it can just look for itself.", "如果你的聊天模型本身就能看图（所有 Qwen4 和 Gemma 4 模型都可以），让它直接看就行。"],
+      ["If your chat model can see pictures (every chat model here can), it can just look for itself.", "如果你的聊天模型本身就能看图（这里所有聊天模型都可以），让它直接看就行。"],
       ["The same question about the same picture within 10 minutes returns the first answer.", "10 分钟内对同一张图提出同样的问题，会直接返回第一次的答案。"],
       ["Not a job: it doesn't wait in ComfyUI's line. Your key needs restricted access.", "它不算任务：不用在 ComfyUI 的队列里排队。你的密钥需要有受限权限。"]
     ],

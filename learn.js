@@ -34,16 +34,13 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 // (BASE_GB / KV_KIB / CONTEXT_WINDOW in the host's model-config), pre = prompt tokens
 // read per second at 8k and 128k tokens, dec = tokens written per second on ordinary
 // prose, one request at a time, MTP as configured (decode_prose / decode_after_30k in
-// the benchmark results; Inkling's from its probe). Long agent sessions write slower.
+// the benchmark results). Long agent sessions write slower.
 var MODELS = [
-  { k: "inkling",   name: "Inkling 2 Mini",       base: 34.5, kib: 41,  ctx: 196608, color: "var(--m-inkling)",   pre: [2322, 1817], dec: 65 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
   { k: "qwen48",    name: "Qwen4 35B-A3B 8-bit",                base: 69, kib: 48, ctx: 458752, color: "var(--m-qwen48)",   pre: [5698, 3268], dec: 138 },
-  { k: "gemma4u",   name: "Gemma 4 26B-A4B Uncensored",         base: 58.5, kib: 64, ctx: 262144, color: "var(--m-gemma4u)", pre: [3212, 1741], dec: 64 },
-  { k: "gemma4",    name: "Gemma 4 31B",                        base: 79.5, kib: 160, ctx: 98304, color: "var(--m-gemma4)", pre: [643, 325], dec: 23 },
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
   { k: "glimmer",   name: "Muse Glimmer 1.5 30B",               base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmer)", pre: [770, 603], dec: 26 },
-  { k: "glimmerou", name: "Muse Glimmer 1.5 30B OpenUncensored", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 },
-  { k: "mistral5u", name: "Mistral 5 Nano 95B-A7B OpenUncensored", base: 66.5, kib: 12, ctx: 458752, color: "var(--m-mistral5u)", pre: [3117, 1910], dec: 98 }
+  { k: "mistral5u", name: "Mistral 5 Nano 95B-A7B OpenUncensored", base: 66.5, kib: 12, ctx: 458752, color: "var(--m-mistral5u)", pre: [3117, 1910], dec: 98 },
+  { k: "glimmerou", name: "Muse Glimmer 1.5 30B OpenUncensored", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;
@@ -111,9 +108,9 @@ var PARTS = {
            "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它用保存的指纹核对你的密钥（从不保存密钥本身），估算所需内存，维持排队秩序，并启动或停掉模型来腾出空间。100 GB 预算归它管：媒体工具每个任务开始前都向它申请内存，任务服务器里的智能体也和其他人一样通过它调用模型。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  models: { label: ["Chat Models", "聊天模型"], sub: ["8 models, 34.5–79.5 GB", "8 个模型，34.5–79.5 GB"],
-    text: ["Each model takes 34.5–79.5 GB. Only some fit in the 100 GB budget at once, so a model is started when a request needs it and stopped after 2 idle hours, or sooner if its memory is needed.",
-           "每个模型占 34.5–79.5 GB。100 GB 预算一次只装得下其中一部分，所以有请求需要时才启动，闲置 2 小时后停掉；如果内存要用，会更早停掉。"],
+  models: { label: ["Chat Models", "聊天模型"], sub: ["5 models, 66.5–69 GB", "5 个模型，66.5–69 GB"],
+    text: ["Each model takes 66.5–69 GB, so the 100 GB budget holds one at a time: a model is started when a request needs it and stopped after 2 idle hours, or as soon as another model needs the memory.",
+           "每个模型占 66.5–69 GB，100 GB 预算一次只装得下一个：有请求需要时才启动，闲置 2 小时后停掉；如果别的模型要用内存，会立刻停掉。"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
   media: { label: ["Media Tools", "媒体工具"], sub: ["ComfyUI (pictures), video, 3D, Studio", "ComfyUI（图片）、视频、3D、Studio"],
@@ -277,7 +274,7 @@ var STEPS = [
   { stage: 1, t: ["The Key Is Checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video, 3D, ComfyUI and Studio tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D、ComfyUI 和 Studio 工具只对特定的密钥开放。"] },
   { stage: 2, t: ["The Router Sizes the Request", "路由器估算请求大小"], p: ["It estimates the tokens (about one per 2.8 characters, on the high side) and adds room for the answer. Memory needed ≈ the model’s weights, if it isn't loaded yet, plus “conversation memory” (KV cache) that grows with every token.", "它估算 token 数（大约每 2.8 个字符一个，故意偏多），再为回答留出空间。所需内存 ≈ 模型权重（如果还没加载）加上随 token 增长的“对话记忆”（KV 缓存）。"] },
   { stage: 3, t: ["You Wait Your Turn", "排队等待"], p: ["Requests are served strictly first-in first-out; nobody can skip ahead. While you wait the router keeps the connection alive, so the client shows “queued” instead of failing. It gives up after an hour.", "请求严格按先来后到处理，谁也不能插队。等待期间，路由器会保持连接，所以客户端显示的是“排队中”，而不是报错。最多等一小时。"] },
-  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. The biggest model, Gemma 4 31B (79.5 GB), always means the other idle models must go; Qwen4 35B-A3B 8-bit (69 GB) usually does.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。最大的模型 Gemma 4 31B（79.5 GB）一来，其他闲置模型都得让位；Qwen4 35B-A3B 8-bit（69 GB）一来，通常也是如此。"] },
+  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. Every model here is 66.5–69 GB, so asking for a different model always means the idle one must go.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。这里每个模型都有 66.5–69 GB，所以换一个模型，闲置的那个总得让位。"] },
   { stage: 5, t: ["The Model Reads, Then Writes", "模型先读后写"], p: ["First it reads your prompt (“prefill”), which is quick if the same conversation was read a moment ago and cached. Then it writes the answer one token at a time (“decode”), and each token is passed back to you as soon as it is written.", "它先读取你的提示词（“预填充”）；如果同一段对话刚刚读过、还有缓存，这一步会很快。然后它一个 token 一个 token 地写出回答（“解码”），每生成一个 token 就立即传回给你。"] },
   { stage: 6, t: ["Memory is released and the request is logged", "释放内存并记录日志"], p: ["The conversation memory is freed and the next request can start. One log line records who (initials on this site), which model, how big, how long it waited and how fast it ran. The Usage tab is built from these lines.", "对话记忆被释放，下一个请求就可以开始了。一行日志记下用户（本站只显示首字母）、模型、请求大小、等待时长和运行速度。“用量统计”页就是用这些日志生成的。"] }
 ];
@@ -317,8 +314,8 @@ function initMemory(root) {
     '<div class="two"><div><div class="label">' + esc(L("Waiting in Line", "排队等待")) + '</div><div id="memq" class="qchips"></div></div>' +
     '<div><div class="label">' + esc(L("What the Router Just Did", "路由器刚刚做了什么")) + '</div><ul id="memlog" class="log"></ul></div></div>' +
     '<div class="pick"><span class="plabel">' + esc(L("Try a story", "试试这些场景")) + '</span>' +
-      '<button type="button" class="chip" data-story="small">' + esc(L("Friends Share Small Models", "朋友们共用小模型")) + '</button>' +
-      '<button type="button" class="chip" data-story="big">' + esc(L("The Big Model Arrives", "大模型来了")) + '</button>' +
+      '<button type="button" class="chip" data-story="small">' + esc(L("Friends Share One Model", "朋友们共用一个模型")) + '</button>' +
+      '<button type="button" class="chip" data-story="big">' + esc(L("Someone Asks for Another Model", "有人要用另一个模型")) + '</button>' +
       '<button type="button" class="chip" data-story="image">' + esc(L("Image While Chatting", "边聊天边生成图片")) + '</button>' +
       '<button type="button" class="chip" data-story="reset">' + esc(L("Reset", "重置")) + '</button></div>' +
     '<div class="pick" id="mem-models"></div>' +
@@ -463,8 +460,8 @@ function initMemory(root) {
     $("#memlog", root).innerHTML = S.log.length ? S.log.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") : '<li class="muted">' + esc(L("Send a request to begin.", "发一个请求，开始演示。")) + '</li>';
   }
   var stories = {
-    small: [["inkling", 0], ["inkling", 700], ["inkling", 1400]],
-    big: [["inkling", 0], ["qwen48", 800], ["qwen4ou8", 4200]],
+    small: [["qwen48", 0], ["qwen48", 700], ["qwen48", 1400]],
+    big: [["glimmer", 0], ["qwen48", 800], ["qwen4ou8", 4200]],
     image: [["qwen48", 0], ["job:comfy", 5200], ["qwen48", 10500]]
   };
   root.addEventListener("click", function (e) {
