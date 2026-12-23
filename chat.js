@@ -4322,7 +4322,8 @@ async function ocModels(force) {
   if (had && !force && Date.now() - had.at < 60000) return had;
   try {
     var v = (await hbFetch("GET", "/api/opencode/models")).data;
-    S.ocModels = {models: v.models || [], default: v.default || {}, at: Date.now()};
+    // an empty list isn't kept (OpenCode can answer one just after it starts): asked again next time
+    S.ocModels = {models: v.models || [], default: v.default || {}, at: (v.models || []).length ? Date.now() : 0};
   } catch (e) { return had || null; }
   return S.ocModels;
 }
