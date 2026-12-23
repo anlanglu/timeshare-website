@@ -15,8 +15,8 @@
 
 // i18n.js loads first, so this alias is current; the fallback keeps the file
 // working on a page that somehow lacks it.
-var L = window.MtplxI18n ? window.MtplxI18n.L : function (en) { return en; };
-var isZh = function () { return !!(window.MtplxI18n && window.MtplxI18n.isZh()); };
+var L = window.LocalAiI18n ? window.LocalAiI18n.L : function (en) { return en; };
+var isZh = function () { return !!(window.LocalAiI18n && window.LocalAiI18n.isZh()); };
 
 // ───────────────────────────── helpers ─────────────────────────────
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -85,14 +85,14 @@ var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1
 // A model keeps the same color everywhere. Order = fixed palette slot order.
 // Model display names stay English in both languages.
 var MODELS = {
-  "mtplx-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
-  "mtplx-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", port: 8014 },
+  "local-ai-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
+  "local-ai-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", port: 8014 },
   // 3D's violet and Studio's blue, in stripes (app.css); `line` is the solid colour for strokes such
   // as gauges
-  "mtplx-glimmer":   { name: "Muse Glimmer 1.5 30B", color: "var(--m-glimmer)", line: "var(--m-3d)", port: 8017 },
-  "mtplx-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 },
+  "local-ai-glimmer":   { name: "Muse Glimmer 1.5 30B", color: "var(--m-glimmer)", line: "var(--m-3d)", port: 8017 },
+  "local-ai-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 },
   // qwen48's orange in stripes (app.css)
-  "mtplx-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", line: "var(--m-qwen48)", port: 8019 }
+  "local-ai-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", line: "var(--m-qwen48)", port: 8019 }
 };
 // Models removed from the host are left out of stats.json altogether (owner, 2026-12-22), and so is
 // the image service retired on 2026-12-19; their log lines stay on the host.
@@ -106,7 +106,7 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-glimmer", "mtplx-mistral5u", "mtplx-glimmerou"];
+var CHAT_ORDER = ["local-ai-qwen48", "local-ai-qwen4ou8", "local-ai-glimmer", "local-ai-mistral5u", "local-ai-glimmerou"];
 var modelInfo = function (key) {
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };
@@ -711,13 +711,16 @@ var DATA_URL = "https://mtplx-host.taild96075.ts.net/status/stats.json";
 function load(url) {
   return fetch(url, { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
+    return r.text();
+  }).then(function (t) {
+    // a stats.json made before the rename (2026-12-22) names each model "mtplx-..."
+    return JSON.parse(t.replace(/mtplx-(?!host)/g, "local-ai-"));
   });
 }
-var api = window.MtplxUsage = {
+var api = window.LocalAiUsage = {
   onRender: null,
-  // full display name for a router key ("qwen4ou") or a model id ("mtplx-qwen4ou"); null if unknown
-  modelName: function (k) { var i = k && (MODELS[k] || MODELS["mtplx-" + k]); return i ? i.name : null; },
+  // full display name for a router key ("qwen4ou") or a model id ("local-ai-qwen4ou"); null if unknown
+  modelName: function (k) { var i = k && (MODELS[k] || MODELS["local-ai-" + k]); return i ? i.name : null; },
   start: function (el) {
     var bucket = null;
     function bucketOf() { return window.innerWidth < 560 ? "s" : window.innerWidth < 900 ? "m" : "l"; }
@@ -741,9 +744,9 @@ var api = window.MtplxUsage = {
       });
     // One onChange handler per page: a language switch re-renders the cached
     // data (no re-fetch); render() calls api.onRender, so stats.html reposts heights.
-    if (!langWired && window.MtplxI18n) {
+    if (!langWired && window.LocalAiI18n) {
       langWired = true;
-      window.MtplxI18n.onChange(function () {
+      window.LocalAiI18n.onChange(function () {
         if (lastData && redraw) redraw(lastData);
       });
     }

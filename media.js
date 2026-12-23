@@ -1,7 +1,7 @@
 /* "Media" tab: how pictures (ComfyUI), video, 3D and Studio work, with small interactive
    explainers. Like learn.js, everything runs in the browser from numbers copied
-   out of the host's code and benchmark (mtplx-host/mtplx-*-service.py,
-   mtplx-comfy-mcp.py, mtplx-studio.py and benchmark/results/M5Max-128GB). They are
+   out of the host's code and benchmark (local-ai-host/local-ai-*-service.py,
+   local-ai-comfy-mcp.py, local-ai-studio.py and benchmark/results/M5Max-128GB). They are
    teaching approximations, not live data: if the host changes, update the tables below.
 
    The host's own image service (generate_image, upscale_image, its styles and its
@@ -18,7 +18,7 @@ var $ = function (s, r) { return (r || document).querySelector(s); };
 var esc = function (s) {
   return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
 };
-var L = window.MtplxI18n.L, isZh = window.MtplxI18n.isZh;
+var L = window.LocalAiI18n.L, isZh = window.LocalAiI18n.isZh;
 // Read an [English, 中文] pair NOW (at draw time), so a language switch re-renders it.
 var T = function (v) { return L(v[0], v[1]); };
 // Same, but a field may also be a plain string (code, prompts, file names).
@@ -70,7 +70,7 @@ var TOOLS = {
   comfy: {
     label: ["ComfyUI", "ComfyUI"], tool: "comfyui · run_workflow", status: "live",
     give: ["A workflow name (or a preset) and its settings: prompt, size, steps, seed. Upload any pictures it should use with comfy_upload first; pass an earlier result by its handle.", "工作流名称（或预设）及其设置：提示词、尺寸、步数、种子。要用到的图片先用 comfy_upload 上传；之前的结果直接传它的句柄。"],
-    get: ["A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.mtplx/comfy-out/). Results are locked to your key on the host.", "先返回任务 ID，再返回 job:<id>/<文件> 形式的结果句柄。comfy_download 会把结果保存到你的电脑上（默认在 ~/.mtplx/comfy-out/）。结果在主机上用你的密钥加密。"],
+    get: ["A job id, then handles like job:<id>/<file> for the results. comfy_download saves them on your computer (default ~/.local_ai/comfy-out/). Results are locked to your key on the host.", "先返回任务 ID，再返回 job:<id>/<文件> 形式的结果句柄。comfy_download 会把结果保存到你的电脑上（默认在 ~/.local_ai/comfy-out/）。结果在主机上用你的密钥加密。"],
     good: ["Every picture: drawing from a description, edits, changing one thing with a mask, upscaling, inspiration; plus sound, music and video workflows.", "所有图片相关的事：根据描述画图、修图、用蒙版只改一处、放大、找灵感；还有音效、音乐和视频工作流。"],
     tips: [
       ["Download a result as soon as it is done: the host deletes it 1 hour after your first download, 48 hours at the latest.", "结果一出来就及时下载：主机会在你首次下载 1 小时后删除，最长保留 48 小时。"],
@@ -87,8 +87,8 @@ var TOOLS = {
     label: ["Studio", "Studio"], tool: "studio · transcribe, speak, make_sound, make_music, read_text, look_at_video, smooth_video", status: "live",
     give: ["What to do, and a file when it needs one: audio or video to transcribe, a text to speak, a description of a sound or song (with lyrics if you like), an image or PDF to read, a video to describe or smooth. Send local files with studio_upload; pass an earlier result by its handle.",
            "要做什么，以及需要的文件：要转写的音频或视频、要朗读的文字、对声音或歌曲的描述（可附歌词）、要识别文字的图片或 PDF、要描述或补帧的视频。本地文件用 studio_upload 上传；之前的结果直接传句柄。"],
-    get: ["Text right away (a transcript, the text read, a description of the video), or audio and video files: WAV + MP3 for speech, sound and music, MP4 for smoothed video. studio_download saves them on your computer (default ~/.mtplx/studio-out/). Results are locked to your key on the host.",
-          "直接返回文字（转写稿、识别出的文字、视频描述），或返回音视频文件：语音、音效和音乐是 WAV + MP3，补帧视频是 MP4。studio_download 会把它们保存到你的电脑上（默认在 ~/.mtplx/studio-out/）。结果在主机上用你的密钥加密。"],
+    get: ["Text right away (a transcript, the text read, a description of the video), or audio and video files: WAV + MP3 for speech, sound and music, MP4 for smoothed video. studio_download saves them on your computer (default ~/.local_ai/studio-out/). Results are locked to your key on the host.",
+          "直接返回文字（转写稿、识别出的文字、视频描述），或返回音视频文件：语音、音效和音乐是 WAV + MP3，补帧视频是 MP4。studio_download 会把它们保存到你的电脑上（默认在 ~/.local_ai/studio-out/）。结果在主机上用你的密钥加密。"],
     good: ["Meeting notes with who said what, a voice-over in a described voice, sound effects or a song for a video, text from a scan or screenshot, a quick summary of a clip.",
            "带发言人的会议记录、用描述出来的声音配音、给视频配音效或歌曲、从扫描件或截图中提取文字、快速了解一段视频的内容。"],
     tips: [
@@ -272,8 +272,8 @@ function initTurns(root) {
 
 // ───────────────────────── inside the workflows ─────────────────────────
 // What runs on the host between a request and its file, drawn as a graph. Checked against the code:
-// ComfyUI graphs in ~/.mtplx/comfyui-kit-v3/api_workflows (node names in the tags), Studio steps in
-// mtplx_studio_engine.py / mtplx-studio.py (STEPS: engine + lease GB). Times: comfy-usage.jsonl and
+// ComfyUI graphs in ~/.local_ai/comfyui-kit-v3/api_workflows (node names in the tags), Studio steps in
+// local_ai_studio_engine.py / local-ai-studio.py (STEPS: engine + lease GB). Times: comfy-usage.jsonl and
 // studio-usage.jsonl / STUDIO.md. Node: t title, s line, p tags (plain or [en, zh]), m more (on tap),
 // opt = runs only sometimes (dashed). Column: k "or" (one of) / "and" (both), n nodes.
 var LEVEL = function () {
@@ -647,7 +647,7 @@ var JOBSTEPS = [
   [["Job Joins the Line", "任务进入队列"], ["The job joins that tool’s line. The line takes turns between people (whoever was served longest ago goes next), so one person with many jobs can't block everyone. Per person: 1 ComfyUI, 8 3D, 2 video and 8 Studio jobs at once.", "任务进入该工具的队列。队列在不同的人之间轮流（最久没轮到的人先走），所以一个人提交再多也挡不住别人。每人同时最多 1 个 ComfyUI、8 个 3D、2 个视频和 8 个 Studio 任务。"]],
   [["Memory Is Set Aside", "预留内存"], ["The router reserves memory for the job (ComfyUI 16–100 GB by workflow, Qwen Image 54, Studio 5–30 GB, 3D 24–37 GB, video 92 GB) and stops idle chat models that are in the way. Media is background work: while chats are going, the job waits, for up to 15 minutes.", "路由器为任务预留内存（ComfyUI 按工作流 16–100 GB，Qwen 图像 54 GB，Studio 5–30 GB，3D 24–37 GB，视频 92 GB），并停掉挡路的闲置聊天模型。媒体任务属于后台任务：有聊天在进行时，任务会等待，最多 15 分钟。"]],
   [["The Mac Generates", "Mac 开始生成"], ["The host draws the picture, renders the clip or builds the model. Typical times: a picture about a minute, 3D three to seven minutes, a draft video 15–20 minutes, a full one hours.", "主机生成图片、渲染视频或构建 3D 模型。一般耗时：图片约一分钟，3D 三到七分钟，草稿视频 15–20 分钟，完整视频几个小时。"]],
-  [["File Lands on Your Computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.mtplx/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.mtplx/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
+  [["File Lands on Your Computer", "文件保存到你的电脑上"], ["Your agent downloads the finished file to your computer (into ~/.local_ai/ unless you ask for another place) and tells you where it is.", "智能体把生成的文件下载到你的电脑上（默认放在 ~/.local_ai/ 里，也可以指定别的位置），并告诉你保存在哪里。"]]
 ];
 function initSteps(root) {
   var cur = 0;
@@ -674,13 +674,13 @@ var api = {
     initPipes($("#media-pipes"));
   }
 };
-window.MtplxMedia = api;
+window.LocalAiMedia = api;
 
 // Language switch: swap every container for a fresh empty one (cloneNode(false)
 // keeps the id, drops the children AND the listeners bound on them, so nothing
 // double-binds), reset the guard, and rebuild now if this tab is on screen.
 // If it is hidden, the next showTab() call to start() rebuilds it anyway.
-MtplxI18n.onChange(function () {
+LocalAiI18n.onChange(function () {
   ["media-steps", "media-tools", "media-flows", "media-turns", "media-pipes"].forEach(function (id) {
     var old = document.getElementById(id);
     if (old) old.parentNode.replaceChild(old.cloneNode(false), old);

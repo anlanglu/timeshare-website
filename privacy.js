@@ -1,7 +1,7 @@
 /* "Privacy" tab: how the host protects prompts and generated files.
-   Mirrors mtplx-host/SECURITY.md (the technical version) and mtplx_vault.py;
+   Mirrors local-ai-host/SECURITY.md (the technical version) and local_ai_vault.py;
    if the scheme changes, update both and the numbers below (48 h, 1 h).
-   Background chat jobs (mtplx_chatjobs.py) use the same vault and the 48 h cap
+   Background chat jobs (local_ai_chatjobs.py) use the same vault and the 48 h cap
    but no 1 h post-download clock; the Privacy tab text in index.html says so.
    Started lazily by index.html the first time the tab is opened.
    i18n: translatable table fields are [English, 中文] pairs read at draw time
@@ -12,7 +12,7 @@ var $ = function (s, r) { return (r || document).querySelector(s); };
 var esc = function (s) {
   return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
 };
-var L = window.MtplxI18n.L;
+var L = window.LocalAiI18n.L;
 // Read an [English, 中文] pair NOW (at draw time), so a language switch re-renders it.
 var T = function (v) { return L(v[0], v[1]); };
 
@@ -74,13 +74,13 @@ var api = {
     initFollow($("#privacy-follow"));
   }
 };
-window.MtplxPrivacy = api;
+window.LocalAiPrivacy = api;
 
 // Language switch: swap the container for a fresh empty one (cloneNode(false)
 // keeps the id, drops the children AND the click listener bound on it, so it
 // never double-binds), reset the guard, and rebuild now if this tab is on
 // screen. If it is hidden, the next showTab() call to start() rebuilds it.
-MtplxI18n.onChange(function () {
+LocalAiI18n.onChange(function () {
   var old = document.getElementById("privacy-follow");
   if (old) old.parentNode.replaceChild(old.cloneNode(false), old);
   started = false;
