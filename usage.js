@@ -94,13 +94,11 @@ var MODELS = {
   // qwen48's orange in stripes (app.css)
   "mtplx-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", line: "var(--m-qwen48)", port: 8019 }
 };
-// Models removed from the host arrive from stats.json as one "retired" entry
-// (generate_dashboard.py counts every provider without a conf there).
-var RETIRED = "retired";
-// Media jobs come from the image, video and 3D services' own logs (they never
+// Models removed from the host are left out of stats.json altogether (owner, 2026-12-22), and so is
+// the image service retired on 2026-12-19; their log lines stay on the host.
+// Media jobs come from the video, 3D, ComfyUI and Studio services' own logs (they never
 // pass through the router as requests); one entry per service, counted in jobs.
 var MEDIA = {
-  "media-image": { en: "Image Service (Retired)", zh: "图像服务（已停用）", color: "var(--m-image)" },   // retired 2026-12-19; its history stays
   "media-video": { en: "Video", zh: "视频", color: "var(--m-video)" },
   "media-3d":    { en: "3D", zh: "3D", color: "var(--m-3d)" },
   "media-comfy": { en: "ComfyUI", zh: "ComfyUI", color: "var(--m-comfy)" },
@@ -108,21 +106,20 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-glimmer", "mtplx-mistral5u", "mtplx-glimmerou"];   // retired models (the 6-bit Qwen4s, Inkling, the Gemmas) count as "Retired"
+var CHAT_ORDER = ["mtplx-qwen48", "mtplx-qwen4ou8", "mtplx-glimmer", "mtplx-mistral5u", "mtplx-glimmerou"];
 var modelInfo = function (key) {
-  if (key === RETIRED) return { name: L("Retired models", "已退役的模型"), color: "var(--m-retired)", port: null };
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };
 };
 // One order for every per-model colour on the page: chat models (CHAT_ORDER),
-// then media (images, video, 3D, ComfyUI), then the retired models, then anything
+// then media (video, 3D, ComfyUI, Studio), then anything
 // else (a chat model missing from CHAT_ORDER goes after the listed ones).
 function modelOrder(vol) {
   var by = (vol && vol.by) || {};
   var fixed = CHAT_ORDER.concat(Object.keys(MEDIA));
   var rank = function (k) {
     var i = fixed.indexOf(k);
-    return i >= 0 ? i : k === RETIRED ? 200 : k === "unknown" ? 300 : 100;
+    return i >= 0 ? i : k === "unknown" ? 300 : 100;
   };
   return (vol && vol.order || Object.keys(by)).slice().sort(function (a, b) {
     return rank(a) - rank(b) || (by[b] ? by[b].count : 0) - (by[a] ? by[a].count : 0);
@@ -182,18 +179,20 @@ document.addEventListener("scroll", hideTip, true);
 // ───────────────────────────── chart builders ─────────────────────────────
 // Column chart as plain HTML: items = [{label, value, tip:[title, body], peak}]
 // An item with parts = [{value, color}, ...] (bottom to top) draws a stacked column.
+// opts.max fixes the top (the memory chart's is the Mac's RAM); a value above it fills the column.
 function columns(items, opts) {
-  var max = niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
+  var max = opts.max || niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
   var ticks = [0, max / 2, max];
   var html = '<div class="plot' + (items.length > 60 ? " dense" : "") + '" role="img" aria-label="' + esc(opts.aria) + '">';
   ticks.forEach(function (t) {
-    var top = (1 - t / max) * 170;
-    html += '<div class="gridline" style="top:' + top + 'px"></div>' +
-            '<div class="ytick" style="top:' + top + 'px">' + (t === 0 ? "0" : fmtCompact(t)) + '</div>';
+    // a share of the columns' height (--cols-h in app.css: 170px, 150px on phones)
+    var top = "calc(var(--cols-h, 170px) * " + (1 - t / max) + ")";
+    html += '<div class="gridline" style="top:' + top + '"></div>' +
+            '<div class="ytick" style="top:' + top + '">' + (t === 0 ? "0" : fmtCompact(t)) + '</div>';
   });
   html += '<div class="cols">';
   items.forEach(function (it) {
-    var h = it.value / max * 100;
+    var h = Math.min(100, it.value / max * 100);
     var bar = it.parts
       ? '<div class="stack" style="height:' + h + '%">' +
           it.parts.filter(function (p) { return p.value > 0; }).reverse().map(function (p) {
@@ -497,9 +496,7 @@ function render(d, mount) {
           '<div class="v">' + Math.round(p.decode[0]) + ' <small>tok/s</small></div></div></td>' +
         '<td data-label="' + L("Prompt Reuse", "提示词复用") + '"><div class="minibar"><div class="t"><i style="width:' + Math.min(100, p.cache) + '%;background:' + mi.color + '"></i></div><div class="v">' + Math.round(p.cache) + '%</div></div></td>';
     } else {
-      cells += '<td class="muted span" colspan="4">' + (k === RETIRED
-        ? L("removed from the host; speed is shown for current models only", "已从主机移除；只显示现有模型的速度")
-        : L("no speed data yet", "暂无速度数据")) + '</td>';
+      cells += '<td class="muted span" colspan="4">' + L("no speed data yet", "暂无速度数据") + '</td>';
     }
     return '<tr>' + cells + '</tr>';
   }).join("");
@@ -606,7 +603,7 @@ function render(d, mount) {
                                        fmtInt(v) + " 个请求 · " + (v / cx.count * 100).toFixed(1) + "%") + (parts.length ? " · " + stackText(parts) : "")] };
     });
     var cxNames = Object.keys(cx.models).sort(function (a, b) {
-      return (a === RETIRED) - (b === RETIRED) || cx.models[b].n - cx.models[a].n;
+      return cx.models[b].n - cx.models[a].n;
     });
     var tk = function (n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); };
     html += '<div class="card"><header><h2>' + L("How Much Each Request Carries", "每个请求带了多少内容") + '</h2><div class="lede">' +
@@ -620,7 +617,7 @@ function render(d, mount) {
       '<th class="r">' + L("Largest 5%", "最大的 5%") + '</th><th class="r">' + L("Largest", "最大值") + '</th><th class="r">' + L("Limit", "上限") + '</th>' + th(L("Near Limit", "接近上限"), L("Near limit|Requests that used 80% or more of the model’s window. Zero means the window is bigger than anyone needs.", "接近上限|用掉模型窗口 80% 及以上的请求。为零说明窗口比任何人用到的都大。"), "r") + '<th class="r">' + L("Reused from cache", "缓存复用") + '</th></tr></thead><tbody>' +
       cxNames.map(function (m) {
         var x = cx.models[m], mi = modelInfo(m);
-        return '<tr><td class="name title">' + esc(MODELS[m] || m === RETIRED ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
+        return '<tr><td class="name title">' + esc(MODELS[m] ? mi.name : m) + '</td><td class="r" data-label="' + L("Requests", "请求数") + '">' + fmtInt(x.n) +
           '</td><td class="r" data-label="' + L("Typical", "典型值") + '">' + tk(x.p50) + '</td><td class="r" data-label="' + L("Largest 5%", "最大的 5%") + '">' + tk(x.p95) +
           '</td><td class="r" data-label="' + L("Largest", "最大值") + '">' + tk(x.max) + '</td><td class="r" data-label="' + L("Limit", "上限") + '">' + (x.limit == null ? "—" : tk(x.limit)) +
           '</td><td class="r" data-label="' + L("Near Limit", "接近上限") + '">' + (x.over80 == null ? "—" : fmtInt(x.over80)) +
@@ -636,7 +633,7 @@ function render(d, mount) {
     // Same colours and order as the Models chart; "other" is macOS and everything else.
     var HOST_OTHER = "other";
     var hostOrder = modelOrder((d.modelSections || {}).volume).filter(function (k) { return k !== "unknown"; });
-    [RETIRED].concat(Object.keys(MEDIA)).forEach(function (k) { if (hostOrder.indexOf(k) < 0) hostOrder.push(k); });
+    Object.keys(MEDIA).forEach(function (k) { if (hostOrder.indexOf(k) < 0) hostOrder.push(k); });
     hostOrder.push(HOST_OTHER);
     var hostInfo = function (k) {
       return k === HOST_OTHER ? { name: L("macOS and other", "macOS 及其他"), color: "var(--host-other)" } : modelInfo(k);
@@ -677,7 +674,7 @@ function render(d, mount) {
       '<div class="card"><header><h2>' + L("Memory in Use", "内存占用") + '</h2><div class="lede">' +
         L("Peak GB each hour, out of ", "每小时的内存占用峰值（GB），总内存 ") + hs.ramGb + ' GB · ' + esc(hs.chip) +
         (hs.memParts ? L(" · coloured by the models and jobs loaded at the peak", " · 按峰值时加载的模型和任务着色") : "") + '</div></header>' +
-        columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2 }) + hostLegend(hs.memParts) +
+        columns(memItems, { aria: L("Memory in use per hour", "每小时内存占用"), every: every2, max: hs.ramGb || 0 }) + hostLegend(hs.memParts) +
         '<div class="facts"><span>' + L("Highest ", "最高 ") + '<b>' + sm.memUsedMax + ' GB</b></span><span>' +
         L("95% of the time under ", "95% 的时间低于 ") + '<b>' + sm.memUsedP95 +
         ' GB</b></span><span>' + L("Swap peak ", "交换空间峰值 ") + '<b>' + sm.swapMax + ' GB</b></span><span>' +

@@ -11,7 +11,7 @@
    below, following the device's setting. The page is the grouped background and cards sit on it;
    chat.css re-sets a few of these for the chat's own layout.
    Charts: the dataviz reference palette's eight hues, in its tested order, assigned to models in
-   the order the Usage tab stacks them (qwen48, qwen4ou8, then the striped models, images, video, 3D,
+   the order the Usage tab stacks them (qwen48, qwen4ou8, then the striped models, video, 3D,
    ComfyUI, Studio; qwen4ou's blue went to Studio when the 6-bit packs were retired, 2026-12-14). Each mode uses its own steps of the same hues, so a model keeps its colour; both
    passed validate_palette.js on the card colour (dark on #1c1c1e, light on #ffffff, 2026-12-12).
    In light mode aqua, yellow and pink are under 3:1 on white, so every chart that uses them keeps
@@ -26,7 +26,10 @@
    ComfyUI's coral and the image pink until then: next to qwen48's orange and the image service's
    pink that no longer passed, so they took the Gemmas' slots (each kept its stripe direction).
    Validated in that order, both modes: worst adjacent CVD 9.2, normal vision 22.5. Gauges use the
-   solid hue (orange for mistral5u, like qwen48's; one model runs at a time anyway). */
+   solid hue (orange for mistral5u, like qwen48's; one model runs at a time anyway).
+   Retired models and the retired image service are left out of the Usage tab (2026-12-22), so
+   glimmerou's blue sits next to Video's green: validated again (dark CVD 9.4 / normal 22.5, light
+   9.2 / 27.6). The image pink stays for the Media tab's demo people. */
 :root {
   color-scheme: dark;
   --bg: #000000;                       /* page */
@@ -51,7 +54,6 @@
   /* charts */
   --series: #3987e5;                   /* one-series charts */
   --other: #636366;                    /* "everything else": recedes */
-  --m-retired: #6b7280;
   --host-other: rgba(142, 142, 147, 0.32);   /* host charts: macOS and everything not a model or job */
   --fast: #22b8cf;                     /* a fast-lane model, if one is ever set again */
   --m-qwen4ou: #3987e5; --m-qwen4: #d95926; --m-qwen4ou8: #199e70;
@@ -78,7 +80,7 @@
     --switch-on: #34c759; --switch-off: rgba(120, 120, 128, 0.16); --seg-on: #ffffff;
     --bar: rgba(249, 249, 249, 0.78); --bar-solid: #f9f9f9;
     --shadow: 0 10px 34px rgba(0, 0, 0, 0.12);
-    --series: #2a78d6; --other: #aeaeb2; --m-retired: #8e8e93; --host-other: rgba(142, 142, 147, 0.3);
+    --series: #2a78d6; --other: #aeaeb2; --host-other: rgba(142, 142, 147, 0.3);
     --m-qwen4ou: #2a78d6; --m-qwen4: #eb6834; --m-qwen4ou8: #1baf7a;
     --m-image: #e87ba4; --m-video: #008300; --m-3d: #6250d6; --m-comfy: #e34948; --m-studio: #2a78d6;
     --wait-1: #2a78d6; --wait-2: #5598e7; --wait-3: #86b6ef;
@@ -211,10 +213,10 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .meter > div { height: 100%; border-radius: 5px; transition: width 0.6s; }
 
 /* ---- charts (plain HTML) ---- */
-.plot { position: relative; padding-left: 2.6rem; overflow-x: clip; }
+.plot { position: relative; padding-left: 2.6rem; overflow-x: clip; --cols-h: 170px; }   /* usage.js places the y ticks by --cols-h */
 .plot .gridline { position: absolute; left: 2.6rem; right: 0; border-top: 1px solid var(--grid); }
 .plot .ytick { position: absolute; left: 0; width: 2.2rem; text-align: right; font-size: 0.7rem; color: var(--muted); transform: translateY(-50%); }
-.cols { position: relative; display: flex; align-items: stretch; height: 170px; gap: 0; }
+.cols { position: relative; display: flex; align-items: stretch; height: var(--cols-h, 170px); gap: 0; }
 .col { flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
 .col .bar { width: 100%; max-width: 24px; background: var(--series); border-radius: 4px 4px 0 0; min-height: 0; margin: 0 1px; }
 .col.dim .bar { opacity: 0.55; }
@@ -228,7 +230,7 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 2rem; }
 .xaxis { display: flex; margin-top: 0.4rem; }
 .xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: visible; }
 .xaxis span:last-child { text-align: right; }   /* keep the last label inside the clipped plot */
-@media (max-width: 560px) { .plot { padding-left: 2.2rem; } .plot .gridline { left: 2.2rem; } .plot .ytick { width: 1.9rem; } .cols { height: 150px; } }
+@media (max-width: 560px) { .plot { padding-left: 2.2rem; } .plot .gridline { left: 2.2rem; } .plot .ytick { width: 1.9rem; } .plot { --cols-h: 150px; } }
 
 /* ---- people (ranked bars) ---- */
 .rank { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.75rem; }
