@@ -16,22 +16,22 @@
   Language: i18n.js (EN/中文 toggle; the .lang-slot below is where the button
   mounts — a page with no slot gets a fixed top-right one instead).
 -->
-<link rel="stylesheet" href="app.css?v=20261223a">
-<script src="i18n.js?v=20261223a"></script>
+<link rel="stylesheet" href="app.css?v=20261222d">
+<script src="i18n.js?v=20261214c"></script>
 </head>
 <body>
 <main class="wrap" style="padding-top:1.25rem;padding-bottom:2rem">
 <div style="display:flex;justify-content:flex-end;margin-bottom:0.6rem"><span class="lang-slot"></span></div>
 <div id="app"></div></main>
 <div id="tip" role="tooltip"></div>
-<script src="usage.js?v=20261223a"></script>
+<script src="usage.js?v=20261222d"></script>
 <script>
 function postHeight() {
   var h = Math.ceil(document.body.getBoundingClientRect().height) || document.body.scrollHeight || 0;
-  if (window.parent !== window && h > 0) parent.postMessage({ localAiStatsHeight: h }, "*");
+  if (window.parent !== window && h > 0) parent.postMessage({ mtplxStatsHeight: h }, "*");
 }
-LocalAiUsage.onRender = postHeight;
-LocalAiUsage.start(document.getElementById("app"));
+MtplxUsage.onRender = postHeight;
+MtplxUsage.start(document.getElementById("app"));
 window.addEventListener("load", function () { setTimeout(postHeight, 300); setTimeout(postHeight, 1200); });
 window.addEventListener("resize", postHeight);
 </script>

@@ -1,8 +1,8 @@
 # TimeShare Website
 
-Static frontend for the Local AI server status page. This repo contains only
+Static frontend for the MTPLX server status page. This repo contains only
 what gets served; the backend (router, model servers, generator scripts)
-lives in `~/repos/local-ai-host`.
+lives in `~/repos/mtplx-host`.
 
 ## Files
 
@@ -23,7 +23,7 @@ lives in `~/repos/local-ai-host`.
   Phone rules: nothing may be wider than the screen (grids use `minmax(0, ..)`,
   code blocks wrap), and tables marked `class="rt"` become stacked cards under
   640 px (each cell needs a `data-label`).
-- `usage.js` — renders `stats.json` into an element (`LocalAiUsage.start(el)`).
+- `usage.js` — renders `stats.json` into an element (`MtplxUsage.start(el)`).
   It is hand-written, not generated: commit changes from any computer and the
   host's sync job picks them up.
 - `learn.js` — the interactive explainers in the "How it works" tab (memory
@@ -37,7 +37,7 @@ lives in `~/repos/local-ai-host`.
   the upscaler and all 11 catalog styles are live; the style list (`STYLES`/`STYLE_ID`) and upscaler numbers mirror the host README and `/v1/capabilities`, so edit them when the catalog changes (a "coming soon" tag is `badge("soon")`).
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
-- `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with a Local AI key,
+- `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with an mtplx key,
   talk to the models your key allows, chats saved in that browser (and on the person's
   own home base, if they connect one).
   Look (2026-12-12): Apple's Human Interface Guidelines and Style Guide. `chat.css` sets its
@@ -58,9 +58,9 @@ lives in `~/repos/local-ai-host`.
   host (`mtplx.keyreq`, `mtplx.keyreplace`), so a lost answer never loses a key: a request is
   sent again with the same key, and a replacement is settled by asking whether the new key
   works. See "Keys" in the header of `chat.js` and
-  `local-ai-host/local_ai_keys.py`. Replies
+  `mtplx-host/mtplx_keys.py`. Replies
   stream straight from the router (which allows this site's origin through CORS,
-  `CORS_ORIGINS` in `local-ai-router.py`) and run as resumable chats, so a reply
+  `CORS_ORIGINS` in `mtplx-router.py`) and run as resumable chats, so a reply
   survives a phone going to sleep. Model output is rendered by a small Markdown
   renderer that escapes everything first; the page's CSP blocks inline script.
   Chats can be renamed in the list (✎, or double-click the name) and pinned (the pin button:
@@ -75,7 +75,7 @@ lives in `~/repos/local-ai-host`.
   device started it, picked up again at the next start by its resume id. Memory and schedule
   tags count only outside code, at the start of a line or the end of the reply.
   Memory and the home base (both opt-in, in Settings): a short profile and project notes,
-  kept in the browser or on the person's own home base (`local-ai-assist.py` in the client
+  kept in the browser or on the person's own home base (`mtplx-assist.py` in the client
   repo; how-to in its `MEMORY_AND_SCHEDULES.md`). A chat's memory is rendered once when it
   starts (`conv.memory`), so the host's prompt cache keeps working. With a home base, chats
   sync to it, schedules can be added there, and a reply being written on one device can be
@@ -102,15 +102,15 @@ lives in `~/repos/local-ai-host`.
   there (that chat's memory, history, files and way of answering), adds the request and answer to
   that chat, and shows the answer in Everything with "Filed in …". Other AI agents can ask it over
   MCP (Settings → Home Base → Everything makes their key). How it works: "Everything (home base)"
-  in `local-ai-assist.py`; how to use it: `MEMORY_AND_SCHEDULES.md` in the client repo.
-  The note rules match the OpenCode plugin's and `local-ai-assist.py`'s: change them together.
+  in `mtplx-assist.py`; how to use it: `MEMORY_AND_SCHEDULES.md` in the client repo.
+  The note rules match the OpenCode plugin's and `mtplx-assist.py`'s: change them together.
   Read the header of `chat.js` before changing it.
 - `status.json` — live snapshot written every 60 s by
-  `~/repos/local-ai-host/update_status.py` via the launchd job
-  `com.anlanglu.local-ai-status-refresh`.
+  `~/repos/mtplx-host/update_status.py` via the launchd job
+  `com.anlanglu.mtplx-status-refresh`.
 - `stats.json` — generated usage data written hourly by
-  `~/repos/local-ai-host/generate_dashboard.py` via the launchd job
-  `com.anlanglu.local-ai-stats-gen`.
+  `~/repos/mtplx-host/generate_dashboard.py` via the launchd job
+  `com.anlanglu.mtplx-stats-gen`.
 
 `status.json` and `stats.json` are gitignored generated artifacts — never
 commit them and never edit them by hand; the host regenerates them from
@@ -139,10 +139,10 @@ How to add a translatable string:
 - **Attributes** — `data-en-title`/`data-zh-title`, `data-en-ph`/`data-zh-ph`
   (placeholder), `data-en-aria`/`data-zh-aria` (aria-label),
   `data-en-label`/`data-zh-label` (data-label, the stacked .rt card labels).
-- **JS-built strings** — `L("English", "中文")` (`var L = LocalAiI18n.L` at the
+- **JS-built strings** — `L("English", "中文")` (`var L = MtplxI18n.L` at the
   top of the IIFE; `i18n.js` loads first). Data values (model names, initials,
   numbers, model output) are never translated.
-- **Re-render on switch** — `LocalAiI18n.onChange(fn)`: usage.js re-renders its
+- **Re-render on switch** — `MtplxI18n.onChange(fn)`: usage.js re-renders its
   cached data, learn/media/privacy rebuild when their tab is (re)opened,
   chat.js rebuilds the chrome around its state, index.html just calls
   `refresh()`.
@@ -152,16 +152,16 @@ not break the no-sideways-scroll rule.
 
 ## How it is served
 
-- launchd job `com.anlanglu.local-ai-site` runs
+- launchd job `com.anlanglu.mtplx-site` runs
   `python3 -m http.server 8198 --directory <this repo>` (plist kept in
-  `~/repos/local-ai-host/launchd/`).
+  `~/repos/mtplx-host/launchd/`).
 - Tailscale serve/funnel maps `https://mtplx-host.taild96075.ts.net/status/`
   to `http://127.0.0.1:8198`, so the page and its `status.json` /
   `stats.json` fetches are reachable over the tailnet and via Funnel.
 - `luckysourdough.com` is GitHub Pages serving this repo (`CNAME`); `www`
   redirects to it. The same files are also served by the host at `/status/`.
-- launchd job `com.anlanglu.local-ai-sync` runs `sync-website.sh` (in
-  `~/repos/local-ai-host`) every 10 minutes: it hard-resets both checkouts
+- launchd job `com.anlanglu.mtplx-sync` runs `sync-website.sh` (in
+  `~/repos/mtplx-host`) every 10 minutes: it hard-resets both checkouts
   to `origin/main` and regenerates the data files, so committed changes
   made from any other computer show up within one interval.
 
@@ -174,4 +174,4 @@ Source of truth is this repo (for formatting) — edit `index.html`,
 `app.css` or `usage.js`, commit, and push; the host's sync job pulls it in within
 ~10 minutes. Don't edit generated data (`status.json`, `stats.json`)
 anywhere; it comes from the host's logs.
-- `privacy.js` — the Privacy tab’s “follow one job” stepper. The tab mirrors `local-ai-host/SECURITY.md`; update both together (numbers: 48 h cap, 1 h after download).
+- `privacy.js` — the Privacy tab’s “follow one job” stepper. The tab mirrors `mtplx-host/SECURITY.md`; update both together (numbers: 48 h cap, 1 h after download).

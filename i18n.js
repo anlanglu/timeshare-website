@@ -18,9 +18,9 @@
      data-zh-label (data-label, which drives the stacked .rt table cards),
      data-en-tip/data-zh-tip (data-tip: the hover/tap bubble, "Title|Body").
    - JS-built strings: L("English", "中文") (window.L, or the local alias
-     var L = LocalAiI18n.L at the top of an IIFE). Data values (model names,
+     var L = MtplxI18n.L at the top of an IIFE). Data values (model names,
      user initials, numbers, model output) are NOT translated.
-   - Re-rendering after a switch: LocalAiI18n.onChange(fn) — fn(lang) runs after
+   - Re-rendering after a switch: MtplxI18n.onChange(fn) — fn(lang) runs after
      every switch; re-render whatever fn built (or just re-run the builder).
 
    The language lives in localStorage as "mtplx-lang" ("en"|"zh"). First visit:
@@ -126,7 +126,7 @@
       return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); };
     }
   };
-  window.LocalAiI18n = api;
+  window.MtplxI18n = api;
   window.L = L;
 
   /* <html lang> immediately (this file is in <head>); the DOM work waits. */

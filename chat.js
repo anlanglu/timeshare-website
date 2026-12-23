@@ -1,7 +1,7 @@
 /* Chat with the host's models in the browser: luckysourdough.com/chat.html, and the
    host's own copy at https://mtplx-host.taild96075.ts.net/status/chat.html.
 
-   Sign-in   A Local AI key, checked with GET /v1/models (which also says which models the
+   Sign-in   An mtplx key, checked with GET /v1/models (which also says which models the
              key may use). Kept in sessionStorage, or localStorage with "Remember me".
    Storage   Conversations live in this browser (localStorage, one list per key, so two
              people sharing a browser do not see each other's chats), like OpenCode on your
@@ -22,7 +22,7 @@
              reply finishes on this device (msg.memOps), and shows each one under the reply
              with Undo. A device only following a reply never applies them.
    Home base An always-on computer of the person's own, on their own tailnet, running
-             local-ai-assist.py from the client repo (https://<machine>.<tailnet>.ts.net). It
+             mtplx-assist.py from the client repo (https://<machine>.<tailnet>.ts.net). It
              keeps memory, chat history and schedules. The page asks it with its own code,
              SHA-256 of "mtplx-home:" + key (S.homeToken), never the key itself, so the key
              still goes only to the host. Not the plain hash (S.hash): the host stores that,
@@ -33,7 +33,7 @@
              this browser.
    Schedules With a home base and Tools on, the agent can set up scheduled tasks: the page sends
              its home base's time zone and schedules (body.schedules), the host gives the
-             agent schedule_add / schedule_remove / schedule_list (local_ai_agent.SCHED_RULES), and
+             agent schedule_add / schedule_remove / schedule_list (mtplx_agent.SCHED_RULES), and
              the task result lists what it asked for (res.schedules). Nothing is applied by
              itself: each shows under the reply, with its task text, as a suggestion with Add
              (or Skip); Add sets it up on the home base (POST/DELETE /api/schedules) and then
@@ -61,13 +61,13 @@
             once (voice design) and that sample is the reference each piece is read with
             (localStorage mtplx.chat.voice).
   Replies   Streamed from the router (/<provider>/v1/chat/completions). With "Keep replies
-             going" on (the default) each reply is a resumable chat (x-local-ai-resume): if the
+             going" on (the default) each reply is a resumable chat (x-mtplx-resume): if the
              connection drops or a phone sleeps, the page retries with the same resume key
              and the host replays the whole reply instead of generating it again. Leaving
              the page marks the reply "background" so it finishes; Stop cancels it
              (POST /v1/chat/jobs/background and /cancel, by conversation id).
    Tools     With "Tools" on (the default when the key may use agent mode), a message runs as
-             an agent task on the host's task server (/tasks/v1/agent, local_ai_agent.py): a
+             an agent task on the host's task server (/tasks/v1/agent, mtplx_agent.py): a
              real OpenCode agent in a sandbox with a shell, files, web search and fetch, and
              ComfyUI for keys that have it. The task gets the conversation so far as text and
              the previous agent reply's files (inherit); the page polls its progress (tool
@@ -77,10 +77,10 @@
              public internet) and adds new ones: sign-in automatic (OAuth on the service's own
              page, or paste the localhost address it ends on), an API key/header, or none; and
              access read-only or full, changeable later. Everything is sealed to the key on the
-             host (local_ai_connect.py); the task gateway adds the credentials, and for read-only
+             host (mtplx_connect.py); the task gateway adds the credentials, and for read-only
              connections refuses tools that change things.
    Browser   With a home base that has it (info feature "browser"), Settings → Home base →
-             Browser lets the agent use Google Chrome there (local-ai-assist's /browser/mcp, a
+             Browser lets the agent use Google Chrome there (mtplx-assist's /browser/mcp, a
              connected MCP server opened with a browser key, mtb_…, that opens nothing else).
              Turning it on adds that server to Tools; the host lets a key reach its own home
              base on the tailnet only after the home base proves it is that key's. The home
@@ -97,7 +97,7 @@
              Everything (id "everything"): what is asked there goes to the home base
              (POST /api/everything/asks), which files it into the chat it belongs in, answers
              it there as this page would (agentTask / buildMessages have Python twins in
-             local-ai-assist.py: change them together), adds both to that chat, and fills in the
+             mtplx-assist.py: change them together), adds both to that chat, and fills in the
              reply here ("working" until then; deskPoll follows it). Requests from other AI
              agents arrive the same way, over the home base's /everything/mcp (msg.desk.via
              names the agent). See "Everything (home base)" below.
@@ -127,11 +127,11 @@
    Models    The ones the key may use; status.json says which are loaded right now.
    Safety    Model output goes through a small Markdown renderer that escapes everything
              first (no raw HTML); links must be http(s) or mailto. chat.html's CSP blocks
-             inline script. The router allows this origin (local-ai-router.py CORS_ORIGINS). */
+             inline script. The router allows this origin (mtplx-router.py CORS_ORIGINS). */
 (function () {
 "use strict";
 
-var L = window.LocalAiI18n.L;   // i18n.js loads first; L reads the live language
+var L = window.MtplxI18n.L;   // i18n.js loads first; L reads the live language
 
 // Chinese words for the raw status keys this file renders; unknown keys fall through
 var STATUS = {loaded: "已加载", loading: "加载中", ready: "就绪", "not loaded": "未加载",
@@ -145,26 +145,19 @@ function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; retu
 var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
-var PREFERRED = ["local-ai-qwen4-35b-a3b-8bit", "local-ai-qwen4-35b-a3b-openuncensored-8bit"];   // qwen48 is the default (2026-12-14)
+var PREFERRED = ["mtplx-qwen4-35b-a3b-8bit", "mtplx-qwen4-35b-a3b-openuncensored-8bit"];   // qwen48 is the default (2026-12-14)
 // The 6-bit Qwen4 packs were retired 2026-12-14: a chat or setting that still names one carries on
 // with its 8-bit successor (same base model and access class), as the host does. Inkling and the two
 // Gemmas (retired 2026-12-22) carry on with the default model of their class.
-// Every id began with "mtplx-" until the rename (2026-12-22), so the retired ones are known only by
-// their old names, and a chat or setting saved before it names a current model the old way.
-var SUCCESSOR = {"mtplx-qwen4-35b-a3b": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-qwen4-35b-a3b-openuncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit",
-                 "mtplx-inkling-2-mini-optimized-quality": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-gemma-4-31b": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-gemma-4-26b-a4b-uncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit"};
-function successorOf(id) {
-  if (typeof id !== "string") return undefined;
-  if (Object.prototype.hasOwnProperty.call(SUCCESSOR, id)) return SUCCESSOR[id];
-  return id.indexOf("mtplx-") === 0 ? "local-ai-" + id.slice(6) : undefined;
-}
+var SUCCESSOR = {"mtplx-qwen4-35b-a3b": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-qwen4-35b-a3b-openuncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit",
+                 "mtplx-inkling-2-mini-optimized-quality": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-gemma-4-31b": "mtplx-qwen4-35b-a3b-8bit",
+                 "mtplx-gemma-4-26b-a4b-uncensored": "mtplx-qwen4-35b-a3b-openuncensored-8bit"};
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 // The router's queue notice; older replies may contain it, so it is also removed from history.
-var QUEUE_NOTICE = /\[(?:local-ai|mtplx)\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;
-var QUEUE_NOTICE_ALL = /\[(?:local-ai|mtplx)\] Queued for [^\n]*?once it is admitted\.\s*/g;
+var QUEUE_NOTICE = /\[mtplx\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;
+var QUEUE_NOTICE_ALL = /\[mtplx\] Queued for [^\n]*?once it is admitted\.\s*/g;
 function cleanReply(s) { return (s || "").replace(QUEUE_NOTICE_ALL, ""); }
 var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
 var COMPACT_SHARE = 0.5, COMPACT_TOOLS_CHARS = 45000, KEEP_TAIL_CHARS = 24000,
@@ -599,8 +592,8 @@ var saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { saveTimer = 0; saveConvs(); }, 1500); }
 
 // ---------------------------------------------------------------- memory
-// The same note rules as the OpenCode plugin (local-ai-memory) and the home base
-// (local-ai-assist.py): a profile of at most 1,600 characters, notes of at most 4,000.
+// The same note rules as the OpenCode plugin (mtplx-memory) and the home base
+// (mtplx-assist.py): a profile of at most 1,600 characters, notes of at most 4,000.
 
 function memoryOn() { return !!S.settings.memory; }
 function slugify(title) {
@@ -990,7 +983,7 @@ function realTags(s, tagRe) {
 // saves something only after they actually saved"). The instructions tell the model not to say it at all; this
 // catches a reply that does anyway with no tag behind it, and says so under it. In the owner's 303 replies it
 // matched the 3 that claimed a save with none ("saved to memory", "Exit-plan memory updated") and nothing else
-// (not "as saved in your notes", "notes updated in <file>"). local-ai-assist.py MEM_CLAIM_* are the same patterns.
+// (not "as saved in your notes", "notes updated in <file>"). mtplx-assist.py MEM_CLAIM_* are the same patterns.
 var MEM_CLAIM_W = '(?:"[^"\\n]{1,40}"|\u201c[^\u201d\\n]{1,40}\u201d|(?!and\\b|or\\b)[A-Za-z][\\w\'\u2019-]*)';
 var MEM_CLAIM_EN = new RegExp("\\b(?:saved|stored|added|noted|recorded|remembered|put|written|wrote|kept|filed)\\b" +
   "(?:\\s+(?:it|that|this|these|them|those|both|all|everything))?\\s+(?:to|in|into|under)\\s+(?:your|my|the|a)?\\s*" +
@@ -1142,7 +1135,7 @@ function memTidyLines(answer, room) {
 async function memAskModel(model, messages) {
   // one reply from the host, as a chat job (the page's own chats stream; this one is waited on)
   var r = await fetch(API + "/v1/chat/jobs", {method: "POST",
-    headers: authHeaders({"Content-Type": "application/json", "x-local-ai-client": "web"}),
+    headers: authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web"}),
     body: JSON.stringify({model: model, messages: messages, max_tokens: 6000})});
   var jv = r.status === 202 ? await r.json().catch(function () { return {}; }) : {};
   if (!jv || !jv.id) throw bErr("the host didn't take the request", "主机没有接受这个请求");
@@ -1532,12 +1525,12 @@ async function homeConnect(url) {
         setTimeout(function () { var e = bErr("Your home base didn't answer.", "家庭基地没有回应。"); e.timeout = true; no(e); }, HOME_CHECK_MS);
       });
       var v = (await Promise.race([hbFetch("GET", "/api/info"), slow])).data;
-      if (v.app !== "mtplx-home") throw bErr("That address isn't a Local AI home base.", "这个地址不是 Local AI 家庭基地。");
+      if (v.app !== "mtplx-home") throw bErr("That address isn't an MTPLX home base.", "这个地址不是 MTPLX 家庭基地。");
       if (S.home !== me) return;                      // another connect (or sign out) came first
       S.home.ok = true; HOME_WAIT.n = 0;
       S.home.tz = v.tz || ""; S.home.utcOffset = typeof v.utc_offset === "number" ? v.utc_offset : null;
       S.home.features = Array.isArray(v.features) ? v.features : [];
-      // a home base shared with others (local-ai-assist.py, "people"): whose place this is
+      // a home base shared with others (mtplx-assist.py, "people"): whose place this is
       S.home.person = v.person && typeof v.person === "object" ? v.person : {owner: true};
     } catch (e) {
       if (S.home !== me) return;
@@ -1861,7 +1854,7 @@ function defaultModel() {
   // loaded), else a loaded one; the fast lane is the default only when it is the only model.
   // Each chat keeps its own model after that (owner, 2026-12-14: "let each channel select their
   // preferred model"): the picker at the top changes that chat only.
-  var chosen = S.settings.model && (S.byId[S.settings.model] ? S.settings.model : successorOf(S.settings.model));
+  var chosen = S.settings.model && (S.byId[S.settings.model] ? S.settings.model : SUCCESSOR[S.settings.model]);
   if (chosen && S.byId[chosen]) return chosen;
   var big = S.models.filter(function (m) { return !m.fast; });
   var first = big.find(function (m) { return PREFERRED.indexOf(m.id) >= 0; });
@@ -1869,7 +1862,7 @@ function defaultModel() {
   return (first || loaded[0] || big[0] || S.models[0] || {}).id || "";
 }
 function modelOf(conv) {        // a chat's model; one that names a retired model gets its successor
-  return S.byId[conv.model] || S.byId[successorOf(conv.model)];
+  return S.byId[conv.model] || S.byId[SUCCESSOR[conv.model]];
 }
 
 // ---------------------------------------------------------------- Markdown (escape first)
@@ -2184,12 +2177,12 @@ function agentHTML(m, live) {
   return h;
 }
 function schedAt(m, opts) {
-  return new Date(m.sched.at || 0).toLocaleString(LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined,
+  return new Date(m.sched.at || 0).toLocaleString(MtplxI18n.lang() === "zh" ? "zh-CN" : undefined,
     opts || {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 }
 function userText(m) {
   // what the model sees for a person's message; a scheduled run's task says it is one, and a request
-  // another AI agent sent through Everything says which (local-ai-assist.py's user_text, word for word)
+  // another AI agent sent through Everything says which (mtplx-assist.py's user_text, word for word)
   if (!m.sched) return m.desk && m.desk.via ? "[Sent for the person by their AI agent, " + m.desk.via + "]\n\n" + m.content : m.content;
   var at = schedAt(m, {weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   return L("[Scheduled task “" + m.sched.name + "”, run automatically on " + at + ". The reply after it is that run's result.]\n\n",
@@ -2508,8 +2501,8 @@ async function startCompaction(conv, upTo) {
   saveConvs();
   try {
     var r = await fetch(API + "/v1/chat/jobs", {method: "POST",
-      headers: authHeaders({"Content-Type": "application/json", "x-local-ai-client": "web",
-                            "x-local-ai-session-id": conv.id}),
+      headers: authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
+                            "x-mtplx-session-id": conv.id}),
       body: JSON.stringify({model: model.id, messages: messages, max_tokens: 6000})});
     var jv = r.status === 202 ? await r.json().catch(function () { return {}; }) : {};
     if (!jv || typeof jv.id !== "string" || !jv.id) { conv.compacting = null; saveConvs(); return; }  // no job: not stuck "compacting"
@@ -2644,7 +2637,7 @@ function sleepOr(ms, signal) {
 }
 // A plain reply in a chat the agent has worked in (its logs, notes, charts) is told it has no tools, so it
 // doesn't claim it logged something (owner, 2026-12-14). Added to the new message only, so the cached prefix
-// still matches; local-ai-assist.py NO_TOOLS_NOTE sends the same words.
+// still matches; mtplx-assist.py NO_TOOLS_NOTE sends the same words.
 var NO_TOOLS_NOTE = "\n\n[This reply runs without tools: you can't open or change files (such as the logs and notes this chat keeps), run code, look anything up or change schedules. If the request needs any of that, begin your reply with \"Not done: this needs Tools turned on.\" and never say or suggest you did it.]";
 function noToolsNote(conv, messages) {
   if (!conv.messages.some(function (m) { return m.kind === "agent"; })) return messages;
@@ -2663,10 +2656,10 @@ async function runReply(conv, msg) {
   var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
                              max_tokens: model.maxOut || 16384,
                              messages: noToolsNote(conv, fitToWindow(buildMessages(conv, msg), model.context || 131072, msg))});
-  var headers = authHeaders({"Content-Type": "application/json", "x-local-ai-client": "web",
-                             "x-local-ai-session-id": conv.id});
+  var headers = authHeaders({"Content-Type": "application/json", "x-mtplx-client": "web",
+                             "x-mtplx-session-id": conv.id});
   var resumable = !!S.settings.resume;
-  if (resumable) headers["x-local-ai-resume"] = "web-" + msg.id;
+  if (resumable) headers["x-mtplx-resume"] = "web-" + msg.id;
   var url = API + (model.prefix ? "/" + model.prefix : "") + "/v1/chat/completions";
   msg.status = "waiting"; msg.started = Date.now();
   var drops = 0, busyWaits = 0;
@@ -2796,7 +2789,7 @@ function agentTask(conv, msg, files) {
 // there). So a reply starts from the chat's last agent reply and then, after it, the newest run of each quiet
 // check posting to this chat, if that run finished later (the host's own times). The host copies them in that
 // order, so the newest files win; one deleted meanwhile (the next check removes the one before) leaves the rest.
-// The home base does the same for scheduled runs and Everything (local-ai-assist.py quiet_carry).
+// The home base does the same for scheduled runs and Everything (mtplx-assist.py quiet_carry).
 function quietIn(conv) {
   return conv && !isOC(conv) && homeOn() ? (S.home.scheds || []).filter(function (x) {
     return x.chat === conv.id && /^agent_[A-Za-z0-9_-]{4,64}$/.test(x.quiet_task || "");
@@ -3040,7 +3033,7 @@ function renderPreviews() {
 // ---------------------------------------------------------------- voice: dictation and Read Aloud
 
 // Owner, 2026-12-18: "now that we have studio, can we actually enable speech to text and text to speech
-// on the website chat?" Studio (local-ai-studio.py) answers /v1/voice/transcribe and /v1/voice/speak in the
+// on the website chat?" Studio (mtplx-studio.py) answers /v1/voice/transcribe and /v1/voice/speak in the
 // same request, on its own lane (not behind music or video jobs), with router leases that don't wait for
 // chats (they are part of one), and keeps nothing. Measured on the host: a 4 s recording is text in ~1 s;
 // a piece of ~150-350 characters is speech in ~2.2 s, so the first piece is kept short and the next one
@@ -3531,8 +3524,8 @@ $("#signin-form").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   var key = $("#key").value.trim(), btn = $("#signin-btn");
   if (!/^mtr_[A-Za-z0-9_-]{8,}$/.test(key)) return showSignin(
-    "That doesn't look like a Local AI key (it starts with mtr_).",
-    "这看起来不像 Local AI 密钥（应以 mtr_ 开头）。");
+    "That doesn't look like an MTPLX key (it starts with mtr_).",
+    "这看起来不像 mtplx 密钥（应以 mtr_ 开头）。");
   btn.disabled = true; btn.textContent = L("Checking…", "正在检查…");
   try {
     await start(key);
@@ -3611,7 +3604,7 @@ $("#default-model").addEventListener("change", function () {
   });
 });
 // With a home base the default lives there too: the same on every device, and Everything and
-// schedules use it for chats that have no model yet (local-ai-assist.py, prefs). The home base's wins;
+// schedules use it for chats that have no model yet (mtplx-assist.py, prefs). The home base's wins;
 // one this browser had before the home base kept any is handed to it once.
 function prefsOK() { return homeOn() && (S.home.features || []).indexOf("prefs") >= 0; }
 async function prefsLoad() {
@@ -4037,7 +4030,7 @@ function renderHome() {
 }
 
 // ---------------------------------------------------------------- people (a shared home base)
-// The home base's owner can let others use it with their own keys (local-ai-assist.py, "people"): an
+// The home base's owner can let others use it with their own keys (mtplx-assist.py, "people"): an
 // invite code, made here, lets someone join once from their own chat page (Settings → Home Base, the
 // address, then the code). Each person sees only their own things there, sealed with their own key.
 
@@ -4124,7 +4117,7 @@ $("#home-join-btn").addEventListener("click", async function () {
 });
 
 // ---------------------------------------------------------------- Everything (home base)
-// One chat, at the top of the list, that knows about all the others (local-ai-assist.py, "Everything").
+// One chat, at the top of the list, that knows about all the others (mtplx-assist.py, "Everything").
 // What is asked there goes to the home base (POST /api/everything/asks): a short model call files it
 // into the chat it belongs in, it is answered there as this page would answer it (that chat's
 // memory, history, files, and Tools if its last reply used them), the request and answer are added
@@ -4301,7 +4294,7 @@ document.addEventListener("click", async function (ev) {
 // OpenCode turns it on). Opening one shows it here, and what is typed (and pictures) goes straight into
 // it, as in OpenCode on that computer; its permission requests and its questions are answered here. A
 // new session starts in one of OpenCode's projects. The page talks only to the home base, which talks
-// to OpenCode there (local-ai-assist.py, "OpenCode (home base)"). A session is never saved in this
+// to OpenCode there (mtplx-assist.py, "OpenCode (home base)"). A session is never saved in this
 // browser: it lives in OpenCode.
 
 var TERMINAL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
@@ -4796,9 +4789,9 @@ $("#msgs").addEventListener("toggle", function (ev) {       // a tool's output s
 $("#input").addEventListener("input", function () { if (isOC(S.cur)) setBusyUI(); });
 $("#oc-on").addEventListener("change", async function () {
   var on = this.checked;
-  if (on && !confirm(L("Control OpenCode from this page? Anyone with your Local AI key could then drive OpenCode, which can " +
+  if (on && !confirm(L("Control OpenCode from this page? Anyone with your mtplx key could then drive OpenCode, which can " +
                        "run commands on your home base computer.",
-                       "要从这个页面控制 OpenCode 吗？这样一来，任何拿到你 Local AI 密钥的人都能操控 OpenCode，而它可以在你的家庭基地电脑上运行命令。"))) {
+                       "要从这个页面控制 OpenCode 吗？这样一来，任何拿到你 mtplx 密钥的人都能操控 OpenCode，而它可以在你的家庭基地电脑上运行命令。"))) {
     this.checked = false; return;
   }
   try { S.oc = Object.assign(S.oc || {sessions: []}, (await hbFetch("PUT", "/api/opencode", {on: on})).data); }
@@ -5193,7 +5186,7 @@ function makeKey() {
   return "mtr_" + btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function checkCode(keyHash) {
-  // 12 hex characters, as the host shows (local_ai_keys.check_code)
+  // 12 hex characters, as the host shows (mtplx_keys.check_code)
   var d = (await sha256hex("mtplx-check:" + keyHash)).slice(0, 12).toUpperCase();
   return d.slice(0, 4) + "-" + d.slice(4, 8) + "-" + d.slice(8);
 }
@@ -5522,7 +5515,7 @@ function renderKeyRequests() {
 }
 function krRow(x) {
   return '<div class="keyreq" data-kr="' + esc(x.id) + '" data-check="' + esc(x.check) + '"><div class="kr-head"><span class="kr-name">' +
-    esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString(LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})) + "</span></div>" +
+    esc(x.name) + '</span><span class="muted small">' + esc(new Date(x.created * 1000).toLocaleString(MtplxI18n.lang() === "zh" ? "zh-CN" : undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})) + "</span></div>" +
     (x.note ? '<div class="kr-note small">' + esc(x.note) + "</div>" : "") +
     '<div class="small">' + esc(L("Check code: ", "核对码：")) + '<b class="kr-check">' + esc(x.check) + "</b></div>" +
     (x.same_code ? '<div class="small kr-warn">' + esc(L("Another request shows this same code: one of them may be copying " +
@@ -5607,7 +5600,7 @@ async function renderSchedules() {
   mpick.innerHTML = modelChoices(mpick.value || "", schedModelBlank(schedChatOK() ? pick.value : ""));
 }
 // A schedule runs on the model it names; with none, on its chat's model, else the default for new chats
-// (local-ai-assist.py pick_model). Owner, 2026-12-22: "If it has its preferred model I need to be able to configure it".
+// (mtplx-assist.py pick_model). Owner, 2026-12-22: "If it has its preferred model I need to be able to configure it".
 function schedModelOK() {
   // the home base can change a schedule's model (older ones take it only when the schedule is added)
   return homeOn() && (S.home.features || []).indexOf("sched-model") >= 0;
@@ -5617,7 +5610,7 @@ function schedModelBlank(chat) {
 }
 function modelChoices(cur, blank) {
   // a retired model shows as the one the host runs instead (SUCCESSOR); one this key can't use stays named
-  var id = S.byId[cur] ? cur : S.byId[successorOf(cur)] ? successorOf(cur) : cur;
+  var id = S.byId[cur] ? cur : S.byId[SUCCESSOR[cur]] ? SUCCESSOR[cur] : cur;
   var opts = S.models.map(function (m) { return {id: m.id, name: m.name}; });
   if (id && !S.byId[id]) opts.push({id: id, name: id + L(" (not available to your key)", "（你的密钥不能用）")});
   return '<option value="">' + esc(blank) + "</option>" + opts.map(function (o) {
@@ -5636,7 +5629,7 @@ var SCHED_TAG = /<(schedule|unschedule)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
 // A schedule's rule in words, in the device's own clock format: "daily 08:12" → "every day at 8:12 AM".
 // What the home base stores (and the model is told) stays the rule; one this does not know is shown as is.
 function whenText(rule) {
-  var r = String(rule || "").trim().toLowerCase(), zh = LocalAiI18n.lang() === "zh", loc = zh ? "zh-CN" : undefined, m;
+  var r = String(rule || "").trim().toLowerCase(), zh = MtplxI18n.lang() === "zh", loc = zh ? "zh-CN" : undefined, m;
   var at = function (hm) {
     var p = hm.split(":");
     return new Date(2026, 0, 5, +p[0], +p[1]).toLocaleTimeString(loc, {hour: "numeric", minute: "2-digit"});
@@ -5678,7 +5671,7 @@ function whenText(rule) {
   return String(rule || "");
 }
 function fmtNext(sec) {
-  return new Date(sec * 1000).toLocaleString(LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined,
+  return new Date(sec * 1000).toLocaleString(MtplxI18n.lang() === "zh" ? "zh-CN" : undefined,
     sec * 1000 - Date.now() > 6 * 86400000 ? {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}
                                            : {weekday: "short", hour: "numeric", minute: "2-digit"});
 }
@@ -5695,7 +5688,7 @@ async function schedList() {
   return items;
 }
 function quietOK() {
-  // the home base can run a schedule as a quiet check (local-ai-assist.py, "quiet schedule")
+  // the home base can run a schedule as a quiet check (mtplx-assist.py, "quiet schedule")
   return homeOn() && (S.home.features || []).indexOf("sched-quiet") >= 0;
 }
 
@@ -5711,7 +5704,7 @@ function checksFor(conv) {
   return (S.home.scheds || []).filter(function (x) { return x.quiet && x.chat === conv.id; });
 }
 function checkWhen(sec) {
-  var d = new Date(sec * 1000), loc = LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined;
+  var d = new Date(sec * 1000), loc = MtplxI18n.lang() === "zh" ? "zh-CN" : undefined;
   return d.toLocaleString(loc, new Date().toDateString() === d.toDateString() ? {hour: "numeric", minute: "2-digit"}
                                                                             : {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 }
@@ -6022,7 +6015,7 @@ function schedOpsHTML(m) {
 // ---------------------------------------------------------------- notifications (Web Push, home base only)
 // A device turns them on in Settings → Home base. The browser then gives the home base an
 // address at its push service plus two keys (pushManager.subscribe), and when a schedule
-// finishes the home base sends an encrypted message there (local-ai-assist.py, "phone
+// finishes the home base sends an encrypted message there (mtplx-assist.py, "phone
 // notifications"). chat-sw.js shows it, and a tap opens the result's chat (#chat=<id>).
 // iPhone and iPad allow this only for the page added to the Home Screen and opened from
 // there, and that copy keeps its own storage: sign in and connect the home base there too.
@@ -6057,7 +6050,7 @@ function bytesB64u(buf) {
 function pushTell(sub) {
   var j = sub.toJSON();
   return hbFetch("POST", "/api/push/subscribe", {subscription: {endpoint: j.endpoint, keys: j.keys},
-                                                  label: deviceLabel(), lang: LocalAiI18n.lang() === "zh" ? "zh" : "en"});
+                                                  label: deviceLabel(), lang: MtplxI18n.lang() === "zh" ? "zh" : "en"});
 }
 async function pushLoad(register) {
   // what the home base and this browser know; `register` (Settings is open) also installs chat-sw.js
@@ -6480,7 +6473,7 @@ $("#page-new").addEventListener("click", function (ev) {
 // the selected model (renderModels re-picks it), the textarea's text and
 // pictures (untouched nodes), settings values, in-flight streams/polls, and the
 // log's scroll position (renderLog(true)).
-LocalAiI18n.onChange(function () {
+MtplxI18n.onChange(function () {
   paintSigninErr();                       // sign-in error, if showing
   var sbtn = $("#signin-btn");
   if (sbtn.disabled) sbtn.textContent = L("Checking…", "正在检查…");

@@ -17,8 +17,8 @@
   i18n.js (EN/中文) loads first and translates this page: paired data-lang
   spans, data-en/data-zh attributes, and L("en","zh") in the inline script.
 -->
-<link rel="stylesheet" href="app.css?v=20261223a">
-<script src="i18n.js?v=20261223a"></script>
+<link rel="stylesheet" href="app.css?v=20261222d">
+<script src="i18n.js?v=20261214c"></script>
 </head>
 <body>
 
@@ -164,8 +164,8 @@
       <header><h2><span class="step">2</span><span data-en="Download the Installer" data-zh="下载安装脚本">Download the Installer</span></h2></header>
       <p><span data-lang="en">These links always get the latest version.</span><span data-lang="zh">这两个链接总是下载最新版本。</span></p>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/anlanglu/local-ai-client/releases/latest/download/local-ai-client-install.sh" data-en="Download for macOS or Linux (.sh)" data-zh="下载 macOS 或 Linux 版（.sh）">Download for macOS or Linux (.sh)</a>
-        <a class="btn primary" href="https://github.com/anlanglu/local-ai-client/releases/latest/download/local-ai-client-install.ps1" data-en="Download for Windows (.ps1)" data-zh="下载 Windows 版（.ps1）">Download for Windows (.ps1)</a>
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.sh" data-en="Download for macOS or Linux (.sh)" data-zh="下载 macOS 或 Linux 版（.sh）">Download for macOS or Linux (.sh)</a>
+        <a class="btn primary" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-client-install.ps1" data-en="Download for Windows (.ps1)" data-zh="下载 Windows 版（.ps1）">Download for Windows (.ps1)</a>
       </div>
     <div class="card">
       <p><span data-lang="en"><b>It sets up</b> OpenCode (an AI agent in your terminal), the models your key can use, and the ComfyUI (pictures), video, 3D and Studio tools. Re-run it to get new models.</span><span data-lang="zh"><b>它会装好</b> OpenCode（在终端里运行的 AI 智能体）、你的密钥能用的模型，以及 ComfyUI（图片）、视频、3D 和 Studio 工具。有新模型时重新运行一次即可。</span><span class="info" data-en-tip="Also included|Optional resumable chat (/resumable on keeps a reply going if your connection drops; /background lets the host finish it while you are away) and memory (/memory on). Tailscale (optional) and, on Windows, Python if missing. --fresh (-Fresh) writes a clean config instead of merging into yours." data-zh-tip="另外还有|可选的可恢复聊天（/resumable on：连接断开时回复继续生成；/background：你离开时由主机写完）和记忆（/memory on）。Tailscale（可选），Windows 上缺 Python 时也会装。--fresh（-Fresh）会写一份全新的配置，而不是合并进你现有的配置。"></span></p>
@@ -188,7 +188,7 @@
         <p><span data-lang="en">Download the <code>.ps1</code> file, open PowerShell, then:</span><span data-lang="zh">下载 <code>.ps1</code> 文件，打开 PowerShell，然后：</span></p>
         <pre><code id="cmd-win"></code></pre>
         <button class="btn small copy" data-target="cmd-win" data-en="Copy" data-zh="复制">Copy</button>
-        <p class="sub"><span data-lang="en">If Windows says the script “isn't digitally signed”, run <code>Unblock-File .\local-ai-client-install.ps1</code> first, or start it with <code>powershell -ExecutionPolicy Bypass -File .\local-ai-client-install.ps1 …</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\local-ai-client-install.ps1</code>，或者用 <code>powershell -ExecutionPolicy Bypass -File .\local-ai-client-install.ps1 …</code> 启动。</span></p>
+        <p class="sub"><span data-lang="en">If Windows says the script “isn't digitally signed”, run <code>Unblock-File .\mtplx-client-install.ps1</code> first, or start it with <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 …</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>，或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 …</code> 启动。</span></p>
       </div>
     </div>
 
@@ -201,17 +201,17 @@
         <div class="label" data-en="macOS or Linux" data-zh="macOS 或 Linux">macOS or Linux</div>
         <p><span data-lang="en">Download the <code>.sh</code> file, open Terminal, then:</span><span data-lang="zh">下载 <code>.sh</code> 文件，打开终端，然后：</span></p>
         <pre><code id="cmd-sh-update">cd ~/Downloads   # or wherever the file is
-chmod +x local-ai-client-install.sh
-./local-ai-client-install.sh --update</code></pre>
+chmod +x mtplx-client-install.sh
+./mtplx-client-install.sh --update</code></pre>
         <button class="btn small copy" data-target="cmd-sh-update" data-en="Copy" data-zh="复制">Copy</button>
       </div>
       <div class="card">
         <div class="label" data-en="Windows" data-zh="Windows">Windows</div>
         <p><span data-lang="en">Download the <code>.ps1</code> file, open PowerShell, then:</span><span data-lang="zh">下载 <code>.ps1</code> 文件，打开 PowerShell，然后：</span></p>
         <pre><code id="cmd-win-update">cd $env:USERPROFILE\Downloads
-.\local-ai-client-install.ps1 -Update</code></pre>
+.\mtplx-client-install.ps1 -Update</code></pre>
         <button class="btn small copy" data-target="cmd-win-update" data-en="Copy" data-zh="复制">Copy</button>
-        <p class="sub"><span data-lang="en">If Windows says the script “isn't digitally signed”, run <code>Unblock-File .\local-ai-client-install.ps1</code> first, or start it with <code>powershell -ExecutionPolicy Bypass -File .\local-ai-client-install.ps1 -Update</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\local-ai-client-install.ps1</code>，或者用 <code>powershell -ExecutionPolicy Bypass -File .\local-ai-client-install.ps1 -Update</code> 启动。</span></p>
+        <p class="sub"><span data-lang="en">If Windows says the script “isn't digitally signed”, run <code>Unblock-File .\mtplx-client-install.ps1</code> first, or start it with <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 -Update</code>.</span><span data-lang="zh">如果 Windows 提示脚本“未经数字签名”，先运行 <code>Unblock-File .\mtplx-client-install.ps1</code>，或者用 <code>powershell -ExecutionPolicy Bypass -File .\mtplx-client-install.ps1 -Update</code> 启动。</span></p>
       </div>
     </div>
 
@@ -240,7 +240,7 @@ chmod +x local-ai-client-install.sh
         sign-in token, not the key itself.</span><span data-lang="zh">依次打开 Settings → Connectors → <b>Add custom connector</b>，粘贴上面的网址，点 Add，再点 <b>Connect</b>。主机的页面会请你输入一次密钥；claude.ai 拿到的是登录令牌，而不是密钥本身。</span></p>
         <p class="sub"><span data-lang="en">Other agents: a streamable-HTTP MCP server at the URL above, with the
         header <code>Authorization: Bearer</code> and your key, or OAuth sign-in. Details in
-        <a href="https://github.com/anlanglu/local-ai-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>.</span><span data-lang="zh">其他智能体：上面的网址是一个 streamable-HTTP 的 MCP 服务器，用 <code>Authorization: Bearer</code> 请求头加上你的密钥，或用 OAuth 登录。详见 <a href="https://github.com/anlanglu/local-ai-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>。</span></p>
+        <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>.</span><span data-lang="zh">其他智能体：上面的网址是一个 streamable-HTTP 的 MCP 服务器，用 <code>Authorization: Bearer</code> 请求头加上你的密钥，或用 OAuth 登录。详见 <a href="https://github.com/anlanglu/mtplx-host/blob/main/TASKS_MCP.md" target="_blank" rel="noopener"><code>TASKS_MCP.md</code></a>。</span></p>
       </div>
     </div>
 
@@ -248,10 +248,10 @@ chmod +x local-ai-client-install.sh
       <header><h2><span class="step">6</span><span data-en="Optional: Memory, and a Home Base of Your Own" data-zh="可选：记忆，以及你自己的家庭基地">Optional: Memory, and a Home Base of Your Own</span></h2></header>
       <p><span data-lang="en">In OpenCode, <code>/memory on</code> lets the agent remember what you ask it to, on your own computer. To share memory, chats and schedules across your devices, make one always-on Mac, Linux computer or Windows PC your <b>home base</b>.</span><span data-lang="zh">在 OpenCode 里输入 <code>/memory on</code>，智能体就会记住你让它记住的事，保存在你自己的电脑上。想让所有设备共用记忆、对话和定时任务，可以把一台一直开着的 Mac、Linux 电脑或 Windows 电脑设成<b>家庭基地</b>。</span><span class="info" data-en-tip="About the home base|It has its own installer, runs on that computer only and stays on your own Tailscale, never on the host. It can notify your phone when a schedule finishes. On a Mac it can also give the agent a web browser for bookings: it stays on sites you allow, asks before anything that books or pays, and you can watch or take over from the chat page. The chat page has its own Memory switch in Settings." data-zh-tip="关于家庭基地|它有单独的安装脚本，只在那台电脑上运行，留在你自己的 Tailscale 网络里，从不放在主机上。定时任务完成时它可以通知你的手机。Mac 上的家庭基地还可以给智能体一个浏览器来帮你预订：只打开你允许的网站，预订或付款前都会先问你，你也可以在聊天页面上查看或接管。聊天页面的设置里也有自己的记忆开关。"></span></p>
       <div class="btns">
-        <a class="btn" href="https://github.com/anlanglu/local-ai-client/releases/latest/download/local-ai-homebase-install.sh" data-en="Home base installer (macOS or Linux, .sh)" data-zh="家庭基地安装脚本（macOS 或 Linux，.sh）">Home base installer (macOS or Linux, .sh)</a>
-        <a class="btn" href="https://github.com/anlanglu/local-ai-client/releases/latest/download/local-ai-homebase-install.ps1" data-en="Home base installer (Windows, .ps1)" data-zh="家庭基地安装脚本（Windows，.ps1）">Home base installer (Windows, .ps1)</a>
+        <a class="btn" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-homebase-install.sh" data-en="Home base installer (macOS or Linux, .sh)" data-zh="家庭基地安装脚本（macOS 或 Linux，.sh）">Home base installer (macOS or Linux, .sh)</a>
+        <a class="btn" href="https://github.com/anlanglu/mtplx-client/releases/latest/download/mtplx-homebase-install.ps1" data-en="Home base installer (Windows, .ps1)" data-zh="家庭基地安装脚本（Windows，.ps1）">Home base installer (Windows, .ps1)</a>
       </div>
-      <p class="sub"><span data-lang="en">On a Mac or Linux: <code>chmod +x local-ai-homebase-install.sh &amp;&amp; ./local-ai-homebase-install.sh</code>. On Windows, in PowerShell (no admin needed): <code>powershell -ExecutionPolicy Bypass -File .\local-ai-homebase-install.ps1</code>. It asks for your key once, then shows the address to paste into the chat page (Settings → Home base). How-to: <a href="https://github.com/anlanglu/local-ai-client/blob/main/MEMORY_AND_SCHEDULES.md" target="_blank" rel="noopener"><code>MEMORY_AND_SCHEDULES.md</code></a>.</span><span data-lang="zh">Mac 或 Linux 上运行：<code>chmod +x local-ai-homebase-install.sh &amp;&amp; ./local-ai-homebase-install.sh</code>。Windows 上在 PowerShell 里运行（不需要管理员权限）：<code>powershell -ExecutionPolicy Bypass -File .\local-ai-homebase-install.ps1</code>。它会请你输入一次密钥，然后显示一个地址，把它粘贴到聊天页面（设置 → 家庭基地）。详细说明见 <a href="https://github.com/anlanglu/local-ai-client/blob/main/MEMORY_AND_SCHEDULES.md" target="_blank" rel="noopener"><code>MEMORY_AND_SCHEDULES.md</code></a>。</span></p>
+      <p class="sub"><span data-lang="en">On a Mac or Linux: <code>chmod +x mtplx-homebase-install.sh &amp;&amp; ./mtplx-homebase-install.sh</code>. On Windows, in PowerShell (no admin needed): <code>powershell -ExecutionPolicy Bypass -File .\mtplx-homebase-install.ps1</code>. It asks for your key once, then shows the address to paste into the chat page (Settings → Home base). How-to: <a href="https://github.com/anlanglu/mtplx-client/blob/main/MEMORY_AND_SCHEDULES.md" target="_blank" rel="noopener"><code>MEMORY_AND_SCHEDULES.md</code></a>.</span><span data-lang="zh">Mac 或 Linux 上运行：<code>chmod +x mtplx-homebase-install.sh &amp;&amp; ./mtplx-homebase-install.sh</code>。Windows 上在 PowerShell 里运行（不需要管理员权限）：<code>powershell -ExecutionPolicy Bypass -File .\mtplx-homebase-install.ps1</code>。它会请你输入一次密钥，然后显示一个地址，把它粘贴到聊天页面（设置 → 家庭基地）。详细说明见 <a href="https://github.com/anlanglu/mtplx-client/blob/main/MEMORY_AND_SCHEDULES.md" target="_blank" rel="noopener"><code>MEMORY_AND_SCHEDULES.md</code></a>。</span></p>
     </div>
 
     <div class="card">
@@ -388,7 +388,7 @@ chmod +x local-ai-client-install.sh
 
     <div class="card">
       <header><h2 data-en="Good to Know" data-zh="其他须知">Good to Know</h2></header>
-      <details><summary data-en="Where Do My Files Go?" data-zh="我的文件存在哪里？">Where Do My Files Go?</summary><p><span data-lang="en">On your computer: in <code>~/.local_ai/</code> (ComfyUI results in <code>~/.local_ai/comfy-out/</code>, Studio results in <code>~/.local_ai/studio-out/</code>) or wherever you ask.</span><span data-lang="zh">保存在你自己的电脑上：<code>~/.local_ai/</code>（ComfyUI 结果在 <code>~/.local_ai/comfy-out/</code>，Studio 结果在 <code>~/.local_ai/studio-out/</code>），或者你指定的位置。</span><span class="info" data-en-tip="On the host meanwhile|Locked to your key, and deleted 1 hour after you download it or 48 hours after it finished." data-zh-tip="主机上怎么保存|用你的密钥加密，下载 1 小时后或完成 48 小时后删除。"></span></p></details>
+      <details><summary data-en="Where Do My Files Go?" data-zh="我的文件存在哪里？">Where Do My Files Go?</summary><p><span data-lang="en">On your computer: in <code>~/.mtplx/</code> (ComfyUI results in <code>~/.mtplx/comfy-out/</code>, Studio results in <code>~/.mtplx/studio-out/</code>) or wherever you ask.</span><span data-lang="zh">保存在你自己的电脑上：<code>~/.mtplx/</code>（ComfyUI 结果在 <code>~/.mtplx/comfy-out/</code>，Studio 结果在 <code>~/.mtplx/studio-out/</code>），或者你指定的位置。</span><span class="info" data-en-tip="On the host meanwhile|Locked to your key, and deleted 1 hour after you download it or 48 hours after it finished." data-zh-tip="主机上怎么保存|用你的密钥加密，下载 1 小时后或完成 48 小时后删除。"></span></p></details>
       <details><summary data-en="Can the Agent Improve My Prompt First?" data-zh="智能体能先帮我改进提示词吗？">Can the Agent Improve My Prompt First?</summary><p><span data-lang="en">Yes, just ask (“improve my prompt first”): the agent rewrites it and shows you before it starts the job.</span><span data-lang="zh">可以，直接说（“先帮我改进提示词”）：智能体会先改写并给你看，再开始任务。</span></p></details>
       <details><summary data-en="Can I Cancel a Job?" data-zh="能取消任务吗？">Can I Cancel a Job?</summary><p><span data-lang="en">Yes. A job still in the line is simply removed; a running one is stopped and its memory is given back. Ask your agent to cancel it; it keeps the job id.</span><span data-lang="zh">可以。还在排队的任务会直接移除；正在运行的会被停止，并归还内存。让智能体取消即可，它会记住任务 ID。</span></p></details>
       <details><summary data-en="Why Did My Chat Get Slow When Someone Made an Image?" data-zh="为什么别人生成图片时，我的聊天变慢了？">Why Did My Chat Get Slow When Someone Made an Image?</summary><p><span data-lang="en">A ComfyUI picture with Qwen Image sets aside 54 GB. No chat model here fits beside it, so the one in use is stopped and reloaded afterwards: 10–15 s on your next reply.</span><span data-lang="zh">用 Qwen Image 的 ComfyUI 画图任务要预留 54 GB。这里没有哪个聊天模型放得下，正在用的会被停掉，之后重新加载：你的下一条回复多等 10–15 秒。</span><span class="info" data-en-tip="When it happens|Jobs wait while a conversation is going (a reply in the last 2 minutes), up to 15 minutes, so mostly after a longer pause. ComfyUI hands the memory back once the picture in progress is done; a running video steps aside and carries on later." data-zh-tip="什么时候会发生|有对话在进行时（2 分钟内有回复），任务会等待，最多 15 分钟，所以多半发生在停顿较久之后。ComfyUI 会在手上的图片做完后归还内存；正在运行的视频会让路，之后接着做。"></span></p></details>
@@ -466,17 +466,17 @@ chmod +x local-ai-client-install.sh
       <details><summary data-en="Lucky and Sourdough Never See Your Key" data-zh="Lucky 和 Sourdough 永远看不到你的密钥">Lucky and Sourdough Never See Your Key</summary><p><span data-lang="en">Your key is made in your own browser; the host stores only its SHA-256 hash. It still reads the key each time you use it, to check it.</span><span data-lang="zh">密钥在你自己的浏览器里生成；主机只保存它的 SHA-256 哈希。不过你每次使用时，主机仍会读到密钥，因为要核对。</span><span class="info" data-en-tip="Older keys|If yours was made for you before key requests existed, replace it in the chat page (Settings → Key): your browser makes a new one, and your name and history stay." data-zh-tip="旧密钥|如果你的密钥是在可以申请之前由别人替你生成的，可以在聊天页面（设置 → 密钥）更换：浏览器生成新密钥，名字和使用记录不变。"></span></p></details>
       <details><summary data-en="Lose Your Key, Lose Old Results" data-zh="密钥丢了，旧结果也就找不回了">Lose Your Key, Lose Old Results</summary><p data-en="Finished jobs and background chats only open with the key that made them. A new key can't open them. They would be deleted within 48 hours anyway." data-zh="已完成的任务和后台聊天只能用当初提交它们的密钥打开，新密钥打不开。不过它们本来也会在 48 小时内被删除。">Finished jobs and background chats only open with the key that made them. A new key can't open them. They would be deleted within 48 hours anyway.</p></details>
       <details><summary data-en="Can Lucky or Sourdough See My Pictures or Background Chats?" data-zh="Lucky 或 Sourdough 能看到我的图片或后台聊天吗？">Can Lucky or Sourdough See My Pictures or Background Chats?</summary><p><span data-lang="en">Not from a finished job on disk: the admin key is refused. Since they run the host, they could in principle change it to watch requests arrive, as with any online service.</span><span data-lang="zh">看不到已完成并保存在硬盘上的任务：管理员密钥会被拒绝。不过主机是他们在运行，理论上可以修改软件查看传入的请求，和任何在线服务一样。</span></p></details>
-      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">Don't take our word for it: the code is public. The full technical description is <a href="https://github.com/anlanglu/local-ai-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>, the locking code is <a href="https://github.com/anlanglu/local-ai-host/blob/main/local_ai_vault.py" target="_blank" rel="noopener"><code>local_ai_vault.py</code></a>, and everything else on the host is in the <a href="https://github.com/anlanglu/local-ai-host" target="_blank" rel="noopener">local-ai-host repository</a>. The installers are in <a href="https://github.com/anlanglu/local-ai-client" target="_blank" rel="noopener">local-ai-client</a> and this website is <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>.</span><span data-lang="zh">不必只听我们说：代码都是公开的。完整的技术说明见 <a href="https://github.com/anlanglu/local-ai-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>，加密代码在 <a href="https://github.com/anlanglu/local-ai-host/blob/main/local_ai_vault.py" target="_blank" rel="noopener"><code>local_ai_vault.py</code></a>，主机上的其他代码都在 <a href="https://github.com/anlanglu/local-ai-host" target="_blank" rel="noopener">local-ai-host 仓库</a>里。安装脚本在 <a href="https://github.com/anlanglu/local-ai-client" target="_blank" rel="noopener">local-ai-client</a>，本网站的代码在 <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>。</span></p>
+      <p class="muted small" style="margin-top:.8rem"><span data-lang="en">Don't take our word for it: the code is public. The full technical description is <a href="https://github.com/anlanglu/mtplx-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>, the locking code is <a href="https://github.com/anlanglu/mtplx-host/blob/main/mtplx_vault.py" target="_blank" rel="noopener"><code>mtplx_vault.py</code></a>, and everything else on the host is in the <a href="https://github.com/anlanglu/mtplx-host" target="_blank" rel="noopener">mtplx-host repository</a>. The installers are in <a href="https://github.com/anlanglu/mtplx-client" target="_blank" rel="noopener">mtplx-client</a> and this website is <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>.</span><span data-lang="zh">不必只听我们说：代码都是公开的。完整的技术说明见 <a href="https://github.com/anlanglu/mtplx-host/blob/main/SECURITY.md" target="_blank" rel="noopener"><code>SECURITY.md</code></a>，加密代码在 <a href="https://github.com/anlanglu/mtplx-host/blob/main/mtplx_vault.py" target="_blank" rel="noopener"><code>mtplx_vault.py</code></a>，主机上的其他代码都在 <a href="https://github.com/anlanglu/mtplx-host" target="_blank" rel="noopener">mtplx-host 仓库</a>里。安装脚本在 <a href="https://github.com/anlanglu/mtplx-client" target="_blank" rel="noopener">mtplx-client</a>，本网站的代码在 <a href="https://github.com/anlanglu/timeshare-website" target="_blank" rel="noopener">timeshare-website</a>。</span></p>
     </div>
   </section>
 
 </main>
 
 <div id="tip" role="tooltip"></div>
-<script src="usage.js?v=20261223a"></script>
-<script src="learn.js?v=20261223a"></script>
-<script src="media.js?v=20261223a"></script>
-<script src="privacy.js?v=20261223a"></script>
+<script src="usage.js?v=20261222d"></script>
+<script src="learn.js?v=20261222c"></script>
+<script src="media.js?v=20261222c"></script>
+<script src="privacy.js?v=20261215a"></script>
 <script>
 // ---- tabs (the chosen tab is kept in the URL hash so a reload stays put) ----
 var TABS = { live: "live", usage: "stats", stats: "stats", setup: "setup", how: "learn", learn: "learn", media: "media", privacy: "privacy" };
@@ -492,11 +492,11 @@ function showTab(name, pushHash) {
   });
   if (name === 'stats' && !usageStarted) {
     usageStarted = true;
-    LocalAiUsage.start(document.getElementById('usage-root'));
+    MtplxUsage.start(document.getElementById('usage-root'));
   }
-  if (name === 'learn') LocalAiLearn.start();
-  if (name === 'media') LocalAiMedia.start();
-  if (name === 'privacy') LocalAiPrivacy.start();
+  if (name === 'learn') MtplxLearn.start();
+  if (name === 'media') MtplxMedia.start();
+  if (name === 'privacy') MtplxPrivacy.start();
   if (pushHash) history.replaceState(null, '', name === 'live' ? location.pathname + location.search : '#' + (name === 'stats' ? 'usage' : name === 'learn' ? 'how' : name));
   window.scrollTo(0, 0);
 }
@@ -518,7 +518,7 @@ function esc(s) {
   });
 }
 // i18n: L("English", "中文") picks the current language (i18n.js).
-var L = window.LocalAiI18n.L;
+var L = window.MtplxI18n.L;
 // Raw status words from status.json, translated for display only.
 // every status the router (models) and update_status.py (media services) can report
 var STATUS_ZH = { ready: '就绪', loading: '加载中', error: '错误', stopped: '已停止',
@@ -558,7 +558,7 @@ async function refresh() {
     // says which service (e.g. "ComfyUI workflow").
     function who(x) { return x.client || '?'; }
     // Full model names, as on the other tabs (the router's short key is shown small under it).
-    function modelName(k) { var n = window.LocalAiUsage && window.LocalAiUsage.modelName && window.LocalAiUsage.modelName(k); return n || k || ''; }
+    function modelName(k) { var n = window.MtplxUsage && window.MtplxUsage.modelName && window.MtplxUsage.modelName(k); return n || k || ''; }
     // What kind of request: a media job, a chat, or (anything else) the raw path.
     function kindOf(x) { return x.host ? L('host work', '主机维护') : x.agent ? L('agent', '智能体') : x.label ? L('job', '任务') : /chat\/completions|\/responses|\/messages/.test(x.path || '') ? L('chat', '聊天') : (x.path || ''); }
     var MEDIA_LABEL = { video: L('Video generation', '视频生成'), '3d': L('3D generation', '3D 生成'), comfy: L('ComfyUI workflow', 'ComfyUI 工作流'), studio: L('Studio tool', 'Studio 工具') };
@@ -589,7 +589,7 @@ async function refresh() {
     // tasks other AIs hand over ("delegated"), which run two at a time per person and wait in the
     // background while people's chats go first. Shown in the same tables, as "Agent #N".
     var agentQueued = [], agentRunning = [];
-    // tasks name their model by id (local-ai-qwen4-...): find its router key for the display name
+    // tasks name their model by id (mtplx-qwen4-...): find its router key for the display name
     var byModelId = {};
     Object.entries(data.models || {}).forEach(function(e) { if (e[1].model_id) byModelId[e[1].model_id] = e[0]; });
     (data.agents || []).forEach(function(j) {
@@ -805,7 +805,7 @@ async function refresh() {
     document.getElementById('updated-at').textContent =
       data.updated_at
         ? new Date(data.updated_at).toLocaleTimeString(
-            window.LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined)
+            window.MtplxI18n.lang() === "zh" ? "zh-CN" : undefined)
         : '—';
   } catch (err) {
     setBadge('bad', L('No data', '暂无数据'));
@@ -823,13 +823,13 @@ function setupCmds() {
   // the installers ask for the key themselves: it never goes on a command line (audit I6)
   document.getElementById('cmd-sh').textContent =
     'cd ~/Downloads   # or wherever the file is\n' +
-    'chmod +x local-ai-client-install.sh\n' +
-    './local-ai-client-install.sh --base https://mtplx-host.taild96075.ts.net';
+    'chmod +x mtplx-client-install.sh\n' +
+    './mtplx-client-install.sh --base https://mtplx-host.taild96075.ts.net';
   document.getElementById('cmd-win').textContent =
     'cd $env:USERPROFILE\\Downloads\n' +
-    '.\\local-ai-client-install.ps1 -Base "https://mtplx-host.taild96075.ts.net"';
+    '.\\mtplx-client-install.ps1 -Base "https://mtplx-host.taild96075.ts.net"';
   document.getElementById('cmd-claude').textContent =
-    'claude mcp add --transport http --scope user local-ai-tasks \\\n' +
+    'claude mcp add --transport http --scope user mtplx-tasks \\\n' +
     '  https://mtplx-host.taild96075.ts.net/tasks/mcp \\\n' +
     '  --header "Authorization: Bearer ' + key + '"';
 }
@@ -858,7 +858,7 @@ document.querySelectorAll('.copy').forEach(function(btn) {
 });
 
 // ---- language switch: re-fetch status.json and rebuild every JS-built table ----
-LocalAiI18n.onChange(function () { refresh(); });
+MtplxI18n.onChange(function () { refresh(); });
 </script>
 </body>
 </html>
