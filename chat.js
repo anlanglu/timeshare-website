@@ -168,7 +168,13 @@ var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 var QUEUE_NOTICE = /\[(?:local-ai|mtplx)\] Queued for [^\n]*?\(position (\d+) in queue\)[^\n]*?once it is admitted\.\s*/;
 var QUEUE_NOTICE_ALL = /\[(?:local-ai|mtplx)\] Queued for [^\n]*?once it is admitted\.\s*/g;
 function cleanReply(s) { return (s || "").replace(QUEUE_NOTICE_ALL, ""); }
-var MAX_IMAGES = 4, IMAGE_EDGE = 1568, RETRIES = 6;
+// Pictures per message (owner, 2026-12-23: "it only allows 4 pictures per message? I kind of want more"). All the
+// chat models read 10 at once; an OpenCode session takes 8 (the home base's OC_IMAGES_MAX).
+var MAX_IMAGES = 10, MAX_IMAGES_OC = 8, IMAGE_EDGE = 1568, RETRIES = 6;
+// In all, as characters: a request to the host holds 16 MB, and a plain chat sends its pictures again with every
+// message; a chat saved to the home base holds 25 MB. Past these the oldest messages' pictures stay out of what is
+// sent (picsCut). The cut moves in steps, so the host's prompt cache lasts from one message to the next.
+var PICS_MAX = 14e6, PICS_MAX_HOME = 20e6, PICS_STEP = 4e6;
 var COMPACT_SHARE = 0.5, COMPACT_TOOLS_CHARS = 45000, KEEP_TAIL_CHARS = 24000,
     MIN_SUMMARISE_CHARS = 8000, HARD_SHARE = 0.85, TOOLS_TRANSCRIPT_CHARS = 60000;
 function summaryAsk() {
@@ -264,6 +270,15 @@ function stripImages(conv) {
     if (m.images && m.images.length) { n += m.images.length; m.dropped = (m.dropped || 0) + m.images.length; m.images = []; }
   });
   return n;
+}
+function picChars(m) { return (m.images || []).reduce(function (n, u) { return n + u.length; }, 0); }
+function picsCut(msgs, max) {
+  // how many messages, from the oldest, go without their pictures (never the last one)
+  var over = msgs.reduce(function (n, m) { return n + picChars(m); }, 0) - max, i = 0;
+  if (over <= 0) return 0;
+  over = Math.ceil(over / PICS_STEP) * PICS_STEP;
+  for (; i < msgs.length - 1 && over > 0; i++) over -= picChars(msgs[i]);
+  return i;
 }
 function storedConv(c) {
   // as saved: no transient notes, and a reply still being written is stored as interrupted
@@ -1629,7 +1644,19 @@ async function homeGetChat(id) {
   catch (e) { if (e.status === 404) return null; throw e; }      // deleted meanwhile: not a failed sync
   return r.status === 200 && r.data && r.data.id === id ? r.data : null;
 }
+function picsFill(conv, from) {
+  // pictures `conv` was saved without (`dropped`), put back from another copy of the chat; how many messages got them
+  var had = {}, n = 0;
+  (from && from.messages || []).forEach(function (m) {
+    if (m && m.id && Array.isArray(m.images) && m.images.length) had[m.id] = m.images;
+  });
+  conv.messages.forEach(function (m) {
+    if (m.dropped && !(m.images && m.images.length) && had[m.id]) { m.images = had[m.id].slice(); delete m.dropped; n++; }
+  });
+  return n;
+}
 function replaceConv(old, fresh) {
+  picsFill(fresh, old);
   var i = S.convs.indexOf(old);
   if (i >= 0) S.convs[i] = fresh; else S.convs.push(fresh);
   if (S.cur === old) S.cur = fresh;
@@ -1655,23 +1682,43 @@ async function picsBack(conv) {
   try { fresh = await homeGetChat(id); } catch (e) { PICS_ASKED[id] = false; return; }   // offline: next time
   var c = S.convs.find(function (x) { return x.id === id; });
   if (!fresh || !c) return;
-  var had = {}, n = 0;
-  (fresh.messages || []).forEach(function (m) {
-    if (m && m.id && Array.isArray(m.images) && m.images.length) had[m.id] = m.images;
-  });
-  c.messages.forEach(function (m) {
-    if (m.dropped && !(m.images && m.images.length) && had[m.id]) { m.images = had[m.id].slice(); delete m.dropped; n++; }
-  });
+  var n = picsFill(c, fresh);
   if (n && IDB.mode === "idb") saveLocal();
   if (n && S.cur === c) {
     var log = $("#log"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     renderLog(!atEnd);
   }
 }
+function homePut(c, a, b) {
+  // saves the chat with the pictures of messages a to b only; the others are marked `dropped`, and the home base
+  // puts those back from its own copy (`kept`: how many)
+  var o = storedConv(c);
+  stripImages({messages: o.messages.filter(function (m, i) { return i < a || i >= b; })});     // copies, not the chat's own
+  return hbFetch("PUT", "/api/chats/" + encodeURIComponent(c.id), o);
+}
+async function homePutAll(c) {
+  // one upload holds 25 MB: past PICS_MAX_HOME the oldest pictures aren't sent again
+  var msgs = c.messages.slice(), sent = c.updated, n = picsCut(msgs, PICS_MAX_HOME);
+  var r = await homePut(c, n, msgs.length);
+  if (!n || r.status === 409 || r.data.kept === undefined) return r;
+  var out = msgs.reduce(function (k, m, i) {
+    var pics = (m.images || []).length;
+    return k + (pics ? (i < n ? pics : 0) : m.dropped || 0);
+  }, 0);
+  if (r.data.kept >= out) return r;
+  // it never had some of them (it was out of reach while the chat grew): they go in turns. The chat changing here
+  // meanwhile ends this: it is saved again then.
+  for (var a = 0, b; a < n && c.updated === sent && r.status !== 409; a = b) {
+    var size = 0;
+    for (b = a; b < n && (b === a || size + picChars(msgs[b]) <= PICS_MAX_HOME); b++) size += picChars(msgs[b]);
+    r = await homePut(c, a, b);
+  }
+  return r;
+}
 async function homePush(c) {
   if (!homeOn() || !c.messages.length) return;
   var sent = c.updated || 0;
-  var r = await hbFetch("PUT", "/api/chats/" + encodeURIComponent(c.id), storedConv(c));
+  var r = await homePutAll(c);
   if (r.status !== 409) {
     S.home.pushed[c.id] = sent;
     // a scheduled result arrived in this chat before this copy had it: the home base kept it,
@@ -2282,6 +2329,7 @@ function msgHTML(m) {
     if (m.status === "stopped") bits.push(statWord("stopped"));
     if (m.status === "interrupted") bits.push(statWord("interrupted"));
     if (m.finish === "length") bits.push(L("cut off at the length limit", "已达到长度上限，回复被截断"));
+    if (m.picsOut) bits.push(L("older pictures left out to fit", "为了能发送，省略了较早的图片"));
     if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
     var when = replyTime(m.ended || m.started);
     h += '<div class="meta"><span>' + when + (when && bits.length ? " · " : "") + esc(bits.join(" · ")) + "</span>" +
@@ -2451,7 +2499,9 @@ function buildMessages(conv, upTo, through) {
   // the conversation as the model sees it, up to (not including) `upTo`, or through `through`
   var out = [], sys = systemText(conv);
   if (sys) out.push({role: "system", content: sys});
-  for (var i = boundary(conv) + 1; i < conv.messages.length; i++) {
+  var from = boundary(conv) + 1, end = conv.messages.indexOf(upTo || through);
+  var bare = from + picsCut(conv.messages.slice(from, end < 0 ? undefined : upTo ? end : end + 1), PICS_MAX);
+  for (var i = from; i < conv.messages.length; i++) {
     var m = conv.messages[i];
     if (m === upTo) break;
     if (m.role === "user") {
@@ -2460,6 +2510,11 @@ function buildMessages(conv, upTo, through) {
         out.push({role: "user", content: (m.content || "") + "\n\n" +
           L("[" + m.images.length + " picture(s) were attached here; this model can't see them]",
             "[此处附了 " + m.images.length + " 张图片；当前模型无法查看图片]")});
+      } else if (m.images && m.images.length && i < bare) {
+        out.push({role: "user", content: (m.content || "") + "\n\n" +
+          L("[" + m.images.length + " picture(s) were attached here; left out now because the chat has too many to send]",
+            "[此处附了 " + m.images.length + " 张图片；因为对话里的图片太多，这次没有发送]")});
+        if (upTo) upTo.picsOut = true;
       } else if (m.images && m.images.length) {
         out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
           m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
@@ -2476,7 +2531,8 @@ function fitToWindow(messages, ctx, msg) {
   // safety net: near the hard limit with no summary yet, leave the oldest messages out
   function size(list) {
     return list.reduce(function (n, x) {
-      return n + (typeof x.content === "string" ? x.content.length : 1500 * x.content.length);
+      // a picture is ~1,800 (Qwen) to ~2,400 tokens (Glimmer, Mistral), measured 2026-12-23
+      return n + (typeof x.content === "string" ? x.content.length : 8000 * (x.content.length - 1) + x.content[0].text.length);
     }, 0);
   }
   var first = messages.length && messages[0].role === "system" ? 1 : 0, dropped = 0;
@@ -3047,9 +3103,16 @@ function shrink(file) {
 }
 async function addFiles(files) {
   for (var i = 0; i < files.length; i++) {
-    if (S.images.length >= MAX_IMAGES) { toast(L("Up to " + MAX_IMAGES + " pictures per message.", "每条消息最多 " + MAX_IMAGES + " 张图片。")); break; }
+    var max = S.cur && S.cur.oc ? MAX_IMAGES_OC : MAX_IMAGES;
+    if (S.images.length >= max) { toast(L("Up to " + max + " pictures per message.", "每条消息最多 " + max + " 张图片。")); break; }
     if (!/^image\//.test(files[i].type)) continue;
-    try { S.images.push(await shrink(files[i])); } catch (e) { toast(L("That file couldn't be read as a picture.", "无法将这个文件识别为图片。")); }
+    try {
+      var pic = await shrink(files[i]);
+      if (picChars({images: S.images}) + pic.length > PICS_MAX) {
+        toast(L("These pictures are too big to send together: send the rest in another message.", "这些图片加起来太大，无法一起发送：请把其余的放到下一条消息里。")); break;
+      }
+      S.images.push(pic);
+    } catch (e) { toast(L("That file couldn't be read as a picture.", "无法将这个文件识别为图片。")); }
   }
   renderPreviews();
 }
