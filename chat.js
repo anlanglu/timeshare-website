@@ -3085,15 +3085,36 @@ function retry(id) {
 
 // ---------------------------------------------------------------- pictures
 
-function shrink(file) {
+// RW2, Panasonic's raw photos (owner, 2026-12-23: "having RW2 attachment is good too"). Browsers can't open one, but the
+// camera puts a finished JPEG of the photo in it (1920 px, more than IMAGE_EDGE; in every one of 10 cameras' files looked
+// at). Only that is read, here: the raw file, 13-42 MB, never leaves the device.
+function isRW2(f) { return /\.rw2$/i.test(f.name || "") || /\brw2\b/i.test(f.type || ""); }
+function isPicture(f) { return isRW2(f) || /^image\//.test(f.type); }
+async function rw2Jpeg(file) {
+  // a TIFF header with Panasonic's own mark; tag 0x2E is the JPEG, 0x112 how the camera was turned. Null when there is
+  // none: a phone may have made a JPEG of it already, under the old name
+  var d = new DataView(await file.slice(0, 65536).arrayBuffer()), at = d.getUint32(4, true), jpeg = null, turn = 1;
+  if (d.getUint32(0, true) !== 0x00554949) return null;
+  for (var n = d.getUint16(at, true), e = at + 2; n > 0; n--, e += 12) {
+    var tag = d.getUint16(e, true);
+    if (tag === 0x2E) jpeg = file.slice(d.getUint32(e + 8, true), d.getUint32(e + 8, true) + d.getUint32(e + 4, true), "image/jpeg");
+    if (tag === 0x112) turn = d.getUint16(e + 8, true);
+  }
+  return jpeg && {jpeg: jpeg, turn: turn};
+}
+async function shrink(file) {
+  var raw = isRW2(file) ? await rw2Jpeg(file).catch(function () { return null; }) : null;
   return new Promise(function (resolve, reject) {
-    var img = new Image(), u = URL.createObjectURL(file);
+    var img = new Image(), u = URL.createObjectURL(raw ? raw.jpeg : file);
     img.onload = function () {
-      var s = Math.min(1, IMAGE_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
-      var c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(img.naturalWidth * s));
-      c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, IMAGE_EDGE / Math.max(w, h));
+      // the browser turns a JPEG that says how it was shot; one inside an RW2 that doesn't goes by the RW2
+      var side = raw && w > h && (raw.turn === 6 || raw.turn === 8);
+      var c = document.createElement("canvas"), g = c.getContext("2d");
+      w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+      c.width = side ? h : w; c.height = side ? w : h;
+      if (side) { g.translate(c.width / 2, c.height / 2); g.rotate(raw.turn === 6 ? Math.PI / 2 : -Math.PI / 2); g.translate(-w / 2, -h / 2); }
+      g.drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(u);
       resolve(c.toDataURL("image/jpeg", 0.85));
     };
@@ -3105,7 +3126,7 @@ async function addFiles(files) {
   for (var i = 0; i < files.length; i++) {
     var max = S.cur && S.cur.oc ? MAX_IMAGES_OC : MAX_IMAGES;
     if (S.images.length >= max) { toast(L("Up to " + max + " pictures per message.", "每条消息最多 " + max + " 张图片。")); break; }
-    if (!/^image\//.test(files[i].type)) continue;
+    if (!isPicture(files[i])) continue;
     try {
       var pic = await shrink(files[i]);
       if (picChars({images: S.images}) + pic.length > PICS_MAX) {
@@ -3657,7 +3678,7 @@ $("#input").addEventListener("keydown", function (ev) {
   if (ev.key === "Enter" && !ev.shiftKey && !touch && !ev.isComposing) { ev.preventDefault(); send(); }
 });
 $("#input").addEventListener("paste", function (ev) {
-  var files = Array.from((ev.clipboardData || {}).files || []).filter(function (f) { return /^image\//.test(f.type); });
+  var files = Array.from((ev.clipboardData || {}).files || []).filter(isPicture);
   if (files.length) { ev.preventDefault(); addFiles(files); }
 });
 $("#attach").addEventListener("click", function () { $("#file").click(); });
