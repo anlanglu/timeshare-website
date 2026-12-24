@@ -656,10 +656,50 @@ function tokens(text) {
   });
   return out;
 }
-function noteScore(query, note) {
-  var q = tokens(query), t = tokens(note.title), b = tokens(note.text), n = 0;
-  Object.keys(q).forEach(function (w) { n += (t[w] ? 3 : 0) + (b[w] ? 1 : 0); });
-  return n;
+// Words any text shares with any note: they say nothing about its topic (the home base has the same list).
+var EVERYDAY = {};
+("add added after again against ago already always another anything ask asked asking back because been before " +
+ "being best better between both bring call came check checked checks close closed come day days did does " +
+ "doing done down each easy else end enough even ever every everything few find first full get gets getting " +
+ "give given going gone good got had has her here high him his hour hours however instead item items keep kept " +
+ "know last late later least left less let like line lines list little long look looks lot low made make makes " +
+ "making many max may maybe mean might min minutes missing month morning much must need needed needs never new " +
+ "next night nothing now number off often old once one only open order other out over own part past per place " +
+ "please point put read really right run runs said same saw say says second see send sent set she show since " +
+ "size small something soon start started stay step still stop sure take takes tell thank thanks thing things " +
+ "think three through time times today together tomorrow tonight too took total try twice two under until " +
+ "update use used using usually want wants way week weeks well went were whole within without word words work " +
+ "works year years yes yesterday yet jan feb mar apr jun jul aug sep oct nov dec mon tue wed thu fri sat sun " +
+ "monday tuesday wednesday thursday friday saturday sunday")
+  .split(" ").forEach(function (w) { EVERYDAY[w] = 1; });
+var NOTES_GIVEN = 4;        // at most this many notes go into a chat's memory copy
+function memAbout(text) {
+  // The notes that are about the topic of a text, best first; none when no note is. The home base's notes_about
+  // picks the same way and says why (owner, 2026-12-24: "Why am I seeing day trading messages mixed into my
+  // health messages?": the best three used to be given however weak the match).
+  var all = tokens(text), q = Object.keys(all).filter(function (w) { return !EVERYDAY[w]; });
+  var plain = function (t) { return " " + String(t || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " "; };
+  var said = plain(text), have = {};
+  var words = S.mem.notes.map(function (n) { return {t: tokens(n.title), b: tokens(n.text)}; });
+  q.forEach(function (w) { have[w] = words.filter(function (x) { return x.t[w] || x.b[w]; }).length; });
+  var rows = [], best = 0;
+  S.mem.notes.forEach(function (n, i) {
+    var x = words[i], name = plain(n.title), title = Object.keys(x.t), raw = 0, s = 0, hits = 0;
+    q.forEach(function (w) {
+      var h = (x.t[w] ? 3 : 0) + (x.b[w] ? 1 : 0);
+      if (h) { raw += h; s += h / have[w]; hits++; }
+    });
+    if (raw < 2) return;
+    rows.push({n: n, s: s, hits: hits, named: name.trim().indexOf(" ") > 0 && said.indexOf(name) >= 0,
+               most: title.filter(function (w) { return all[w]; }).length > title.length / 2});
+    best = Math.max(best, s);
+  });
+  var byName = rows.filter(function (r) { return r.named || (r.most && r.s >= best / 4); });
+  var near = rows.filter(function (r) {
+    return byName.indexOf(r) < 0 && r.s >= 0.45 * best && (byName.length || (r.hits >= 2 && r.s >= 0.15 * q.length));
+  });
+  return byName.concat(near).sort(function (a, b) { return (b.named - a.named) || (b.s - a.s); })
+    .slice(0, NOTES_GIVEN).map(function (r) { return r.n; });
 }
 function memKey() { return "mtplx.memory." + S.tag; }
 function memSaveLocal() {
@@ -838,15 +878,11 @@ async function memHistFiles(conv) {
 }
 function memSnapshot(query, prefer) {
   // rendered when a chat starts and kept with it, word for word (see the header), so the host can reuse its
-  // cache of the chat's opening; taken again only when that opening changes anyway (memRefresh). Up to 3
-  // notes: the ones this chat saves to first (prefer), then those whose words match the query best.
+  // cache of the chat's opening; taken again only when that opening changes anyway (memRefresh) or it is old
+  // (memRenew). Notes: the ones this chat keeps first (prefer), then those about the query's topic.
   if (!memoryOn() || !S.mem.ok) return null;
-  var notes = (prefer || []).slice(0, 3), have = notes.map(function (n) { return n.slug; });
-  notes = notes.concat(S.mem.notes.filter(function (n) { return have.indexOf(n.slug) < 0; })
-    .map(function (n) { return {n: n, s: noteScore(query, n)}; })
-    .filter(function (x) { return x.s >= 3; })
-    .sort(function (a, b) { return b.s - a.s; }).slice(0, 3 - notes.length)
-    .map(function (x) { return x.n; }));
+  var notes = (prefer || []).slice(0, NOTES_GIVEN), have = notes.map(function (n) { return n.slug; });
+  notes = notes.concat(memAbout(query).filter(function (n) { return have.indexOf(n.slug) < 0; })).slice(0, NOTES_GIVEN);
   var profile = (S.mem.profile || "").trim();
   var parts = [];
   var hist = S.mem.history || {};
@@ -861,7 +897,7 @@ function memSnapshot(query, prefer) {
   if (others) parts.push(others);
   var text = parts.length ? parts.join("\n\n") + L("\n\nUse this when it helps; don't mention it unless asked.",
                                                    "\n\n在有帮助时使用这些信息；除非被问到，否则不要提起。") + "\n\n" : "";
-  return {text: text + MEM_HOWTO(), v: MEM_TEXT_V,
+  return {text: text + MEM_HOWTO(), v: MEM_TEXT_V, pick: MEM_PICK,
           save: true, profile: !!profile, notes: notes.map(function (n) { return {slug: n.slug, title: n.title}; }),
           at: Date.now()};
 }
@@ -897,16 +933,35 @@ function memChatNotes(conv) {
   }
   return out;
 }
-function memQuery(conv) {
-  // what a chat is about, for picking notes: its first message and its latest ones
-  var users = conv.messages.filter(function (m) { return m.role === "user" && !m.sched; });
-  return users.slice(0, 1).concat(users.slice(-4)).map(function (m) { return m.content || ""; }).join("\n");
+var CHAT_SAVES = 30;        // the saves looked at to tell which notes a chat keeps
+function memKept(conv) {
+  // the notes this chat keeps: those its latest saves went to, most recent first, without one it saved to only
+  // now and then (less than a fifth as often as its main one). The home base: chat_saved_notes.
+  var saved = [], count = {}, most = 0;
+  for (var i = conv.messages.length - 1; i >= 0 && saved.length < CHAT_SAVES; i--) {
+    var ops = conv.messages[i].memOps || [];
+    for (var j = ops.length - 1; j >= 0 && saved.length < CHAT_SAVES; j--) {
+      var o = ops[j];
+      if (!o || o.op !== "remember" || !o.note || o.ro || o.undone || !(o.done || o.full)) continue;
+      var n = memFindNote(o.note);
+      if (n) saved.push(n);
+    }
+  }
+  saved.forEach(function (n) { count[n.slug] = (count[n.slug] || 0) + 1; most = Math.max(most, count[n.slug]); });
+  return saved.filter(function (n, i) {
+    return count[n.slug] * 5 >= most && saved.findIndex(function (x) { return x.slug === n.slug; }) === i;
+  });
 }
-function memFresh(conv) {
+function memQuery(conv, text) {
+  // what a chat is about, for picking notes: its first message, its latest ones and the one being sent
+  var users = conv.messages.filter(function (m) { return m.role === "user" && !m.sched; });
+  return users.slice(0, 1).concat(users.slice(-4)).map(function (m) { return m.content || ""; }).concat(text || []).join("\n");
+}
+function memFresh(conv, text) {
   // a new memory copy for a chat that has one (a chat started without memory stays so); null keeps the old one
   var m = conv.memory;
   if (!m || !m.save || !memoryOn() || !S.mem.ok) return null;
-  return memSnapshot(memQuery(conv), memChatNotes(conv));
+  return memSnapshot(memQuery(conv, text), memKept(conv));
 }
 async function memRefresh(conv) {
   // after a summary replaced the older messages: the chat's opening is new, so its memory copy can be too
@@ -918,13 +973,23 @@ async function memRefresh(conv) {
 // v2 (2026-12-18) added replaces=: an agent had saved a new copy of a running list each day until its note was
 // full, and the newest copy wasn't saved. v3 (the same day): memory is not a log. A chat keeps its memory text
 // word for word, so memRenew gives an older one a fresh copy (the cache of its opening is lost either way), or,
-// with memory out of reach, the current instructions in place of its old ones (the home base: mem_text). v4
-// (2026-12-22): profile or note, and the names of the other notes.
+// with memory out of reach, the current instructions in place of its old ones (the home base: mem_renewed). v4
+// (2026-12-22): profile or note, and the names of the other notes. `pick` 2 (2026-12-24): notes picked by memAbout
+// and memKept. A copy a day old is taken again too when a note in it, or the profile, has changed since.
 var MEM_TEXT_V = 4, MEM_HOWTO_START = ["You can save short facts about this person", "你可以为这个用户保存简短的信息"];
-function memRenew(conv) {
+var MEM_PICK = 2, MEM_COPY_MS = 24 * 3600 * 1000;
+function memStale(m) {
+  if (m.v !== MEM_TEXT_V || m.pick !== MEM_PICK) return true;
+  if (!memoryOn() || !S.mem.ok || Date.now() - (m.at || 0) < MEM_COPY_MS) return false;
+  return m.text.indexOf((S.mem.profile || "").trim()) < 0 || (m.notes || []).some(function (x) {
+    var n = S.mem.notes.filter(function (y) { return y.slug === x.slug; })[0];
+    return !n || m.text.indexOf(n.text) < 0;
+  });
+}
+function memRenew(conv, text) {
   var m = conv.memory;
-  if (!m || !m.save || !m.text || m.v === MEM_TEXT_V) return;
-  var fresh = memFresh(conv);
+  if (!m || !m.save || !m.text || !memStale(m)) return;
+  var fresh = memFresh(conv, text);
   if (fresh) { conv.memory = fresh; return; }
   for (var k = 0; k < 2; k++) {
     var i = m.text.indexOf(MEM_HOWTO_START[k]);
@@ -3046,7 +3111,7 @@ function send() {
   }
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
-  memRenew(conv);
+  memRenew(conv, text);
   if (!conv.messages.length && memoryOn()) {
     conv.memory = memSnapshot(text);
     if (!S.mem.ok) toast(S.mem.error || L("Memory isn't available right now; this chat starts without it.",
