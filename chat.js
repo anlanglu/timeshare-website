@@ -1618,9 +1618,12 @@ async function homeEnsure() {
   }
   return homeOn();
 }
-async function homeConnect(url) {
+async function homeConnect(url, again) {
+  // again: at load, a home base this browser has used before: its chat list is asked for along with the check
   clearTimeout(S.home.timer); clearTimeout(HOME_WAIT.timer);
   var me = S.home = {url: url, ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
+  var list = again && url ? hbFetch("GET", "/api/chats") : null;
+  if (list) list.catch(function () {});            // homeSync asks again
   renderHome();
   // waiters (homeEnsure) are always let go; only the newest connect clears `busy`
   var checked, seq = ++HOME_WAIT.seq; HOME_WAIT.p = new Promise(function (r) { checked = r; });
@@ -1648,10 +1651,11 @@ async function homeConnect(url) {
       checked();
     }
   } else { checked(); }
+  var synced = S.home.ok ? homeSync(list) : null;    // beside the memory: neither waits for the other
   if (S.home.ok) await memMoveUp();
   await memLoad();
   renderHome(); renderModels();
-  if (S.home.ok) { await homeSync(); watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); prefsLoad(); }
+  if (S.home.ok) { await synced; watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); prefsLoad(); }
   if (everythingOK()) { everythingConv(); renderList(); }
   deskWatch();
   browserLoad();
@@ -1703,11 +1707,25 @@ async function memMoveUp() {
     if (moved) toast(L("Your memory from this browser was added to your home base.", "这个浏览器里的记忆已加到你的家庭基地上。"));
   } catch (e) {}
 }
-async function homeGetChat(id) {
+async function homeGetChat(id, how) {
   var r;
-  try { r = await hbFetch("GET", "/api/chats/" + encodeURIComponent(id)); }
+  try { r = await hbFetch("GET", "/api/chats/" + encodeURIComponent(id) + (how || "")); }
   catch (e) { if (e.status === 404) return null; throw e; }      // deleted meanwhile: not a failed sync
   return r.status === 200 && r.data && r.data.id === id ? r.data : null;
+}
+async function homeGetNew(id) {
+  // The newer copy of a chat this page has, without fetching again the pictures it already holds: the home base
+  // says how many it left out of a message (`picsLeft`), and they are put back from here. The owner's health
+  // chat was 2.5 MB at every change, 1.7 of it four photos (2026-12-25). One this page lacks: the whole chat.
+  var have = S.convs.find(function (c) { return c.id === id; }), had = {};
+  if (!have || (S.home.features || []).indexOf("chat-slim") < 0) return homeGetChat(id);
+  var c = await homeGetChat(id, "?pics=0");
+  if (!c) return null;
+  have.messages.forEach(function (m) { if (m.images && m.images.length) had[m.id] = m.images; });
+  var left = (c.messages || []).filter(function (m) { return m && m.picsLeft; });
+  if (left.some(function (m) { return !had[m.id] || had[m.id].length !== m.picsLeft; })) return homeGetChat(id);
+  left.forEach(function (m) { m.images = had[m.id].slice(); delete m.picsLeft; });
+  return c;
 }
 function picsFill(conv, from) {
   // pictures `conv` was saved without (`dropped`), put back from another copy of the chat; how many messages got them
@@ -1790,7 +1808,7 @@ async function homePush(c) {
     // so take its copy (unless a reply is being written here or the chat changed meanwhile;
     // then the next save merges again)
     if (r.data && r.data.merged && !(S.busy && S.busy.conv === c) && (c.updated || 0) === sent) {
-      var merged = await homeGetChat(c.id);
+      var merged = await homeGetNew(c.id);
       if (merged && (c.updated || 0) === sent && !(S.busy && S.busy.conv === c)) {
         replaceConv(c, merged);
         S.home.pushed[c.id] = merged.updated || 0;
@@ -1810,7 +1828,7 @@ async function homePush(c) {
     S.convs = S.convs.filter(function (x) { return x !== c; });
     if (S.cur === c) S.cur = null;
   } else {                                    // newer on another device: take that copy
-    var fresh = await homeGetChat(c.id);
+    var fresh = await homeGetNew(c.id);
     if (!fresh) return;
     replaceConv(c, fresh);
     S.home.pushed[c.id] = fresh.updated || 0;
@@ -1821,6 +1839,9 @@ function homePushSoon() {
   if (!homeOn()) return;
   clearTimeout(S.home.timer);
   S.home.timer = setTimeout(function () {
+    // a sync in progress is still finding out which copies are newer, and sends this page's newer ones itself:
+    // look again after it (30 s at most: one that hangs doesn't hold up the saves)
+    if (S.home.syncing && Date.now() - S.home.lastSync < 30e3) return homePushSoon();
     S.convs.forEach(function (c) {
       if (c.messages.length && (c.updated || 0) > (S.home.pushed[c.id] || 0)) {
         homePush(c).catch(function (e) { S.home.error = homeErrText(e); renderHome(); });
@@ -1828,12 +1849,13 @@ function homePushSoon() {
     });
   }, 800);
 }
-async function homeSync() {
-  // two-way: newer copies win, deletions on any device apply everywhere
+async function homeSync(asked) {
+  // two-way: newer copies win, deletions on any device apply everywhere. asked: the list, already on its way
   if (!homeOn() || S.home.syncing) return;
   S.home.syncing = true; S.home.lastSync = Date.now();
   try {
-    var v = (await hbFetch("GET", "/api/chats")).data, changed = false;
+    var list = function () { return hbFetch("GET", "/api/chats"); };
+    var v = (await (asked ? asked.catch(list) : list())).data, changed = false;
     var remote = {}, gone = v.deleted || {};
     (v.chats || []).forEach(function (c) { remote[c.id] = c; });
     S.convs = S.convs.filter(function (c) {
@@ -1842,22 +1864,41 @@ async function homeSync() {
       if (!keep) { if (S.cur === c) S.cur = null; changed = true; goneAdd(c.id); }
       return keep;
     });
-    var ids = Object.keys(remote), lgone = goneLoad();
-    for (var i = 0; i < ids.length; i++) {
-      var rc = remote[ids[i]], lc = S.convs.find(function (c) { return c.id === rc.id; });
-      if (!lc && lgone[rc.id] && lgone[rc.id] >= (rc.updated || 0)) {
+    var lgone = goneLoad(), here = function (id) { return S.convs.find(function (c) { return c.id === id; }); };
+    var newer = function (id) {
+      var lc = here(id);
+      return !lc || ((lc.updated || 0) < (remote[id].updated || 0) && !(S.busy && S.busy.conv === lc));
+    };
+    var want = Object.keys(remote).filter(function (id) {
+      if (!here(id) && lgone[id] && lgone[id] >= (remote[id].updated || 0)) {
         // deleted here, but the delete never reached the home base (it is sent once, without
         // waiting): send it again instead of bringing the chat back (review Q26)
-        homeDelete(rc.id);
-        continue;
+        homeDelete(id);
+        return false;
       }
-      if (lc && ((lc.updated || 0) >= (rc.updated || 0) || (S.busy && S.busy.conv === lc))) continue;
-      var fresh = await homeGetChat(rc.id);
-      if (!fresh) continue;
-      replaceConv(lc, fresh);
+      return newer(id);
+    });
+    var take = async function (id) {
+      var fresh = await homeGetNew(id);
+      if (!fresh || !newer(id)) return;                // gone there, or changed here, meanwhile
+      replaceConv(here(id), fresh);
       S.home.pushed[fresh.id] = fresh.updated || 0;
       changed = true;
+    };
+    // the chat on screen (or the one a tapped notification opens) first, shown as soon as it is here; then
+    // the others, side by side (one after another, a phone waited seconds for all of them)
+    var first = want.indexOf(PUSH.pending) >= 0 ? PUSH.pending : S.cur && want.indexOf(S.cur.id) >= 0 ? S.cur.id : "";
+    if (first) {
+      var atEnd = logAtEnd();
+      await take(first);
+      if (S.cur && LOG.conv !== S.cur) renderAll(!atEnd);
+      pushOpenPending();
     }
+    var bad = null;
+    await Promise.all(want.filter(function (id) { return id !== first; }).map(function (id) {
+      return take(id).catch(function (e) { bad = bad || e; });
+    }));
+    if (bad) { if (changed) { saveLocal(); renderAll(!logAtEnd()); } throw bad; }
     for (var j = 0; j < S.convs.length; j++) {
       var c = S.convs[j];
       if (!c.messages.length) continue;
@@ -1866,7 +1907,13 @@ async function homeSync() {
       else S.home.pushed[c.id] = Math.max(S.home.pushed[c.id] || 0, r.updated || 0);
     }
     if (S.home.error) { S.home.error = ""; renderHome(); }
-    if (changed) { saveLocal(); renderAll(); watchElsewhere(S.cur); }
+    if (changed) {
+      saveLocal();
+      // the open chat is drawn already, unless it changed too (Everything shows parts of the others)
+      if (S.cur && LOG.conv === S.cur && !isEverything(S.cur)) { renderList(); renderModels(); }
+      else renderAll(!logAtEnd());
+      watchElsewhere(S.cur);
+    }
     S.convs.filter(picsMissing).forEach(picsBack);    // pictures an older page left out, once the home base answers
     deskWatch();
     pushOpenPending();
@@ -1907,7 +1954,7 @@ async function watchElsewhere(conv) {
     } catch (e) {}
     // 2. Then (or instead) wait for that device to save the finished chat.
     for (var i = 0; i < 180 && S.key && homeOn(); i++) {
-      var fresh = await homeGetChat(conv.id).catch(function () { return null; });
+      var fresh = await homeGetNew(conv.id).catch(function () { return null; });
       if (fresh && !fresh.live) {
         var cur = S.convs.find(function (c) { return c.id === conv.id; });
         replaceConv(cur || conv, fresh);
@@ -1939,6 +1986,8 @@ function post(path, body, keepalive) {
 }
 
 async function loadModels() {
+  var key = S.key;
+  var known = fetch(API + "/router/models").then(function (x) { return x.json(); }).catch(function () { return {}; });   // names, sizes
   var r = await fetch(API + "/v1/models", {headers: authHeaders()});
   var refused = function (e) { e.refused = true; return e; };   // only these forget the stored key (W7)
   if (r.status === 401 && await keyReplaced(r)) throw refused(bErr("This key was replaced with a new one. Sign in with your new key.",
@@ -1948,11 +1997,9 @@ async function loadModels() {
                        "主机返回了 " + r.status + "。稍后再试。");
   var mine = (await r.json()).data || [];
   var cat = {};
-  try {
-    var c = await (await fetch(API + "/router/models")).json();
-    (c.providers || []).forEach(function (p) { cat[p.id] = p; });
-  } catch (e) {}
-  S.models = mine.map(function (m) {
+  ((await known).providers || []).forEach(function (p) { cat[p.id] = p; });
+  if (S.key !== key) return;                          // signed out, or in with another key, meanwhile
+  modelsSet(mine.map(function (m) {
     var p = cat[m.id] || {};
     return {id: m.id, prefix: p.prefix || "", name: p.display || m.id,
             context: m.context_length || p.context_length || 0,
@@ -1961,17 +2008,90 @@ async function loadModels() {
   }).sort(function (a, b) {
     var ia = PREFERRED.indexOf(a.id), ib = PREFERRED.indexOf(b.id);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name);
-  });
-  S.byId = {};
-  S.models.forEach(function (m) { S.byId[m.id] = m; });
+  }));
+}
+function modelsSet(list) {
+  S.models = list; S.byId = {};
+  list.forEach(function (m) { S.byId[m.id] = m; });
 }
 
-async function loadAgentInfo() {
+async function loadAgentInfo(again) {
+  // again: asked behind an open page, where an answer that doesn't come changes nothing. True when it came.
+  var key = S.key, v, ok = false;
   try {
     var r = await fetch(TASKS + "/v1/agent/info", {headers: authHeaders()});
-    S.agent = r.ok ? await r.json() : {agent: false, why: "the host's task server answered " + r.status};
-  } catch (e) { S.agent = {agent: false, why: "the host's task server did not answer"}; }
+    ok = r.ok;
+    v = ok ? await r.json() : {agent: false, why: "the host's task server answered " + r.status};
+  } catch (e) { ok = false; v = {agent: false, why: "the host's task server did not answer"}; }
+  if (S.key === key && (ok || !again)) S.agent = v;
+  return ok;
 }
+
+// Opening without waiting for the host (owner, 2026-12-25: "the website chat page takes a bit to load"). The page
+// used to stay blank until the host had answered four questions, one after another (its models, their names, what
+// the agent may do, whose key it is), though the chats are in this browser: a second or two on a phone. Now a
+// key this browser has used before opens at once with the host's last answers (localStorage mtplx.chat.host.<tag>),
+// and hostCheck asks again behind the open page. Only the host refusing the key signs out; when it can't be
+// reached the chats stay readable, a line above the message field says so, and the check is repeated. What needs
+// the host at load (a reply that was being written, a summary) waits for that first answer (hostReady).
+var HOSTC = {busy: false, timer: 0, n: 0, down: false, todo: false};
+var HOST_RETRY_MS = [5000, 15000, 30000, 60000];
+function hostKeptKey(tag) { return "mtplx.chat.host." + (tag || S.tag); }
+function hostKept() {
+  // the last answers, taken as the current ones; false: ask first (a new browser, or a key that was just replaced,
+  // whose chats are still to be moved: keyWhoami)
+  var prev = loadJSON(localStorage, PREV_NAME, null), v = loadJSON(localStorage, hostKeptKey(), null);
+  if (prev && prev.tag !== S.tag) return false;
+  if (!v || !Array.isArray(v.models) || !v.models.length || !v.agent) return false;
+  modelsSet(v.models); S.agent = v.agent;
+  return true;
+}
+function hostKeep() {
+  try { localStorage.setItem(hostKeptKey(), JSON.stringify({at: Date.now(), models: S.models, agent: S.agent})); } catch (e) {}
+}
+function hostReady() {
+  HOSTC.todo = false;
+  resumeAgent();
+  resumeChat();
+  S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
+}
+function renderHostDown() {
+  var b = $("#host-down");
+  b.hidden = !(S.key && HOSTC.down);
+  if (!b.hidden) b.innerHTML = "<span>" + esc(L("Can't reach the host. You can read your chats; new messages need it.",
+    "连不上主机。你可以看已有的对话，发新消息要等它恢复。")) + '</span><button type="button" class="btn small host-again">' +
+    esc(L("Try Again", "重试")) + "</button>";
+}
+async function hostCheck() {
+  var key = S.key, models = JSON.stringify(S.models), agent = JSON.stringify(S.agent), info;
+  if (!key || HOSTC.busy) return;
+  HOSTC.busy = true; clearTimeout(HOSTC.timer);
+  try {
+    info = (await Promise.all([loadModels(), loadAgentInfo(true), keyWhoami()]))[1];
+  } catch (e) {
+    if (S.key !== key) return;
+    if (e && e.refused) return signOutGone();
+    HOSTC.down = true; renderHostDown();
+    HOSTC.timer = setTimeout(hostCheck, HOST_RETRY_MS[Math.min(HOSTC.n++, HOST_RETRY_MS.length - 1)]);
+    return;
+  } finally { HOSTC.busy = false; }
+  if (S.key !== key) return;
+  var was = HOSTC.down;
+  HOSTC.down = false; HOSTC.n = 0; renderHostDown();
+  if (info) hostKeep();
+  var named = JSON.stringify(S.models) !== models;
+  if (named || JSON.stringify(S.agent) !== agent) {
+    renderModels(); renderComposer();
+    if (named) renderLog(true);                       // the replies name their models
+    if ($("#settings").open) renderConnections();
+  }
+  if (was) { loadVoice(); BLOB_FAIL = {}; loadThumbs(); }
+  if (HOSTC.todo) hostReady();
+}
+function hostRetryNow() { if (S.key && HOSTC.down) hostCheck(); }
+window.addEventListener("online", hostRetryNow);
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") hostRetryNow(); });
+$("#host-down").addEventListener("click", function (ev) { if (ev.target.closest(".host-again")) hostRetryNow(); });
 function toolsOn() { return !!(S.agent.agent && S.settings.tools); }
 
 function isLoaded(id) { var st = S.loaded[id]; return !!st && st !== "stopped" && st !== "error"; }
@@ -2287,13 +2407,16 @@ function madeFiles(m) {
   return (m.agent && m.agent.files || []).filter(function (f) { return f.new !== false; });
 }
 function filesHTML(m) {
-  var id = m.agent.id, shown = madeFiles(m);
+  var id = m.agent.id, shown = madeFiles(m), at = m.ended || m.started;
   if (!shown.length) return "";
+  // the host deletes a task's files 48 hours after it: a picture older than that isn't asked for again at every
+  // load (37 of them in one of the owner's chats, 2026-12-25)
+  var gone = !!at && Date.now() - at > 49 * 3600e3;
   return '<div class="files">' + shown.map(function (f) {
     var k = id + "|" + f.path, attrs = ' data-task="' + esc(id) + '" data-path="' + esc(f.path) + '"';
     if (/\.(png|jpe?g|webp|gif)$/i.test(f.path)) {
-      var b = S.blobs[k];
-      return '<button type="button" class="file-img"' + attrs + ' title="' + esc(L("Download", "下载") + " " + f.path) + '">' +
+      var b = S.blobs[k] || (gone ? "expired" : "");
+      return '<button type="button" class="file-img"' + attrs + (b === "expired" ? " data-gone" : "") + ' title="' + esc(L("Download", "下载") + " " + f.path) + '">' +
         (b && b !== "expired" ? '<img alt="' + esc(f.path) + '" src="' + esc(b) + '">' :
          '<span class="muted small">' + (b === "expired" ? L("expired: ", "已过期：") : L("loading ", "加载中 ")) + esc(f.path) + "</span>") + "</button>";
     }
@@ -2425,9 +2548,37 @@ function isLast(m) {
   var msgs = S.cur ? S.cur.messages : [];
   return msgs.length > 0 && msgs[msgs.length - 1] === m;
 }
+// A long chat is drawn from its end (2026-12-25: the owner's have 200 to 300 messages): the newest ones at once, the
+// earlier ones a few at a time behind them, above, without moving what is on screen.
+var LOG_FIRST = 24, LOG_MORE = 40, LOG = {conv: null, from: 0, timer: 0};
+function logHTML(from, to) {
+  var b = boundary(S.cur);
+  return S.cur.messages.slice(from, to).map(function (m, i) {
+    return msgHTML(m) + (from + i === b ? '<div class="compacted"><details><summary>' +
+      esc(L("Earlier messages summarised for the model", "较早的消息已为模型做了摘要")) + '</summary><div class="summary-text">' + md(S.cur.summary.text) +
+      '</div><p class="muted small">' + esc(L("The full messages stay here in your browser. The model now gets this " +
+      "summary plus the newer messages.", "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) +
+      "</p></details></div>" : "");
+  }).join("");
+}
+function logMoreSoon() { clearTimeout(LOG.timer); LOG.timer = LOG.from ? setTimeout(logMore, 20) : 0; }
+function logMore() {
+  if (!LOG.from || !S.cur) return;
+  if (LOG.conv !== S.cur) { if (LOG.conv && LOG.conv.id === S.cur.id) renderLog(true); return; }   // a newer copy of it
+  var log = $("#log"), below = log.scrollHeight - log.scrollTop, atEnd = below - log.clientHeight < 2;
+  var a = Math.max(0, LOG.from - LOG_MORE);
+  $("#msgs").insertAdjacentHTML("afterbegin", logHTML(a, LOG.from));
+  LOG.from = a;
+  log.scrollTop = atEnd ? log.scrollHeight : log.scrollHeight - below;
+  loadThumbs();
+  logMoreSoon();
+}
+function logAtEnd() { var log = $("#log"); return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
 function renderLog(keepScroll) {
   renderOCForms();
-  if (isOC(S.cur)) {                                    // an OpenCode session (see OpenCode on the home base)
+  clearTimeout(LOG.timer);
+  if (isOC(S.cur)) {
+    LOG.conv = S.cur; LOG.from = 0;                                    // an OpenCode session (see OpenCode on the home base)
     $("#empty").hidden = $("#empty-ev").hidden = true;
     var olog = $("#log"), oat = olog.scrollTop;
     $("#msgs").innerHTML = ocLogHTML(S.cur);
@@ -2438,18 +2589,15 @@ function renderLog(keepScroll) {
   var msgs = S.cur ? S.cur.messages : [];
   $("#empty").hidden = msgs.length > 0 || isEverything(S.cur);
   $("#empty-ev").hidden = msgs.length > 0 || !isEverything(S.cur);
-  var log = $("#log"), at = log.scrollTop;
-  var b = S.cur ? boundary(S.cur) : -1;
-  $("#msgs").innerHTML = msgs.map(function (m, i) {
-    return msgHTML(m) + (i === b ? '<div class="compacted"><details><summary>' +
-      esc(L("Earlier messages summarised for the model", "较早的消息已为模型做了摘要")) + '</summary><div class="summary-text">' + md(S.cur.summary.text) +
-      '</div><p class="muted small">' + esc(L("The full messages stay here in your browser. The model now gets this " +
-      "summary plus the newer messages.", "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) +
-      "</p></details></div>" : "");
-  }).join("");
+  var log = $("#log"), at = log.scrollTop, first = Math.max(0, msgs.length - LOG_FIRST);
+  // keeping the place: what is above it stays drawn, so the place stays the same
+  LOG.from = keepScroll && LOG.conv && S.cur && LOG.conv.id === S.cur.id ? Math.min(LOG.from, first) : first;
+  LOG.conv = S.cur;
+  $("#msgs").innerHTML = S.cur ? logHTML(LOG.from, msgs.length) : "";
   renderChecks();
   log.scrollTop = keepScroll ? at : log.scrollHeight;
   loadThumbs();
+  logMoreSoon();
 }
 function fileUrl(task, path) {
   return TASKS + "/v1/agent/tasks/" + encodeURIComponent(task) + "/files/" +
@@ -2462,13 +2610,16 @@ async function fetchBlob(task, path) {
   try {
     var r = await fetch(fileUrl(task, path), {headers: authHeaders()});
     S.blobs[k] = r.ok ? URL.createObjectURL(await r.blob()) : "expired";
-  } catch (e) { delete S.blobs[k]; }
+  } catch (e) { delete S.blobs[k]; BLOB_FAIL[k] = Date.now(); }
   return S.blobs[k];
 }
+// A picture that couldn't be fetched (no network) is asked for again after 30 s at the earliest, or once the host
+// answers again (hostCheck): its message is drawn again when the request ends, which would ask at once, forever.
+var BLOB_FAIL = {};
 function loadThumbs() {
   document.querySelectorAll(".file-img").forEach(function (b) {
     var k = b.dataset.task + "|" + b.dataset.path;
-    if (S.blobs[k]) return;
+    if (S.blobs[k] || b.hasAttribute("data-gone") || Date.now() - (BLOB_FAIL[k] || 0) < 30e3) return;
     fetchBlob(b.dataset.task, b.dataset.path).then(function () {
       var el = b.closest(".msg"), m = el && S.cur && S.cur.messages.find(function (x) { return x.id === el.dataset.id; });
       if (m) paint(m);
@@ -2508,7 +2659,7 @@ function setBusyUI() {
   b.setAttribute("aria-label", stop ? L("Stop", "停止") : L("Send", "发送"));
   b.title = b.getAttribute("aria-label");
 }
-function renderAll() { renderList(); renderModels(); renderLog(); setBusyUI(); renderComposer(); }
+function renderAll(keepScroll) { renderList(); renderModels(); renderLog(keepScroll === true); setBusyUI(); renderComposer(); }
 
 // ---------------------------------------------------------------- conversations
 
@@ -3599,18 +3750,23 @@ function paintSigninErr() {
   e.hidden = !S.signinErr;
   e.textContent = S.signinErr ? L(S.signinErr.en, S.signinErr.zh) : "";
 }
-async function start(key) {
+async function start(key, saved) {
+  // saved: the key was kept in this browser (boot), not typed in just now
   S.key = key; S.signinErr = null;
-  await loadModels();
-  await loadAgentInfo();
-  loadVoice();                           // the microphone and Read Aloud, if the key may use Studio
   S.hash = await sha256hex(key);
   // the home base's own code: not S.hash, which the host stores for every key
   S.homeToken = await sha256hex("mtplx-home:" + key);
   S.tag = S.hash.slice(0, 16);
-  await chatsOpen();                     // where chats are kept (IndexedDB, else localStorage)
-  await keyWhoami();                     // also moves this device's data across after a replaced key
-  S.convs = await chatsLoad(S.tag);
+  clearTimeout(HOSTC.timer);
+  HOSTC.n = 0; HOSTC.down = false; HOSTC.todo = true; renderHostDown();
+  var quick = !!saved && hostKept();     // opens with what this browser has; the host is asked behind it
+  if (!quick) {
+    await loadModels();
+    // keyWhoami also moves this device's data across after a replaced key: before the chats are read
+    if ((await Promise.all([loadAgentInfo(), keyWhoami()]))[0]) hostKeep();
+  }
+  loadVoice();                           // the microphone and Read Aloud, if the key may use Studio
+  S.convs = await chatsLoad(S.tag);      // from IndexedDB, else localStorage
   S.settings = Object.assign({resume: true, model: "", tools: true, minutes: 20, memory: false, voiceAuto: false, voiceDesc: ""},
                              loadJSON(localStorage, SETTINGS_NAME, {}));
   try {
@@ -3624,12 +3780,10 @@ async function start(key) {
   $("#signin").hidden = true; $("#app").hidden = false;
   renderAll();
   pollStatus();
-  resumeAgent();
-  resumeChat();
-  S.convs.forEach(function (c) { if (c.compacting && c.compacting.job) watchCompaction(c); });
+  if (quick) hostCheck(); else hostReady();
   pushOpenPending();                     // opened from a notification, for a chat already here
   // memory and the home base load after the page is up, and never hold up sign-in
-  if (S.home.url) homeConnect(S.home.url); else memLoad();
+  if (S.home.url) homeConnect(S.home.url, true); else memLoad();
 }
 function resumeChat() {
   // A plain reply this device was writing when the page closed (a reload, iOS discarding the tab):
@@ -3669,7 +3823,9 @@ function signOut(en, zh) {
   try {
     if (sessionStorage.getItem(KEY_NAME) === S.key) sessionStorage.removeItem(KEY_NAME);
     if (localStorage.getItem(KEY_NAME) === S.key) localStorage.removeItem(KEY_NAME);
+    localStorage.removeItem(hostKeptKey());
   } catch (e) {}
+  clearTimeout(HOSTC.timer); HOSTC.down = false; HOSTC.todo = false;
   S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null; S.me = null;
   KR.list = []; KR.known = null; krBadge(0);
   S.mem = {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}};
@@ -4371,7 +4527,7 @@ async function deskPoll() {
         // a request just answered: its chat has the answer too
         var done = fresh.messages.filter(function (m) { return was[m.id] && m.status !== "working" && m.desk && m.desk.chat; });
         for (var i = 0; i < done.length; i++) {
-          var t = await homeGetChat(done[i].desk.chat.id).catch(function () { return null; });
+          var t = await homeGetNew(done[i].desk.chat.id).catch(function () { return null; });
           if (t) takeHomeCopy(t);
         }
       }
@@ -5510,6 +5666,8 @@ async function keyReplaced(resp) {
   return true;
 }
 async function signOutGone() {
+  var key = S.key;
+  if (!key) return;
   var en = "Your key was not accepted any more. Sign in again.", zh = "密钥已不再被接受。请重新登录。";
   try {
     if (await keyReplaced(await fetch(API + "/v1/key", {headers: authHeaders(), cache: "no-store"}))) {
@@ -5521,16 +5679,18 @@ async function signOutGone() {
       en = "This key was replaced with a new one. Sign in with your new key."; zh = "这个密钥已被换成新的。请用新密钥登录。";
     }
   } catch (e) {}
+  if (S.key !== key) return;              // another refused request got here first
   return signOut(en, zh);
 }
 async function keyWhoami() {
-  var prev = loadJSON(localStorage, PREV_NAME, null);
+  var key = S.key, prev = loadJSON(localStorage, PREV_NAME, null);
   if (prev && Date.now() - (prev.at || 0) > 30 * 86400000) { try { localStorage.removeItem(PREV_NAME); } catch (e) {} prev = null; }
   var q = prev && prev.hash && prev.tag !== S.tag ? "?prev=" + encodeURIComponent(prev.hash) : "";
   try {
-    var r = await fetch(API + "/v1/key" + q, {headers: authHeaders(), cache: "no-store"});
-    S.me = r.ok ? await r.json() : null;
-  } catch (e) { S.me = null; }
+    var r = await fetch(API + "/v1/key" + q, {headers: authHeaders(), cache: "no-store"}), me = r.ok ? await r.json() : null;
+    if (S.key !== key) return;
+    S.me = me;
+  } catch (e) { if (S.key !== key) return; S.me = null; }
   if (S.me && prev && S.me.prev_replaced) {
     await moveLocal(prev.tag, S.tag);
     try { localStorage.removeItem(PREV_NAME); } catch (e) {}
@@ -6772,7 +6932,7 @@ LocalAiI18n.onChange(function () {
   var abtn = $("#conn-add-btn");
   if (abtn.disabled) abtn.textContent = L("Checking…", "正在检查…");
   if (!S.key) return;
-  renderList(); renderModels(); setBusyUI(); renderRec(); renderPageNew();
+  renderList(); renderModels(); setBusyUI(); renderRec(); renderPageNew(); renderHostDown();
   renderLog(true);
   if ($("#settings").open) {
     $("#system").placeholder = S.cur
@@ -6790,7 +6950,7 @@ LocalAiI18n.onChange(function () {
   try { key = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; } catch (e) {}
   if (!key) return showSignin();
   try {
-    await start(key);
+    await start(key, true);
     if (replaced && replaced === key) {
       openKeyRequests();
       showNewKey(key, L("Your key was replaced, and this browser now uses the new one. Save it now: sign in with it on your " +
