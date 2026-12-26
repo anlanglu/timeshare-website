@@ -38,8 +38,9 @@ lives in `~/repos/local-ai-host`.
 - `stats.html` — the same Usage view as a standalone page (kept so old links
   work). It only wires `app.css` and `usage.js` together.
 - `chat.html`, `chat.js`, `chat.css` — the browser chat: sign in with a Local AI key,
-  talk to the models your key allows, chats saved in that browser (and on the person's
-  own home base, if they connect one).
+  talk to the models your key allows, chats saved in that browser, or, with the person's
+  own home base, there: the browser then keeps two days ("two days here, the rest at home" in
+  `chat.js`; the iPhone app does the same, `TwoDays.swift`).
   Look (2026-12-12): Apple's Human Interface Guidelines and Style Guide. `chat.css` sets its
   own colours (Apple's neutral system colours, light and dark by the device's setting; `app.css`
   has the same ones for the other tabs), glass only on the top bar and message field (the chat
@@ -68,7 +69,7 @@ lives in `~/repos/local-ai-host`.
   (the list is ordered by the last message), and both sync through the home base.
   Long conversations are compacted in the background: the page starts a summary job on
   the host (`POST /v1/chat/jobs`), never waits for it, and then sends the summary plus
-  the newest messages. The full chat stays in the browser.
+  the newest messages. The full chat stays in the browser, or on the home base.
   Several tabs share one stored chat list: each save merges what another tab stored, and
   deleted chats are remembered (`mtplx.chat.gone.<tag>`) so a merge never brings one back. A
   plain reply that was being written when the page closed is saved as it streams and, if this

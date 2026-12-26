@@ -3,10 +3,10 @@
 
    Sign-in   A Local AI key, checked with GET /v1/models (which also says which models the
              key may use). Kept in sessionStorage, or localStorage with "Remember me".
-   Storage   Conversations live in this browser (localStorage, one list per key, so two
-             people sharing a browser do not see each other's chats), like OpenCode on your
-             own computer, and on the person's own home base if they connect one. The host
-             keeps no transcript. A chat can be renamed in the list (✎, or double-click):
+   Storage   Conversations live in this browser (one list per key, so two people sharing a
+             browser do not see each other's chats), like OpenCode on your own computer. With
+             the person's own home base they live there, and this browser keeps the last two
+             days (see "two days here, the rest at home"). The host keeps no transcript. A chat can be renamed in the list (✎, or double-click):
              conv.named keeps the name; and pinned (conv.pinned): pinned chats come first,
              under "Pinned". The list is ordered by the last message (conv.active), so a
              rename or pin moves nothing else but still syncs (it changes `updated`).
@@ -310,7 +310,7 @@ function mergeChats(stored, took) {
   var gone = goneLoad(), changed = false, mine = {};
   S.convs = S.convs.filter(function (c) {
     var del = gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c) &&
-              !(isEverything(c) && !c.messages.length);
+              !(isEverything(c) && !convCount(c));
     if (del) { if (S.cur === c) S.cur = null; changed = true; }
     return !del;
   });
@@ -320,8 +320,11 @@ function mergeChats(stored, took) {
     var lc = mine[sc.id];
     if (!lc) { S.convs.push(sc); changed = true; if (took) took(sc.id); }
     else if ((sc.updated || 0) > (lc.updated || 0)) {
-      if (!(S.busy && S.busy.conv === lc)) { replaceConv(lc, sc); changed = true; if (took) took(sc.id); }
-      else if (sc.title !== lc.title || sc.named !== lc.named || sc.pinned !== lc.pinned) {
+      if (!(S.busy && S.busy.conv === lc) && !(sc.stub && !lc.stub)) { replaceConv(lc, sc); changed = true; if (took) took(sc.id); }
+      else if (sc.stub && !(S.busy && S.busy.conv === lc)) {     // kept by name only: the name, pin and model are its news
+        lc.title = sc.title; lc.named = sc.named; lc.pinned = sc.pinned; lc.model = sc.model || lc.model;
+        lc.updated = sc.updated; changed = true;
+      } else if (sc.title !== lc.title || sc.named !== lc.named || sc.pinned !== lc.pinned) {
         // a reply is being written here: its messages stay, but the other tab's new name or pin
         // is taken, or this tab's save at the end of the reply would undo it (plausible list)
         lc.title = sc.title; lc.named = sc.named; lc.pinned = sc.pinned; changed = true;
@@ -526,7 +529,7 @@ function idbQueue(tag) {
   var run = function () { IDB.queued = false; return idbPass(tag); };
   var p = IDB.q.then(run, run);
   IDB.q = p.then(function (changed) {
-    if (changed && S.key) renderAll();
+    if (changed && S.key) { renderAll(!logAtEnd()); fillCur(); }
     if (IDB.again) { IDB.again = false; idbQueue(tag); }
   }, function () {});
   return p;
@@ -589,7 +592,7 @@ function saveLocal() {
   if (IDB.mode !== "idb" || !S.tag) return;           // nothing loaded yet
   var tag = S.tag;
   S.convs.forEach(function (c) {
-    var k = tag + "/" + c.id, json = JSON.stringify(storedConv(c));
+    var k = tag + "/" + c.id, json = JSON.stringify(keptCopy(c));
     if (json !== (IDB.pend[k] ? IDB.pend[k].json : IDB.wrote[k]))
       IDB.pend[k] = {tag: tag, id: c.id, updated: c.updated || 0, json: json, force: !!(S.busy && S.busy.conv === c)};
   });
@@ -616,7 +619,7 @@ function lsSave() {
   var strip = 0, dropped = 0;
   var data = function () {
     return (S.wrote = JSON.stringify(S.convs.map(function (c) {
-      var o = storedConv(c);
+      var o = keptCopy(c);
       if (strip === 2 || (strip === 1 && c !== S.cur)) dropped += stripImages(o);
       return o;
     })));
@@ -631,6 +634,303 @@ function lsSave() {
 }
 var saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { saveTimer = 0; saveConvs(); }, 1500); }
+
+// ---------------------------------------------------------------- two days here, the rest at home
+// Owner, 2026-12-26: "on the phone, the web and the app both perform too slow ... it's ok for everything to be stored
+// at the home base, and on the home or the browser, it should only keep 2 days at most, and i think it's ok to offload
+// images that have already been downloaded, or are more than 6 hours old". The owner's four chats were 4.1 MB, 0.4 of
+// it from the last two days, and every message rewrote and sent the health chat whole: 2.6 MB, four seconds of a
+// phone's upload, twice a reply. So with a home base that can hand out parts (feature "chat-part"):
+//   kept in this browser   the messages of the last KEEP_MS (keptCopy). What is before them is told by conv.earlier {n,
+//                          last, first, saves, agent}: how many, the id of the last of them, and what this page needs
+//                          to know of them. A chat with nothing that new is kept by name only (conv.stub).
+//   in memory              the same, and for a chat that was opened also what the model still reads (everything after its
+//                          summary), and while it is open what "Show Earlier Messages" brought; always up to the end.
+//   pictures               go once the home base has them (picsAway: msg.picsLeft says how many); shown again from
+//                          there when they come on screen, and held in memory while their chat is open (PICS).
+// Nothing goes before the home base has it: only a chat whose newest copy it took or gave (atHome) is cut, and only a
+// picture it says it has. Without a home base (or with an older one) everything stays here, as before. A saved copy is
+// joined to the rest on the home base (join_part in local-ai-assist.py).
+var KEEP_MS = 2 * 86400000, KEEP_OPEN = 24, EARLIER_PAGE = 40, FILL_WAIT_MS = 10000;
+var PICS = {}, PIC_FAIL = {}, FILL = {};
+function partOK() { return homeOn() && (S.home.features || []).indexOf("chat-part") >= 0; }
+function convCount(c) { return c ? c.messages.length + (c.earlier ? c.earlier.n || 0 : 0) : 0; }
+function msgTime(m) {
+  var t = m.started || m.ended || m.at || (m.sched && m.sched.at) || 0;
+  return t > 0 && t < 1e11 ? t * 1000 : t;
+}
+function keepFrom(msgs, since) {
+  // the first message written since then; one that doesn't say when (the person's) is as old as the one after it
+  var i = msgs.length, t = Infinity;
+  while (i > 0) {
+    var at = msgTime(msgs[i - 1]) || t;
+    if (at < since) break;
+    t = at; i--;
+  }
+  return i > 0 && i < msgs.length && msgs[i].role === "assistant" && msgs[i - 1].role === "user" ? i - 1 : i;
+}
+function goodSave(o) { return o && o.op === "remember" && o.note && !o.ro && !o.undone && (o.done || o.full); }
+function earlierOf(msgs, i, e) {
+  // what stands for the first i messages, on top of what already stood before them (the home base: earlier_of)
+  if (!i) return e || null;
+  var saves = [], first = "";
+  for (var k = i - 1; k >= 0; k--) {
+    var ops = msgs[k].memOps || [];
+    for (var j = ops.length - 1; j >= 0; j--) if (goodSave(ops[j])) saves.push(String(ops[j].note).slice(0, 80));
+  }
+  if (!e || !e.first) {
+    var u = msgs.slice(0, i).find(function (m) { return m.role === "user" && m.content; });
+    first = u ? String(u.content).slice(0, 500) : "";
+  }
+  return {n: (e ? e.n || 0 : 0) + i, last: msgs[i - 1].id, first: e && e.first || first,
+          saves: saves.concat(e && e.saves || []).slice(0, CHAT_SAVES),
+          agent: !!(e && e.agent) || msgs.slice(0, i).some(function (m) { return m.kind === "agent"; })};
+}
+function atHome(c) { return partOK() && (S.home.pushed[c.id] || 0) >= (c.updated || 0) && (c.updated || 0) > 0; }
+function cutAt(c) {
+  // how many of its first messages can go: the old ones, once the home base has them, pictures included
+  if (!atHome(c)) return 0;
+  var i = keepFrom(c.messages, Date.now() - KEEP_MS);
+  return c.messages.slice(0, i).some(function (m) { return m.images && m.images.length; }) ? 0 : i;
+}
+var STUB_KEEPS = ["id", "title", "named", "pinned", "model", "created", "updated", "active", "everything", "scheduled"];
+function stubOf(c, e) {
+  var o = {stub: true, messages: [], earlier: e};
+  STUB_KEEPS.forEach(function (k) { if (c[k] !== undefined && c[k] !== null) o[k] = c[k]; });
+  return o;
+}
+function keptCopy(c) {
+  // the chat as this browser keeps it
+  var o = storedConv(c), i = cutAt(c);
+  if (!i) return o;
+  var e = earlierOf(o.messages, i, o.earlier);
+  if (i === o.messages.length && !c.compacting) return stubOf(o, e);
+  o.messages = o.messages.slice(i); o.earlier = e;
+  return o;
+}
+function letGo() {
+  // out of memory too, except the open chat and one a reply is being written in
+  S.convs.forEach(function (c) {
+    if (c === S.cur || c.stub || c.compacting || FILL[c.id] || (S.busy && S.busy.conv === c) || (V.read && V.read.conv === c)) return;
+    var i = cutAt(c);
+    // what the model still reads of it stays, so coming back to the chat asks for nothing
+    if (ctxWhole(c) && !isEverything(c)) i = Math.min(i, Math.max(0, c.messages.length - KEEP_OPEN), boundary(c) + 1);
+    if (!i) return;
+    var e = earlierOf(c.messages, i, c.earlier);
+    if (i === c.messages.length) {
+      var o = stubOf(c, e);
+      Object.keys(c).forEach(function (k) { delete c[k]; });
+      Object.assign(c, o);
+    } else { c.messages = c.messages.slice(i); c.earlier = e; }
+  });
+  var open = {}, tasks = {};
+  [S.cur, S.busy && S.busy.conv].forEach(function (c) {
+    if (c && c.messages && !isOC(c)) { open[c.id] = 1; c.messages.forEach(function (m) { if (m.agent && m.agent.id) tasks[m.agent.id] = 1; }); }
+  });
+  Object.keys(PICS).forEach(function (id) {
+    if (open[PICS[id].conv]) return;
+    (PICS[id].shown || []).forEach(function (u) { if (/^blob:/.test(u)) URL.revokeObjectURL(u); });
+    delete PICS[id];
+  });
+  Object.keys(S.blobs).forEach(function (k) {          // agents' pictures, fetched from the host for a chat no longer open
+    if (tasks[k.split("|")[0]] || !/^blob:/.test(S.blobs[k])) return;
+    URL.revokeObjectURL(S.blobs[k]); delete S.blobs[k];
+  });
+}
+function ctxWhole(c) {
+  // is everything the model reads of this chat here? (Everything is answered on the home base)
+  if (!c || c.stub) return !c;
+  return !c.earlier || isEverything(c) || !!(c.summary && (boundary(c) >= 0 || c.earlier.last === c.summary.upTo));
+}
+function partQuery(open, from) {
+  return "?part=1&since=" + (Date.now() - KEEP_MS) + (open ? (open === EVERYTHING ? "" : "&ctx=1") + "&least=" + KEEP_OPEN : "") +
+    (from ? "&from=" + encodeURIComponent(from) : "");
+}
+function addBefore(c, msgs, e) {
+  // earlier messages from the home base, in front of the ones here; how many were new
+  var have = {}, add = [];
+  c.messages.forEach(function (m) { have[m.id] = 1; });
+  // nothing new: this page has as much of it, or more
+  if (c.messages.length && (!msgs.length || (have[msgs[0].id] && msgs[0].id !== c.messages[0].id))) return 0;
+  for (var i = 0; i < msgs.length && !have[msgs[i].id]; i++) add.push(msgs[i]);
+  c.messages = add.concat(c.messages);
+  if (e) c.earlier = e; else delete c.earlier;
+  if (LOG.conv === c) LOG.from += add.length;
+  return add.length;
+}
+function convFill(c) {
+  // brings the rest of what an open chat needs: all of it for one known by name, else what the model still reads
+  if (FILL[c.id]) return FILL[c.id];
+  var run = (async function () {
+    if (S.home.url && !homeOn()) await homeEnsure();
+    if (!partOK()) throw homeDownErr();
+    var v = await homeGetChat(c.id, partQuery(isEverything(c) ? EVERYTHING : c.id));
+    if (!v) throw bErr("This chat isn't on your home base any more.", "家庭基地上已经没有这个对话了。");
+    if (c.stub) {
+      var mine = (v.updated || 0) <= (c.updated || 0);     // renamed or written in here since: those stay
+      Object.keys(v).forEach(function (k) {
+        if (k === "messages" || k === "earlier" || k === "id" || (mine && c[k] !== undefined) || (mine && STUB_KEEPS.indexOf(k) >= 0)) return;
+        c[k] = v[k];
+      });
+      delete c.stub;
+      if (!mine && !(S.busy && S.busy.conv === c)) S.home.pushed[c.id] = v.updated || 0;
+    }
+    return addBefore(c, v.messages || [], v.earlier);
+  })();
+  FILL[c.id] = run;
+  var done = function () { delete FILL[c.id]; };
+  run.then(done, done);
+  return run;
+}
+function fillCur() {
+  // the open chat, when part of what it needs is on the home base only
+  var c = S.cur;
+  if (!c || isOC(c) || FILL[c.id] || !partOK() || !(c.stub || !ctxWhole(c) || (c.earlier && c.messages.length < KEEP_OPEN))) return;
+  var end = logAtEnd();
+  renderEarlier();
+  convFill(c).then(function (n) {
+    if (S.cur === c) { if (n || c.messages.length < 2) renderLog(!end); else renderEarlier(); renderModels(); }
+  }, function (e) { FILL_WHY[c.id] = homeErrText(e); if (S.cur === c) renderEarlier(); });
+}
+var FILL_WHY = {};
+async function ctxReady(conv, msg) {
+  // before the model is asked: the messages it still reads and the pictures among them, if they are on the home base
+  // only. Out of reach, it is asked with the summary and what is here, and the reply says so.
+  try {
+    if (!ctxWhole(conv)) {
+      msg.note = L("Getting the chat from your home base…", "正在从家庭基地取回对话…"); paint(msg);
+      await inTime(convFill(conv));
+      if (conv === S.cur) renderLog(!logAtEnd());
+    }
+  } catch (e) { msg.ctxOut = true; }
+  msg.note = "";
+  var idx = conv.messages.indexOf(msg), sees = (modelOf(conv) || {vision: true}).vision && msg.kind !== "agent";
+  var need = conv.messages.slice(sees ? boundary(conv) + 1 : Math.max(0, idx - 1), idx).filter(function (m) { return m.picsLeft && !picsData(m); });
+  if (need.length) await inTime(Promise.all(need.map(function (m) { return picsLoad(conv, m, true); }))).catch(function () {});
+}
+function inTime(p) {
+  return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(homeDownErr()); }, FILL_WAIT_MS); })]);
+}
+
+// ---- pictures: on the home base once it has them, here only while their chat is open
+function picsCount(m) { return (m.images && m.images.length) || m.picsLeft || 0; }
+function picsShown(m) { return m.images && m.images.length ? m.images : PICS[m.id] && PICS[m.id].shown || null; }
+function picsData(m) { return m.images && m.images.length ? m.images : PICS[m.id] && PICS[m.id].data || null; }
+async function picsAway(c) {
+  if (!atHome(c) || !c.messages.some(function (m) { return m.images && m.images.length; })) return false;
+  var at = c.updated, v = (await hbFetch("GET", "/api/chats/" + encodeURIComponent(c.id) + "/pics")).data.pics || {}, n = 0;
+  if (c.updated !== at) return false;                  // changed meanwhile: after its next save
+  c.messages.forEach(function (m) {
+    if (!m.images || !m.images.length || v[m.id] !== m.images.length) return;     // one it doesn't have stays here
+    PICS[m.id] = {conv: c.id, data: m.images, shown: m.images};
+    m.picsLeft = m.images.length; m.images = []; delete m.dropped; n++;
+  });
+  return n > 0;
+}
+function picsLoad(c, m, data) {
+  // a message's pictures from the home base: to show them, or (data) as the model takes them
+  var had = PICS[m.id];
+  if (had && had.wait) return had.wait.then(function () { return data && !picsData(m) ? picsLoad(c, m, data) : null; });
+  if (had && (!data || had.data)) return Promise.resolve();
+  var o = PICS[m.id] = had || {conv: c.id};
+  o.wait = (async function () {
+    if (!o.blobs) {
+      if (S.home.url && !homeOn()) await homeEnsure();
+      if (!homeOn()) throw homeDownErr();
+      var list = [];
+      for (var k = 0; k < m.picsLeft; k++) list.push(k);
+      o.blobs = await Promise.all(list.map(async function (k) {
+        var r = await fetch(S.home.url + "/api/chats/" + encodeURIComponent(c.id) + "/pics/" + encodeURIComponent(m.id) + "/" + k,
+                            {cache: "no-store", headers: {"Authorization": "Bearer " + S.homeToken}});
+        if (!r.ok) throw new Error("picture " + r.status);
+        return r.blob();
+      }));
+      o.shown = o.blobs.map(function (b) { return URL.createObjectURL(b); });
+    }
+    if (data) o.data = await Promise.all(o.blobs.map(blobToDataUrl));
+  })();
+  return o.wait.then(function () { o.wait = null; delete PIC_FAIL[m.id]; }, function (e) {
+    delete PICS[m.id]; PIC_FAIL[m.id] = Date.now(); throw e;
+  });
+}
+var PIC_EYE = null;
+function watchPics() {
+  // pictures on the home base are fetched as they come on screen
+  var els = document.querySelectorAll("#msgs .pics-home:not([data-eye])");
+  if (!els.length) return;
+  if (!PIC_EYE) PIC_EYE = new IntersectionObserver(function (list) {
+    list.forEach(function (x) {
+      if (!x.isIntersecting) return;
+      PIC_EYE.unobserve(x.target);
+      var el = x.target.closest(".msg"), c = S.cur, m = el && c && c.messages.find(function (y) { return y.id === el.dataset.id; });
+      if (!m || Date.now() - (PIC_FAIL[m.id] || 0) < 30e3) return;
+      var draw = function () { if (S.cur === c) paint(m); };
+      picsLoad(c, m).then(draw, draw);
+    });
+  }, {root: $("#log"), rootMargin: "300px 0px"});
+  els.forEach(function (el) { el.dataset.eye = "1"; PIC_EYE.observe(el); });
+}
+function picsHTML(m) {
+  var pics = picsShown(m), n = m.picsLeft || 0;
+  if (pics) return '<div class="imgs">' + pics.map(function (u) {
+    return '<img alt="' + esc(L("attached picture", "附图")) + '" decoding="async" src="' + esc(u) + '">'; }).join("") + "</div>";
+  if (!n) return "";
+  if (PIC_FAIL[m.id] || !S.home.url) return '<p class="muted small">' + esc(L("(" + n + " picture" + (n > 1 ? "s" : "") +
+    " on your home base, which can't be reached now)", "（" + n + " 张图片在你的家庭基地上，现在连不上）")) + "</p>";
+  return '<div class="imgs pics-home" role="img" aria-label="' + esc(L("pictures on their way", "图片正在取回")) + '">' +
+    new Array(n + 1).join("<i></i>") + "</div>";
+}
+
+// ---- the row above the oldest message here
+function renderEarlier() {
+  // returns how much taller it became; what is being read below it stays where it is
+  var box = $("#earlier"), c = S.cur, e = c && !isOC(c) && c.earlier, h = "";
+  if (!box) return 0;
+  if (e || (c && c.stub)) {
+    var n = (e && e.n) || 0, wait = '<div class="waiting"><span class="dot pulse"></span> ';
+    if (FILL[c.id] && !c.messages.length) h = wait + esc(L("Getting this chat from your home base…", "正在从家庭基地取回这个对话…")) + "</div>";
+    else if (EARLIER.busy === c.id) h = wait + esc(L("Getting earlier messages…", "正在取回较早的消息…")) + "</div>";
+    else if (!partOK() && HOME_WAIT.busy && !c.messages.length) h = wait + esc(L("Connecting to your home base…", "正在连接家庭基地…")) + "</div>";
+    else if ((!partOK() && !HOME_WAIT.busy) || EARLIER.why || (FILL_WHY[c.id] && !c.messages.length)) {
+      h = '<p class="muted small">' + esc(L(n + " earlier message" + (n === 1 ? " is" : "s are") + " on your home base, which can't be reached now.",
+        "另有 " + n + " 条较早的消息在你的家庭基地上，现在连不上。")) + '</p><button type="button" class="linkish" data-earlier>' + esc(L("Try Again", "重试")) + "</button>";
+    } else h = '<button type="button" class="linkish" data-earlier>' + esc(L("Show Earlier Messages", "显示较早的消息")) + "</button>" +
+      '<span class="muted small"> ' + esc(n.toLocaleString()) + "</span>";
+    if (c.summary && c.earlier && boundary(c) < 0 && c.messages.length) h += compactedHTML(c);
+  }
+  if (box.dataset.h === h && box.hidden === !h) return 0;                  // (redrawn, an unfolded summary would fold)
+  var log = $("#log"), was = box.offsetHeight, below = log.scrollHeight - log.scrollTop, atEnd = below - log.clientHeight < 2;
+  box.innerHTML = h; box.dataset.h = h; box.hidden = !h;
+  log.scrollTop = atEnd ? log.scrollHeight : log.scrollHeight - below;
+  return box.offsetHeight - was;
+}
+var EARLIER = {busy: "", why: ""};
+async function earlierMore() {
+  var c = S.cur;
+  if (!c || EARLIER.busy) return;
+  EARLIER.why = ""; delete FILL_WHY[c.id];
+  if (S.home.url && !homeOn()) { homeRetryNow(S.home.url); await homeEnsure(); }
+  if (S.cur !== c) return;
+  if (partOK() && (c.stub || !c.messages.length)) return fillCur();
+  EARLIER.busy = c.id; renderEarlier();
+  try {
+    if (!partOK()) throw homeDownErr();
+    var v = (await hbFetch("GET", "/api/chats/" + encodeURIComponent(c.id) + "/messages?upto=" + encodeURIComponent(c.earlier.last) +
+                           "&n=" + EARLIER_PAGE)).data;
+    if (c.earlier) addBefore(c, v.messages || [], v.earlier);
+  } catch (e) { EARLIER.why = homeErrText(e); }
+  EARLIER.busy = "";
+  if (S.cur === c) { logMore(); renderEarlier(); }
+}
+document.addEventListener("click", function (ev) { if (ev.target.closest && ev.target.closest("[data-earlier]")) earlierMore(); });
+async function homeTidy() {
+  // after a sync or a save: what the home base has now needn't stay here
+  if (!partOK()) return;
+  for (var i = 0, list = S.convs.slice(); i < list.length; i++) {
+    try { await picsAway(list[i]); } catch (e) { return; }      // out of reach: next time
+  }
+  letGo(); saveLocal();
+}
 
 // ---------------------------------------------------------------- memory
 // The same note rules as the OpenCode plugin (local-ai-memory) and the home base
@@ -931,6 +1231,10 @@ function memChatNotes(conv) {
       if (n && !out.some(function (x) { return x.slug === n.slug; })) out.push(n);
     }
   }
+  (conv.earlier && conv.earlier.saves || []).forEach(function (t) {      // in the messages kept on the home base only
+    var n = memFindNote(t);
+    if (n && !out.some(function (x) { return x.slug === n.slug; })) out.push(n);
+  });
   return out;
 }
 var CHAT_SAVES = 30;        // the saves looked at to tell which notes a chat keeps
@@ -947,6 +1251,10 @@ function memKept(conv) {
       if (n) saved.push(n);
     }
   }
+  (conv.earlier && conv.earlier.saves || []).slice(0, CHAT_SAVES - saved.length).forEach(function (t) {
+    var n = memFindNote(t);
+    if (n) saved.push(n);
+  });
   saved.forEach(function (n) { count[n.slug] = (count[n.slug] || 0) + 1; most = Math.max(most, count[n.slug]); });
   return saved.filter(function (n, i) {
     return count[n.slug] * 5 >= most && saved.findIndex(function (x) { return x.slug === n.slug; }) === i;
@@ -955,6 +1263,7 @@ function memKept(conv) {
 function memQuery(conv, text) {
   // what a chat is about, for picking notes: its first message, its latest ones and the one being sent
   var users = conv.messages.filter(function (m) { return m.role === "user" && !m.sched; });
+  if (conv.earlier && conv.earlier.first) users = [{content: conv.earlier.first}].concat(users);
   return users.slice(0, 1).concat(users.slice(-4)).map(function (m) { return m.content || ""; }).concat(text || []).join("\n");
 }
 function memFresh(conv, text) {
@@ -1628,6 +1937,7 @@ async function homeConnect(url, again) {
   // waiters (homeEnsure) are always let go; only the newest connect clears `busy`
   var checked, seq = ++HOME_WAIT.seq; HOME_WAIT.p = new Promise(function (r) { checked = r; });
   HOME_WAIT.busy = !!url;
+  renderEarlier();
   if (url) {
     try {
       var slow = new Promise(function (_, no) {
@@ -1648,6 +1958,7 @@ async function homeConnect(url, again) {
       if (S.home.retry) homeRetryLater(url);
     } finally {
       if (HOME_WAIT.seq === seq) HOME_WAIT.busy = false;
+      renderEarlier();
       checked();
     }
   } else { checked(); }
@@ -1718,6 +2029,16 @@ async function homeGetNew(id) {
   // says how many it left out of a message (`picsLeft`), and they are put back from here. The owner's health
   // chat was 2.5 MB at every change, 1.7 of it four photos (2026-12-25). One this page lacks: the whole chat.
   var have = S.convs.find(function (c) { return c.id === id; }), had = {};
+  if (partOK()) {
+    // the last two days of it; of the open chat also what it needs open, and at least what is here now
+    var open = have && have === S.cur, part = await homeGetChat(id, partQuery(open ? id : "", open && have.messages.length ? have.messages[0].id : ""));
+    if (part && have) have.messages.forEach(function (m) {
+      if (!m.images || !m.images.length) return;             // its pictures are here still: not fetched again
+      var x = part.messages.find(function (y) { return y.id === m.id; });
+      if (x && x.picsLeft === m.images.length && !PICS[m.id]) PICS[m.id] = {conv: id, data: m.images, shown: m.images};
+    });
+    return part;
+  }
   if (!have || (S.home.features || []).indexOf("chat-slim") < 0) return homeGetChat(id);
   var c = await homeGetChat(id, "?pics=0");
   if (!c) return null;
@@ -1762,6 +2083,14 @@ async function picsBack(conv) {
   if (!conv || !homeOn() || PICS_ASKED[conv.id] || !picsMissing(conv)) return;
   var id = conv.id, fresh;
   PICS_ASKED[id] = true;
+  if (partOK()) {                                      // they stay there, and come when they are looked at
+    try { fresh = (await hbFetch("GET", "/api/chats/" + encodeURIComponent(id) + "/pics")).data.pics || {}; }
+    catch (e) { PICS_ASKED[id] = false; return; }
+    var got = 0;
+    conv.messages.forEach(function (m) { if (m.dropped && fresh[m.id]) { m.picsLeft = fresh[m.id]; delete m.dropped; got++; } });
+    if (got && S.cur === conv) renderLog(!logAtEnd());
+    return;
+  }
   try { fresh = await homeGetChat(id); } catch (e) { PICS_ASKED[id] = false; return; }   // offline: next time
   var c = S.convs.find(function (x) { return x.id === id; });
   if (!fresh || !c) return;
@@ -1786,7 +2115,7 @@ async function homePutAll(c) {
   if (!n || r.status === 409 || r.data.kept === undefined) return r;
   var out = msgs.reduce(function (k, m, i) {
     var pics = (m.images || []).length;
-    return k + (pics ? (i < n ? pics : 0) : m.dropped || 0);
+    return k + (pics ? (i < n ? pics : 0) : m.picsLeft || m.dropped || 0);
   }, 0);
   if (r.data.kept >= out) return r;
   // it never had some of them (it was out of reach while the chat grew): they go in turns. The chat changing here
@@ -1799,7 +2128,8 @@ async function homePutAll(c) {
   return r;
 }
 async function homePush(c) {
-  if (!homeOn() || !c.messages.length) return;
+  if (!homeOn() || !convCount(c)) return;
+  if ((c.earlier || c.stub) && !partOK()) return;      // another home base, one that can't join a part to the rest
   var sent = c.updated || 0;
   var r = await homePutAll(c);
   if (r.status !== 409) {
@@ -1815,8 +2145,10 @@ async function homePush(c) {
         saveLocal(); renderAll();
       }
     }
+    homeTidy();
     return;
   }
+  if (r.data.missing) { S.home.pushed[c.id] = sent; return; }      // known by name only, and not this home base's
   if (S.busy && S.busy.conv === c) {
     // a reply is being written here: this copy is pushed again when it ends (its updated moves);
     // until then, no PUT after every save of any chat (plausible list)
@@ -1843,7 +2175,7 @@ function homePushSoon() {
     // look again after it (30 s at most: one that hangs doesn't hold up the saves)
     if (S.home.syncing && Date.now() - S.home.lastSync < 30e3) return homePushSoon();
     S.convs.forEach(function (c) {
-      if (c.messages.length && (c.updated || 0) > (S.home.pushed[c.id] || 0)) {
+      if (convCount(c) && (c.updated || 0) > (S.home.pushed[c.id] || 0)) {
         homePush(c).catch(function (e) { S.home.error = homeErrText(e); renderHome(); });
       }
     });
@@ -1860,7 +2192,7 @@ async function homeSync(asked) {
     (v.chats || []).forEach(function (c) { remote[c.id] = c; });
     S.convs = S.convs.filter(function (c) {
       var keep = !(gone[c.id] && gone[c.id] >= (c.updated || 0) && !(S.busy && S.busy.conv === c)) ||
-               (isEverything(c) && !c.messages.length);       // an empty Everything has nothing to delete
+               (isEverything(c) && !convCount(c));       // an empty Everything has nothing to delete
       if (!keep) { if (S.cur === c) S.cur = null; changed = true; goneAdd(c.id); }
       return keep;
     });
@@ -1901,7 +2233,7 @@ async function homeSync(asked) {
     if (bad) { if (changed) { saveLocal(); renderAll(!logAtEnd()); } throw bad; }
     for (var j = 0; j < S.convs.length; j++) {
       var c = S.convs[j];
-      if (!c.messages.length) continue;
+      if (!convCount(c)) continue;
       var r = remote[c.id];
       if (!r || (r.updated || 0) < (c.updated || 0)) await homePush(c);
       else S.home.pushed[c.id] = Math.max(S.home.pushed[c.id] || 0, r.updated || 0);
@@ -1915,6 +2247,9 @@ async function homeSync(asked) {
       watchElsewhere(S.cur);
     }
     S.convs.filter(picsMissing).forEach(picsBack);    // pictures an older page left out, once the home base answers
+    homeTidy();
+    if (Object.keys(PIC_FAIL).length) { PIC_FAIL = {}; renderLog(!logAtEnd()); }     // it answers again
+    fillCur();
     deskWatch();
     pushOpenPending();
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
@@ -2222,7 +2557,8 @@ function md(src) {
 
 function convTitle(c) {
   if (c.named && c.title) return c.title;      // renamed by the person: kept as they wrote it
-  var first = c.messages.find(function (m) { return m.role === "user" && m.content; });
+  var first = c.earlier && c.earlier.first ? {content: c.earlier.first}
+    : c.messages.find(function (m) { return m.role === "user" && m.content; });
   if (!first) return "New chat";
   var t = first.content.split("\n")[0].trim();
   return t.length > 48 ? t.slice(0, 47) + "…" : t;
@@ -2246,7 +2582,7 @@ function renderList() {
   // Everything first, on its own (shown while there is a home base that has it, or it has messages)
   var ev = convs.find(isEverything);
   convs = convs.filter(function (c) { return !isEverything(c); });
-  var top = (ev && (everythingOK() || ev.messages.length) ? everythingRow(ev) : "") + ocGroupHTML();
+  var top = (ev && (everythingOK() || convCount(ev)) ? everythingRow(ev) : "") + ocGroupHTML();
   // pinned chats first, under their own heading; each group newest first
   var pinned = convs.filter(function (c) { return c.pinned; });
   if (pinned.length) convs = pinned.concat(convs.filter(function (c) { return !c.pinned; }));
@@ -2276,12 +2612,12 @@ var TRAY_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="tru
   '1.9 1.4L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/></svg>';
 function everythingRow(c) {
   // no Pin or Rename: it is always first and always called Everything; Delete empties it
-  var sub = deskWorking(c) ? L("Working…", "处理中…") : c.messages.length ? ago(convTime(c))
+  var sub = deskWorking(c) ? L("Working…", "处理中…") : convCount(c) ? ago(convTime(c))
     : L("Ask about anything", "什么都可以问");
   return '<div class="conv everything-row' + (c === S.cur ? " on" : "") + '" data-id="' + esc(c.id) + '">' +
     '<button type="button" class="conv-open"><span class="t"><span class="ev-icon">' + TRAY_SVG + "</span>" +
     esc(convLabel(c)) + '</span><span class="muted">' + esc(sub) + "</span></button>" +
-    (c.messages.length ? '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' +
+    (convCount(c) ? '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' +
       esc(L("Empty Everything", "清空“总管”")) + '" title="' + esc(L("Delete", "删除")) + '">' + TRASH_SVG + "</button></span>" : "") +
     "</div>";
 }
@@ -2373,6 +2709,7 @@ function renderModels() {
       (conns.length ? L(", and use ", "、使用 ") + conns.join(L(", ", "、")) : "") +
       (S.home.url && S.agent.schedules ? L(", and suggest schedules for your home base", "、为你的家庭基地建议定时任务") : "") +
       L(". Slower than plain chat.", "。速度会比普通聊天慢一些。")
+    : partOK() ? L("Chats are saved on your home base; this browser keeps the last two days.", "对话记录保存在你的家庭基地上；这个浏览器只保留最近两天的。")
     : homeOn() ? L("Chats are saved in this browser and on your home base.", "对话记录保存在这个浏览器和你的家庭基地上。")
     : L("Chats are saved in this browser only.", "对话记录只保存在这个浏览器里。");
   if (m.fast) base = L("Fast lane: a small model that stays loaded and skips the queue. Quick, but " +
@@ -2464,8 +2801,7 @@ function msgHTML(m) {
   }
   if (m.role === "user") {
     return '<div class="msg user" data-id="' + esc(m.id) + '"><div class="bubble">' + deskFromHTML(m) +
-      (m.images && m.images.length ? '<div class="imgs">' + m.images.map(function (u) {
-        return '<img alt="' + esc(L("attached picture", "附图")) + '" src="' + esc(u) + '">'; }).join("") + "</div>" : "") +
+      picsHTML(m) +
       (m.dropped ? '<p class="muted small">' + L("(" + m.dropped + " picture" + (m.dropped > 1 ? "s" : "") +
         " removed from this browser's storage)",
         "（" + m.dropped + " 张图片已从这个浏览器的存储中移除）") + "</p>" : "") +
@@ -2518,6 +2854,7 @@ function msgHTML(m) {
     if (m.status === "interrupted") bits.push(statWord("interrupted"));
     if (m.finish === "length") bits.push(L("cut off at the length limit", "已达到长度上限，回复被截断"));
     if (m.picsOut) bits.push(L("older pictures left out to fit", "为了能发送，省略了较早的图片"));
+    if (m.ctxOut) bits.push(L("written without this chat's earlier messages: your home base couldn't be reached", "回复时没有这个对话较早的消息：连不上你的家庭基地"));
     if (m.trimmed) bits.push(L("oldest messages left out to fit", "为了放进上下文窗口，省略了最早的消息"));
     var when = replyTime(m.ended || m.started);
     h += '<div class="meta"><span>' + when + (when && bits.length ? " · " : "") + esc(bits.join(" · ")) + "</span>" +
@@ -2534,7 +2871,7 @@ function msgHTML(m) {
 function memUsedHTML(m) {
   // under a chat's first reply: which memories it started with, each removable on the spot
   var c = S.cur;
-  if (!c || !c.memory || m.role !== "assistant") return "";
+  if (!c || !c.memory || m.role !== "assistant" || c.earlier) return "";
   if (c.messages.find(function (x) { return x.role === "assistant"; }) !== m) return "";
   var items = [], count = (c.memory.profile ? 1 : 0) + (c.memory.notes || []).length;
   if (!count) return "";
@@ -2554,12 +2891,17 @@ var LOG_FIRST = 24, LOG_MORE = 40, LOG = {conv: null, from: 0, timer: 0};
 function logHTML(from, to) {
   var b = boundary(S.cur);
   return S.cur.messages.slice(from, to).map(function (m, i) {
-    return msgHTML(m) + (from + i === b ? '<div class="compacted"><details><summary>' +
-      esc(L("Earlier messages summarised for the model", "较早的消息已为模型做了摘要")) + '</summary><div class="summary-text">' + md(S.cur.summary.text) +
-      '</div><p class="muted small">' + esc(L("The full messages stay here in your browser. The model now gets this " +
-      "summary plus the newer messages.", "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) +
-      "</p></details></div>" : "");
+    return msgHTML(m) + (from + i === b ? compactedHTML(S.cur) : "");
   }).join("");
+}
+function compactedHTML(c) {
+  return '<div class="compacted"><details><summary>' +
+    esc(L("Earlier messages summarised for the model", "较早的消息已为模型做了摘要")) + '</summary><div class="summary-text">' + md(c.summary.text) +
+    '</div><p class="muted small">' + esc(c.earlier || partOK()
+      ? L("The full messages stay on your home base. The model now gets this summary plus the newer messages.",
+          "完整的消息仍保存在你的家庭基地上。模型现在收到的是这份摘要和较新的消息。")
+      : L("The full messages stay here in your browser. The model now gets this summary plus the newer messages.",
+          "完整的消息仍保存在你的浏览器里。模型现在收到的是这份摘要和较新的消息。")) + "</p></details></div>";
 }
 function logMoreSoon() { clearTimeout(LOG.timer); LOG.timer = LOG.from ? setTimeout(logMore, 20) : 0; }
 function logMore() {
@@ -2570,7 +2912,7 @@ function logMore() {
   $("#msgs").insertAdjacentHTML("afterbegin", logHTML(a, LOG.from));
   LOG.from = a;
   log.scrollTop = atEnd ? log.scrollHeight : log.scrollHeight - below;
-  loadThumbs();
+  loadThumbs(); watchPics();
   logMoreSoon();
 }
 function logAtEnd() { var log = $("#log"); return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
@@ -2582,21 +2924,23 @@ function renderLog(keepScroll) {
     $("#empty").hidden = $("#empty-ev").hidden = true;
     var olog = $("#log"), oat = olog.scrollTop;
     $("#msgs").innerHTML = ocLogHTML(S.cur);
+    renderEarlier();
     olog.scrollTop = keepScroll ? oat : olog.scrollHeight;
     ocLoadImages();
     return;
   }
   var msgs = S.cur ? S.cur.messages : [];
-  $("#empty").hidden = msgs.length > 0 || isEverything(S.cur);
-  $("#empty-ev").hidden = msgs.length > 0 || !isEverything(S.cur);
+  $("#empty").hidden = convCount(S.cur) > 0 || isEverything(S.cur);
+  $("#empty-ev").hidden = convCount(S.cur) > 0 || !isEverything(S.cur);
   var log = $("#log"), at = log.scrollTop, first = Math.max(0, msgs.length - LOG_FIRST);
   // keeping the place: what is above it stays drawn, so the place stays the same
   LOG.from = keepScroll && LOG.conv && S.cur && LOG.conv.id === S.cur.id ? Math.min(LOG.from, first) : first;
   LOG.conv = S.cur;
   $("#msgs").innerHTML = S.cur ? logHTML(LOG.from, msgs.length) : "";
+  at += renderEarlier();
   renderChecks();
   log.scrollTop = keepScroll ? at : log.scrollHeight;
-  loadThumbs();
+  loadThumbs(); watchPics();
   logMoreSoon();
 }
 function fileUrl(task, path) {
@@ -2645,7 +2989,7 @@ function paint(m) {
     if (open) m.thinkOpen = open.open;
     el.outerHTML = msgHTML(m);
     if (atBottom) log.scrollTop = log.scrollHeight;
-    loadThumbs();
+    loadThumbs(); watchPics();
   });
 }
 var SEND_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" ' +
@@ -2672,7 +3016,9 @@ function newConv() {
 function openConv(id) {
   S.cur = S.convs.find(function (c) { return c.id === id; }) || null;
   if (V.read && V.read.conv !== S.cur) voiceStop();
+  EARLIER.why = "";
   closeSide(); renderAll(); resumeAgent(); watchElsewhere(S.cur); picsBack(S.cur);
+  letGo(); fillCur();
   if (checksFor(S.cur).length) checksRefresh(true);
 }
 function deleteConv(id) {
@@ -2680,6 +3026,8 @@ function deleteConv(id) {
   var ask = isEverything(c)
     ? L("Empty Everything? Its requests and answers go; the ones filed in other chats stay there.",
         "清空“总管”？它里面的请求和回答会被删除；已经放进其他对话的仍保留在那里。")
+    : S.home.url ? L('Delete "' + (c ? convLabel(c) : "") + '"? It goes from your home base and your other devices too.',
+                     '删除“' + (c ? convLabel(c) : "") + '”？它也会从你的家庭基地和其他设备上删除。')
     : L('Delete "' + (c ? convLabel(c) : "") + '" from this browser?', '从这个浏览器中删除“' + (c ? convLabel(c) : "") + '”？');
   if (!c || !confirm(ask)) return;
   if (S.busy && S.busy.conv === c) stop();
@@ -2694,12 +3042,16 @@ function boundary(conv) {
   // index of the last message folded into the summary (-1: none)
   return conv.summary ? conv.messages.findIndex(function (m) { return m.id === conv.summary.upTo; }) : -1;
 }
+function summed(conv) {
+  // its summary stands for messages the model isn't sent: here before the kept ones, or on the home base
+  return !!conv.summary && (boundary(conv) >= 0 || !!conv.earlier);
+}
 function systemText(conv) {
   var parts = [];
   if (conv.memory && conv.memory.text) parts.push(conv.memory.text);   // fixed for the whole chat
   if (conv.sched && conv.sched.text) parts.push(conv.sched.text);      // the same
   if (conv.system && conv.system.trim()) parts.push(conv.system.trim());
-  if (conv.summary && boundary(conv) >= 0) {
+  if (summed(conv)) {
     parts.push(L("Summary of the earlier part of this conversation (the older messages were removed to " +
                  "save space):\n",
                  "这段对话较早部分的摘要（为节省空间，较早的消息已被移除）：\n") + conv.summary.text);
@@ -2716,24 +3068,29 @@ function buildMessages(conv, upTo, through) {
   var out = [], sys = systemText(conv);
   if (sys) out.push({role: "system", content: sys});
   var from = boundary(conv) + 1, end = conv.messages.indexOf(upTo || through);
-  var bare = from + picsCut(conv.messages.slice(from, end < 0 ? undefined : upTo ? end : end + 1), PICS_MAX);
+  var bare = from + picsCut(conv.messages.slice(from, end < 0 ? undefined : upTo ? end : end + 1).map(function (m) { return {images: picsData(m)}; }), PICS_MAX);
   for (var i = from; i < conv.messages.length; i++) {
     var m = conv.messages[i];
     if (m === upTo) break;
     if (m.role === "user") {
-      if (m.images && m.images.length && !(modelOf(conv) || {vision: true}).vision) {
+      var pics = picsData(m), pn = picsCount(m);
+      if (pn && !(modelOf(conv) || {vision: true}).vision) {
         // a text-only model: say a picture was there instead of sending it
         out.push({role: "user", content: (m.content || "") + "\n\n" +
-          L("[" + m.images.length + " picture(s) were attached here; this model can't see them]",
-            "[此处附了 " + m.images.length + " 张图片；当前模型无法查看图片]")});
-      } else if (m.images && m.images.length && i < bare) {
+          L("[" + pn + " picture(s) were attached here; this model can't see them]",
+            "[此处附了 " + pn + " 张图片；当前模型无法查看图片]")});
+      } else if (pn && !pics) {
         out.push({role: "user", content: (m.content || "") + "\n\n" +
-          L("[" + m.images.length + " picture(s) were attached here; left out now because the chat has too many to send]",
-            "[此处附了 " + m.images.length + " 张图片；因为对话里的图片太多，这次没有发送]")});
+          L("[" + pn + " picture(s) were attached here; they couldn't be loaded for this message]",
+            "[此处附了 " + pn + " 张图片；这次没能取回]")});
+      } else if (pn && i < bare) {
+        out.push({role: "user", content: (m.content || "") + "\n\n" +
+          L("[" + pn + " picture(s) were attached here; left out now because the chat has too many to send]",
+            "[此处附了 " + pn + " 张图片；因为对话里的图片太多，这次没有发送]")});
         if (upTo) upTo.picsOut = true;
-      } else if (m.images && m.images.length) {
+      } else if (pn) {
         out.push({role: "user", content: [{type: "text", text: m.content || " "}].concat(
-          m.images.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
+          pics.map(function (u) { return {type: "image_url", image_url: {url: u}}; }))});
       } else out.push({role: "user", content: userText(m)});
     } else if (m.content && m.status !== "error") {
       out.push({role: "assistant", content: cleanReply(m.content)});
@@ -2762,8 +3119,11 @@ function fitToWindow(messages, ctx, msg) {
 
 // ---------------------------------------------------------------- compaction (background)
 
+function hasAgent(conv) {
+  return !!(conv.earlier && conv.earlier.agent) || conv.messages.some(function (m) { return m.kind === "agent"; });
+}
 function usesTools(conv) {
-  return toolsOn() || conv.messages.some(function (m) { return m.kind === "agent"; });
+  return toolsOn() || hasAgent(conv);
 }
 // A compaction is marked before the host is asked, so a page that closed or slept in between (a phone,
 // 2026-12-16 05:17) left one with no job, and that chat was never compacted again: 87,000 characters piled up
@@ -2775,7 +3135,11 @@ function compactStuck(conv) {
 }
 function maybeCompact(conv) {
   if (compactStuck(conv)) conv.compacting = null;
-  if (!conv || conv.compacting) return;
+  if (!conv || conv.compacting || isEverything(conv)) return;
+  if (!ctxWhole(conv)) {                               // what it would sum up is on the home base: with it, then
+    if (partOK()) convFill(conv).then(function () { if (ctxWhole(conv)) maybeCompact(conv); }, function () {});
+    return;
+  }
   var start = boundary(conv) + 1;
   var rest = conv.messages.slice(start).filter(function (m) {
     return m.status !== "error" && (m.role === "user" || m.content);
@@ -2832,7 +3196,7 @@ async function checkCompaction(conv, wait) {
     if (rr.ok) {
       var res = await rr.json();
       var text = ((((res.choices || [])[0] || {}).message || {}).content || "").trim();
-      if (text.length > 40 && conv.messages.some(function (m) { return m.id === c.upTo; })) {
+      if (text.length > 40 && (conv.earlier || conv.messages.some(function (m) { return m.id === c.upTo; }))) {
         conv.summary = {text: text, upTo: c.upTo, at: Date.now()};
         await memRefresh(conv);
       }
@@ -2944,7 +3308,7 @@ function sleepOr(ms, signal) {
 // still matches; local-ai-assist.py NO_TOOLS_NOTE sends the same words.
 var NO_TOOLS_NOTE = "\n\n[This reply runs without tools: you can't open or change files (such as the logs and notes this chat keeps), run code, look anything up or change schedules. If the request needs any of that, begin your reply with \"Not done: this needs Tools turned on.\" and never say or suggest you did it.]";
 function noToolsNote(conv, messages) {
-  if (!conv.messages.some(function (m) { return m.kind === "agent"; })) return messages;
+  if (!hasAgent(conv)) return messages;
   var last = messages[messages.length - 1];
   if (!last || last.role !== "user") return messages;
   if (typeof last.content === "string") last.content += NO_TOOLS_NOTE;
@@ -2956,7 +3320,12 @@ async function runReply(conv, msg) {
   var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
   conv.model = model.id; msg.model = model.id;
+  msg.status = "waiting"; msg.started = Date.now();
+  S.busy = {conv: conv, msg: msg, ctrl: new AbortController()};
+  if (conv === S.cur) setBusyUI();
   await freshSummary(conv);
+  await ctxReady(conv, msg);
+  if (S.busy && S.busy.msg === msg && S.busy.ctrl.signal.aborted) return endReply(conv, msg, "stopped");
   var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
                              max_tokens: model.maxOut || 16384,
                              messages: noToolsNote(conv, fitToWindow(buildMessages(conv, msg), model.context || 131072, msg))});
@@ -3071,7 +3440,7 @@ function agentTask(conv, msg, files) {
   var transcript = lines.join("\n\n");
   if (transcript.length > TOOLS_TRANSCRIPT_CHARS) transcript = "…" + transcript.slice(-TOOLS_TRANSCRIPT_CHARS);
   var t = "";
-  if (conv.summary && boundary(conv) >= 0 && boundary(conv) < idx - 1) {
+  if (summed(conv) && boundary(conv) < idx - 1) {
     t += L("Summary of the earlier part of the conversation:\n", "对话较早部分的摘要：\n") + conv.summary.text + "\n\n";
   }
   if (transcript) t += L("The conversation so far, for context only. Don't continue this transcript, copy its " +
@@ -3120,7 +3489,12 @@ async function quietCarry(conv, first) {
 async function runAgent(conv, msg) {
   var model = modelOf(conv) || S.byId[defaultModel()];
   if (!model) return endReply(conv, msg, "error", L("Your key may not use any model on this host.", "你的密钥无法使用这台主机上的任何模型。"));
+  // busy from here on, so Stop works and nothing else is sent while the chat is brought from the home base
+  var pre = S.busy = {conv: conv, msg: msg, ctrl: new AbortController(), agent: true, posting: true};
+  if (conv === S.cur) setBusyUI();
   await freshSummary(conv);
+  await ctxReady(conv, msg);
+  if (pre.stopped) return;
   conv.model = model.id; msg.model = model.id; msg.kind = "agent";
   msg.status = "waiting"; msg.started = Date.now(); msg.agent = {id: "", recent: [], files: [], tools: []};
   var idx = conv.messages.indexOf(msg), user = conv.messages[idx - 1], prev = null;
@@ -3128,7 +3502,8 @@ async function runAgent(conv, msg) {
     var p = conv.messages[i];
     if (p.kind === "agent" && p.agent && p.agent.id && p.status === "done") { prev = p; break; }
   }
-  var files = (user.images || []).map(function (u, k) {
+  if (picsCount(user) && !picsData(user)) return endReply(conv, msg, "error", L("Your pictures couldn't be loaded from your home base. Press Retry.", "没能从家庭基地取回你的图片。请点“重试”。"));
+  var files = (picsData(user) || []).map(function (u, k) {
     return {path: "attachments/picture-" + idx + "-" + (k + 1) + ".jpg", content: u.split(",")[1], encoding: "base64"};
   });
   var mh = await memHistFiles(conv);        // older lines of its memory notes, where the agent looks: its folder
@@ -3143,6 +3518,7 @@ async function runAgent(conv, msg) {
   // The POST is not aborted by Stop: a task the host already made would run on with nobody to
   // cancel it. Stop ends the reply at once (b.stopped) and the task is cancelled once the host
   // names it (review Q27).
+  if (pre.stopped) return;
   var ctrl = new AbortController();
   var b = S.busy = {conv: conv, msg: msg, ctrl: ctrl, agent: true, posting: true};
   if (conv === S.cur) setBusyUI();
@@ -3263,7 +3639,7 @@ function send() {
   var conv = S.cur || newConv();
   conv.model = $("#model").value || conv.model || defaultModel();
   memRenew(conv, text);
-  if (!conv.messages.length && memoryOn()) {
+  if (!convCount(conv) && memoryOn()) {
     conv.memory = memSnapshot(text);
     if (!S.mem.ok) toast(S.mem.error || L("Memory isn't available right now; this chat starts without it.",
                                           "现在用不了记忆，这个对话不带记忆开始。"));
@@ -3931,7 +4307,7 @@ function fillDefaultModel() {
 // The default for new chats changed: an empty chat that is still on the old default follows it
 // (one whose model was picked by hand keeps that).
 function defaultChanged() {
-  if (S.cur && !S.cur.messages.length && S.pickedFor !== S.cur.id && !isEverything(S.cur)) S.cur.model = defaultModel();
+  if (S.cur && !convCount(S.cur) && S.pickedFor !== S.cur.id && !isEverything(S.cur)) S.cur.model = defaultModel();
   renderModels();
 }
 $("#default-model").addEventListener("change", function () {
@@ -3956,7 +4332,7 @@ async function prefsLoad() {
   } catch (e) {}
 }
 function newChatClick() {
-  if (S.cur && !isOC(S.cur) && !S.cur.messages.length) { closeSide(); return $("#input").focus(); }
+  if (S.cur && !isOC(S.cur) && !convCount(S.cur)) { closeSide(); return $("#input").focus(); }
   newConv(); closeSide(); renderAll(); $("#input").focus();
 }
 $("#new-chat").addEventListener("click", newChatClick);
@@ -4482,6 +4858,11 @@ function takeHomeCopy(fresh) {
   // the home base's copy of a chat it changed, unless this browser's is newer
   var cur = S.convs.find(function (c) { return c.id === fresh.id; });
   if (cur && ((cur.updated || 0) > (fresh.updated || 0) || (S.busy && S.busy.conv === cur))) return;
+  if (cur && cur === S.cur && cur.messages.length && fresh.earlier) {
+    // "Show Earlier Messages" brought more than this copy has: it stays in front of it
+    var at = cur.messages.findIndex(function (m) { return m.id === fresh.earlier.last; });
+    if (at >= 0) { fresh.messages = cur.messages.slice(0, at + 1).concat(fresh.messages); if (cur.earlier) fresh.earlier = cur.earlier; else delete fresh.earlier; }
+  }
   replaceConv(cur, fresh);
   S.home.pushed[fresh.id] = fresh.updated || 0;
   saveLocal(); renderList();
@@ -4503,6 +4884,7 @@ async function everythingSend(text) {
     var ask = {message: text};
     // the Tools button, as in any other chat (owner, 2026-12-23); a key without Tools leaves it to the home base
     if (S.agent.agent) ask.tools = toolsOn();
+    if (partOK()) ask.since = Date.now() - KEEP_MS;    // the answer comes with the last days of Everything only
     var r = await hbFetch("POST", "/api/everything/asks", ask);
     if (r.data && r.data.conv) takeHomeCopy(r.data.conv);
     deskWatch();
@@ -4519,7 +4901,11 @@ async function deskPoll() {
   if (!c || !homeOn() || !S.key) return;
   if (document.visibilityState === "visible") {
     try {
-      var fresh = await homeGetChat(EVERYTHING);
+      var fresh = null;
+      if (partOK()) {                                  // the list says cheaply whether it changed
+        var row = ((await hbFetch("GET", "/api/chats")).data.chats || []).find(isEverything);
+        if (row && (row.updated || 0) > (c.updated || 0)) fresh = await homeGetNew(EVERYTHING);
+      } else fresh = await homeGetChat(EVERYTHING);
       if (fresh && (fresh.updated || 0) > (c.updated || 0)) {
         var was = {};
         c.messages.forEach(function (m) { if (m.status === "working") was[m.id] = true; });
@@ -6271,7 +6657,7 @@ function schedChatOK() {
 }
 function chatChoices(cur) {
   // where a schedule's results go: a new chat each run, or one of this person's chats (pinned first)
-  var list = S.convs.filter(function (c) { return c.messages.length; }).sort(function (a, b) {
+  var list = S.convs.filter(convCount).sort(function (a, b) {
     return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || convTime(b) - convTime(a);
   }).slice(0, 40);
   var opts = list.map(function (c) { return {id: c.id, title: (c.pinned ? "📌 " : "") + convTitle(c)}; });
@@ -6655,7 +7041,11 @@ $("#mem-on").addEventListener("change", function () { S.settings.memory = this.c
 $("#home-connect").addEventListener("click", async function () {
   if (S.home.url) {
     // back to this browser; take a copy of the home base's memory along
-    if (!confirm(L("Stop using this home base on this device? Your chats stay in this browser, and a copy of your " +
+    if (!confirm(S.convs.some(function (c) { return c.earlier || c.stub; }) || partOK()
+      ? L("Stop using this home base on this device? This browser has only the last two days of your chats; the rest stays on the home base " +
+          "and shows here again if you reconnect. A copy of your memory is kept here.",
+          "要在这台设备上停用这个家庭基地吗？这个浏览器里只有最近两天的对话；其余的留在家庭基地上，重新连接后会再显示。记忆会在这里留一份。")
+      : L("Stop using this home base on this device? Your chats stay in this browser, and a copy of your " +
         "memory is kept here. Nothing on the home base is deleted.",
         "要在这台设备上停用这个家庭基地吗？对话仍保存在这个浏览器里，记忆也会在这里留一份。家庭基地上的内容不会被删除。"))) return;
     if (S.mem.ok) { try { memSaveLocal(); } catch (e) {} }
@@ -6864,7 +7254,7 @@ function pageSafe() {
 }
 async function pageReload() {
   var c = S.cur, text = $("#input").value || "";
-  var h = c && S.convs.indexOf(c) >= 0 && !isOC(c) && (c.messages || []).length && /^[A-Za-z0-9_-]{8,64}$/.test(c.id)
+  var h = c && S.convs.indexOf(c) >= 0 && !isOC(c) && convCount(c) && /^[A-Za-z0-9_-]{8,64}$/.test(c.id)
     ? "#chat=" + c.id : "";
   try {
     if (text.trim()) sessionStorage.setItem("mtplx.chat.draft", JSON.stringify({text: text}));

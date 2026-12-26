@@ -276,7 +276,7 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   flex: 1; overflow-y: auto; min-height: 0; overscroll-behavior: contain;
   padding: calc(var(--head-h, 52px) + 0.9rem) 1rem calc(var(--comp-h, 76px) + 0.75rem);
 }
-#msgs, .empty { max-width: 46rem; margin: 0 auto; }
+#msgs, #earlier, .empty { max-width: 46rem; margin: 0 auto; }
 .empty { padding: 12vh 0.5rem 0; text-align: center; }
 .empty h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 0.5rem; }
 .empty p { max-width: 32rem; margin: 0 auto; font-size: 0.94rem; }
@@ -290,6 +290,11 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 .msg.user .bubble :not(pre) > code { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .msg.user .imgs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
 .msg.user .imgs img { max-width: 10rem; max-height: 10rem; border-radius: 14px; object-fit: cover; }
+.pics-home i { width: 10rem; height: 7.5rem; border-radius: 14px; background: rgba(255, 255, 255, 0.2); }
+#earlier { padding: 0.2rem 0 1rem; text-align: center; }
+#earlier .waiting { justify-content: center; }
+#earlier p { margin: 0 0 0.3rem; }
+#earlier .compacted { margin: 0.8rem 0 0; text-align: left; }
 .msg.asst { font-size: 1rem; line-height: 1.55; }
 .md > * + * { margin-top: 0.7rem; }
 .md h3, .md h4, .md h5, .md h6 { font-size: 1rem; margin-top: 1rem; }
