@@ -5745,6 +5745,9 @@ function renderBrowser() {
                           (b.page ? L(" (", "（") + b.page + L(")", "）") : "") + L(".", "。") : "") +
              (b.taken ? L(" You have taken it over: the agent waits.", " 你已接管：智能体在等待。") : "")
     : L("On, but not in Tools yet: Add to Tools.", "已开启，但还没有加入工具：请点“添加到工具”。");
+  // someone the home base is shared with: their browser runs in their own account on that computer
+  if (b.on && b.away) st.textContent += L(" It isn't running now: log in to your account on the home base computer once, and stay logged in.",
+                                          " 它现在没有运行：请在家庭基地那台电脑上登录一次你的账户，并保持登录。");
   $("#browser-connect").textContent = conn ? L("Reconnect to Tools (new key)", "重新连接到工具（新密钥）") : L("Add to Tools", "添加到工具");
   if (document.activeElement !== $("#browser-sites")) $("#browser-sites").value = (b.sites || []).join("\n");
   var sel = $("#browser-open-site"), cur = sel.value;
