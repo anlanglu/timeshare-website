@@ -6455,6 +6455,28 @@ setInterval(function () {
   if (S.key && S.me && S.me.approver && document.visibilityState === "visible") krLoad();
 }, 60000);
 
+// A schedule opens to show all of what it does (owner, 2026-12-26, on a phone: "how come i cant click in to see what each
+// schedule does?"): closed, each line of it is cut to the row's width. Which are open survives the list being redrawn.
+var OPEN_SCHEDS = {};
+function schedDetails(s) {
+  var line = function (name, text) { return '<div class="sched-fact"><span>' + esc(name) + "</span><span>" + esc(text) + "</span></div>"; };
+  var last = !s.last_status ? L("Not yet", "还没有运行过")
+    : cap(s.last_status === "quiet" ? L("nothing to report", "无事可报") : statWord(s.last_status)) + (s.last_run ? L(", ", "，") + checkWhen(s.last_run) : "");
+  return '<div class="sched-full">' +
+    line(L("Runs", "运行时间"), cap(whenText(s.when))) +
+    (s.next ? line(L("Next", "下次"), fmtNext(s.next)) : "") +
+    line(L("Last run", "上次运行"), last) +
+    (s.quiet && s.last_check && s.last_check.note ? line(L("Found", "结果"), s.last_check.note) : "") +
+    line(L("Tools", "工具"), s.tools ? L("On", "开启") : L("Off", "关闭")) +
+    '<div class="sched-does">' + esc(L("What it does", "它做什么")) + '</div><div class="sched-task">' + esc(String(s.task || "").trim()) + "</div></div>";
+}
+function toggleSched(row) {
+  var id = row.dataset.sid, open = !OPEN_SCHEDS[id];
+  if (open) OPEN_SCHEDS[id] = true; else delete OPEN_SCHEDS[id];
+  row.classList.toggle("open", open);
+  row.querySelector(".sched-main").setAttribute("aria-expanded", String(open));
+}
+
 async function renderSchedules() {
   var list = $("#sched-list");
   try {
@@ -6477,13 +6499,15 @@ async function renderSchedules() {
       var eff = !effortHomeOK() || !on || !on.efforts || !on.efforts.length ? "" : '<label class="sched-to"><span>' + esc(L("Effort", "思考强度")) + "</span>" +
         '<select data-act="sched-effort" aria-label="' + esc(L("How hard “" + s.name + "” thinks", "“" + s.name + "”的思考强度")) + '">' +
         schedEffortChoices(on, s.effort || "", s.chat, s.model) + "</select></label>";
-      return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
+      return '<div class="conn sched-row' + (OPEN_SCHEDS[s.id] ? " open" : "") + '" data-sid="' + esc(s.id) + '">' +
+        '<div class="conn-main sched-main" role="button" tabindex="0" aria-expanded="' + !!OPEN_SCHEDS[s.id] + '"><b>' + esc(s.name) + "</b>" +
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span>" +
         (s.task ? '<span class="note-snip sched-task-snip">' + esc(String(s.task).slice(0, 160)) + (String(s.task).length > 160 ? "…" : "") + "</span>" : "") +
         (s.quiet && s.last_check && s.last_check.note ? '<span class="note-snip">' + esc(L("Last check: ", "上次检查：") + s.last_check.note) + "</span>" : "") +
         "</div>" +
         '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run Now", "立即运行")) + "</button>" +
         '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button>" +
+        schedDetails(s) +
         (to || mdl || eff ? '<div class="sched-picks">' + to + mdl + eff + "</div>" : "") +
         (quietOK() ? '<label class="check toggle sched-quiet-row"><input type="checkbox" data-act="sched-quiet"' + (s.quiet ? " checked" : "") +
                      ' aria-label="' + esc(L("Only post results of “" + s.name + "” when it finds something", "“" + s.name + "”只在有发现时发出来")) + '"><span>' +
@@ -7164,8 +7188,15 @@ $("#home-connect").addEventListener("click", async function () {
   }
   renderMemory();
 });
+$("#sched-list").addEventListener("keydown", function (ev) {
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList.contains("sched-main")) { ev.preventDefault(); toggleSched(ev.target.closest("[data-sid]")); }
+});
 $("#sched-list").addEventListener("click", async function (ev) {
   var t = ev.target, row = t.closest("[data-sid]");
+  if (row && t.closest(".sched-main")) {
+    if (String(window.getSelection() || "")) return;         // picking out its words, not opening it
+    return toggleSched(row);
+  }
   if (!row || (t.dataset.act !== "sched-run" && t.dataset.act !== "sched-del")) return;   // not the picker
   var sid = encodeURIComponent(row.dataset.sid);
   try {

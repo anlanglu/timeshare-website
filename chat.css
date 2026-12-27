@@ -748,6 +748,19 @@ body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !i
   margin: 0.35rem 0; max-height: 8rem; overflow-y: auto; font-size: 0.85rem; }
 .sched-ask .btns { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
 .sched-task-snip { display: block; }
+/* a schedule opens to show all of what it does */
+.sched-main { cursor: pointer; border-radius: 6px; }
+.sched-main:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.sched-main > b::after { content: ""; display: inline-block; width: 10px; height: 6px; margin-left: 0.4rem; vertical-align: 0.12em;
+  background: var(--chevron-down) no-repeat center / 9px 6px; transition: transform 0.2s var(--ease); }
+.sched-row.open .sched-main > b::after { transform: rotate(180deg); }
+.sched-row.open .note-snip, .sched-row:not(.open) .sched-full { display: none; }
+.sched-full { flex: 1 0 100%; font-size: 0.88rem; color: var(--text2); }
+.sched-fact { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.6rem; padding: 0.12rem 0; overflow-wrap: anywhere; }
+.sched-fact > span:first-child, .sched-does { color: var(--muted); }
+.sched-does { margin-top: 0.45rem; }
+.sched-task { margin-top: 0.15rem; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+@media (prefers-reduced-motion: reduce) { .sched-main > b::after { transition: none; } }
 .sched-ask .btns .btn { width: auto; flex: none; margin: 0; min-width: 5.5rem; }
 
 /* ---- phones: the chat list is its own screen; a chat slides in over it ---- */

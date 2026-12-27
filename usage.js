@@ -176,6 +176,20 @@ document.addEventListener("scroll", hideTip, true);
 // Column chart as plain HTML: items = [{label, value, tip:[title, body], peak}]
 // An item with parts = [{value, color}, ...] (bottom to top) draws a stacked column.
 // opts.max fixes the top (the memory chart's is the Mac's RAM); a value above it fills the column.
+// One column's slices, top first, as <i>s. Neighbours have a 2px gap, but none inside the rounded top (4px): a thin
+// slice there took the whole curve, and the slice under the gap began below it with square corners (owner, 2026-12-26:
+// "some bars are rounded edge on the top, some are squared"). A slice too thin to see leaves no gap behind either; it is
+// still in the column's bubble and the table. h: the column's height in px on a phone, the smaller of the two (--cols-h).
+function stackHtml(parts, h) {
+  var on = parts.filter(function (p) { return p.value > 0; }), sum = on.reduce(function (n, p) { return n + p.value; }, 0);
+  var px = function (p) { return p.value / sum * h; }, seen = on.filter(function (p) { return px(p) >= 0.75; });
+  if (!seen.length) seen = on.slice(-1);
+  var from = 0;
+  return seen.reverse().map(function (p) {
+    from += px(p);
+    return '<i' + (from < 4 ? ' class="cap"' : "") + ' style="flex:' + p.value + ' 1 0;background:' + p.color + '"></i>';
+  }).join("");
+}
 function columns(items, opts) {
   var max = opts.max || niceMax(Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1])));
   var ticks = [0, max / 2, max];
@@ -191,9 +205,7 @@ function columns(items, opts) {
     var h = Math.min(100, it.value / max * 100);
     var bar = it.parts
       ? '<div class="stack" style="height:' + h + '%">' +
-          it.parts.filter(function (p) { return p.value > 0; }).reverse().map(function (p) {
-            return '<i style="flex:' + p.value + ' 1 0;background:' + p.color + '"></i>';
-          }).join("") + '</div>'
+          stackHtml(it.parts, h / 100 * 150) + '</div>'
       : '<div class="bar" style="height:' + h + '%"></div>';
     html += '<div class="col' + (opts.dim && it.dim ? " dim" : "") + '" data-tip="' + esc(it.tip[0] + "|" + it.tip[1]) + '">' +
             bar +
