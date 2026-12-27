@@ -147,21 +147,25 @@ function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; retu
 var HOST = "https://mtplx-host.taild96075.ts.net";
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
-var PREFERRED = ["local-ai-qwen4-35b-a3b-8bit", "local-ai-qwen4-35b-a3b-openuncensored-8bit"];   // qwen48 is the default (2026-12-14)
-// The 6-bit Qwen4 packs were retired 2026-12-14: a chat or setting that still names one carries on
-// with its 8-bit successor (same base model and access class), as the host does. Inkling and the two
-// Gemmas (retired 2026-12-22) carry on with the default model of their class.
-// Every id began with "mtplx-" until the rename (2026-12-22), so the retired ones are known only by
-// their old names, and a chat or setting saved before it names a current model the old way.
-var SUCCESSOR = {"mtplx-qwen4-35b-a3b": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-qwen4-35b-a3b-openuncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit",
-                 "mtplx-inkling-2-mini-optimized-quality": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-gemma-4-31b": "local-ai-qwen4-35b-a3b-8bit",
-                 "mtplx-gemma-4-26b-a4b-uncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit"};
+var PREFERRED = ["local-ai-mistral-5-nano-95b-a7b-openuncensored", "local-ai-qwen4-35b-a3b-openuncensored-8bit",
+                 "local-ai-muse-glimmer-1.5-30b-openuncensored"];   // mistral5u is the default (2026-12-26)
+// Retired models: a chat or setting that still names one carries on with its successor, as the host
+// does (RETIRED_TO in the router). The plain Qwen4 8-bit (the default until then) and Meta's own Muse
+// Glimmer were retired 2026-12-26, Inkling and the two Gemmas 2026-12-22, the 6-bit Qwen4s 2026-12-14.
+// Every id began with "mtplx-" until the rename (2026-12-22), so a chat or setting saved before it
+// names a model the old way: successorOf looks up either form.
+var SUCCESSOR = {"qwen4-35b-a3b-8bit": "local-ai-mistral-5-nano-95b-a7b-openuncensored",
+                 "muse-glimmer-1.5-30b": "local-ai-muse-glimmer-1.5-30b-openuncensored",
+                 "qwen4-35b-a3b": "local-ai-mistral-5-nano-95b-a7b-openuncensored",
+                 "qwen4-35b-a3b-openuncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit",
+                 "inkling-2-mini-optimized-quality": "local-ai-mistral-5-nano-95b-a7b-openuncensored",
+                 "gemma-4-31b": "local-ai-mistral-5-nano-95b-a7b-openuncensored",
+                 "gemma-4-26b-a4b-uncensored": "local-ai-qwen4-35b-a3b-openuncensored-8bit"};
 function successorOf(id) {
   if (typeof id !== "string") return undefined;
-  if (Object.prototype.hasOwnProperty.call(SUCCESSOR, id)) return SUCCESSOR[id];
-  return id.indexOf("mtplx-") === 0 ? "local-ai-" + id.slice(6) : undefined;
+  var old = id.indexOf("mtplx-") === 0, name = old ? id.slice(6) : id.indexOf("local-ai-") === 0 ? id.slice(9) : "";
+  if (Object.prototype.hasOwnProperty.call(SUCCESSOR, name)) return SUCCESSOR[name];
+  return old ? "local-ai-" + name : undefined;
 }
 var KEY_NAME = "mtplx.chat.key", SETTINGS_NAME = "mtplx.chat.settings";
 // The router's queue notice; older replies may contain it, so it is also removed from history.
@@ -2447,8 +2451,8 @@ async function pollStatus() {
 function defaultModel() {
   // the model new chats start with: the default chosen in Settings (kept on the home base when there
   // is one, see prefsLoad; a retired one: its successor), else the first preferred one the key may
-  // use: qwen48 since 2026-12-14 (owner: "make qwen48 default"; it used to be whichever model was
-  // loaded), else a loaded one; the fast lane is the default only when it is the only model.
+  // use: mistral5u since 2026-12-26 (owner: "i want everyone to start using mistral"; qwen48 until
+  // then), else a loaded one; the fast lane is the default only when it is the only model.
   // Each chat keeps its own model after that (owner, 2026-12-14: "let each channel select their
   // preferred model"): the picker at the top changes that chat only.
   var chosen = S.settings.model && (S.byId[S.settings.model] ? S.settings.model : successorOf(S.settings.model));

@@ -85,14 +85,10 @@ var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1
 // A model keeps the same color everywhere. Order = fixed palette slot order.
 // Model display names stay English in both languages.
 var MODELS = {
+  "local-ai-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", port: 8019 },
   "local-ai-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
-  "local-ai-qwen48":    { name: "Qwen4 35B-A3B 8-bit", color: "var(--m-qwen48)", port: 8014 },
-  // 3D's violet and Studio's blue, in stripes (app.css); `line` is the solid colour for strokes such
-  // as gauges
-  "local-ai-glimmer":   { name: "Muse Glimmer 1.5 30B", color: "var(--m-glimmer)", line: "var(--m-3d)", port: 8017 },
-  "local-ai-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 },
-  // qwen48's orange in stripes (app.css)
-  "local-ai-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", line: "var(--m-qwen48)", port: 8019 }
+  // Studio's blue, in stripes (app.css); `line` is the solid colour for strokes such as gauges
+  "local-ai-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 }
 };
 // Models removed from the host are left out of stats.json altogether (owner, 2026-12-22), and so is
 // the image service retired on 2026-12-19; their log lines stay on the host.
@@ -106,7 +102,7 @@ var MEDIA = {
 };
 // Chat models in a fixed order (not by requests): stacked bars then always put
 // the same, tested colour pairs side by side (see app.css).
-var CHAT_ORDER = ["local-ai-qwen48", "local-ai-qwen4ou8", "local-ai-glimmer", "local-ai-mistral5u", "local-ai-glimmerou"];
+var CHAT_ORDER = ["local-ai-mistral5u", "local-ai-qwen4ou8", "local-ai-glimmerou"];
 var modelInfo = function (key) {
   if (MEDIA[key]) return { name: L(MEDIA[key].en, MEDIA[key].zh), color: MEDIA[key].color, port: null, media: true };
   return MODELS[key] || { name: L("Other", "其他"), color: "var(--other)", port: null };

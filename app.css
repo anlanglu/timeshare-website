@@ -11,25 +11,17 @@
    below, following the device's setting. The page is the grouped background and cards sit on it;
    chat.css re-sets a few of these for the chat's own layout.
    Charts: the dataviz reference palette's eight hues, in its tested order, assigned to models in
-   the order the Usage tab stacks them (qwen48, qwen4ou8, then the striped models, video, 3D,
-   ComfyUI, Studio; qwen4ou's blue went to Studio when the 6-bit packs were retired, 2026-12-14). Each mode uses its own steps of the same hues, so a model keeps its colour; both
+   the order the Usage tab stacks them (mistral5u, qwen4ou8, glimmerou, video, 3D, ComfyUI,
+   Studio). Each mode uses its own steps of the same hues, so a model keeps its colour; both
    passed validate_palette.js on the card colour (dark on #1c1c1e, light on #ffffff, 2026-12-12).
    In light mode aqua, yellow and pink are under 3:1 on white, so every chart that uses them keeps
    a legend with names or a table view. Keep the order if you swap a colour.
-   qwen48, the 8-bit build of qwen4, was qwen4's orange in stripes while both ran (2026-12-13);
-   since qwen4 was retired (2026-12-14) it has the solid orange.
-   Models beyond those get no new hue: a media job's hue in diagonal stripes, always named in a
-   legend or table. Since Inkling and both Gemma 4 models were retired (2026-12-22; their yellow,
-   violet stripes and blue stripes freed) the chat models stack qwen48 (orange), qwen4ou8 (aqua),
-   glimmer (3D's violet, 135° stripes), mistral5u (qwen48's orange, Mistral's own colour, 45°
-   stripes), glimmerou (Studio's blue, 45° stripes), then the media jobs. The two Glimmers were
-   ComfyUI's coral and the image pink until then: next to qwen48's orange and the image service's
-   pink that no longer passed, so they took the Gemmas' slots (each kept its stripe direction).
-   Validated in that order, both modes: worst adjacent CVD 9.2, normal vision 22.5. Gauges use the
-   solid hue (orange for mistral5u, like qwen48's; one model runs at a time anyway).
-   Retired models and the retired image service are left out of the Usage tab (2026-12-22), so
-   glimmerou's blue sits next to Video's green: validated again (dark CVD 9.4 / normal 22.5, light
-   9.2 / 27.6). The image pink stays for the Media tab's demo people. */
+   mistral5u has the orange, Mistral's own colour: solid since qwen48 was retired (2026-12-26),
+   striped beside it until then. Models beyond the hues get no new one: a media job's hue in
+   diagonal stripes, always named in a legend or table: glimmerou is Studio's blue at 45°, and its
+   gauge uses the solid hue. Validated in this order on 2026-12-26: dark, worst adjacent CVD 9.4 and
+   normal vision 20.9; light 9.2 and 24.0. Retired models are left out of the Usage tab.
+   The image pink stays for the Media tab's demo people. */
 :root {
   color-scheme: dark;
   --bg: #000000;                       /* page */
@@ -57,10 +49,8 @@
   --host-other: rgba(142, 142, 147, 0.32);   /* host charts: macOS and everything not a model or job */
   --fast: #22b8cf;                     /* a fast-lane model, if one is ever set again */
   --m-qwen4ou: #3987e5; --m-qwen4: #d95926; --m-qwen4ou8: #199e70;
-  --m-qwen48: var(--m-qwen4);          /* qwen4's orange, which it took over on 2026-12-14 */
-  --m-glimmer: repeating-linear-gradient(135deg, var(--m-3d) 0 3px, transparent 3px 5px);   /* 3D's violet in stripes (gemma4's until 2026-12-22) */
+  --m-mistral5u: var(--m-qwen4);       /* the orange slot: qwen4's, then qwen48's until 2026-12-26 */
   --m-glimmerou: repeating-linear-gradient(45deg, var(--m-studio) 0 3px, transparent 3px 5px);   /* Studio's blue in stripes (gemma4u's until 2026-12-22) */
-  --m-mistral5u: repeating-linear-gradient(45deg, var(--m-qwen4) 0 3px, transparent 3px 5px);   /* qwen48's orange in stripes */
   --m-image: #d55181; --m-video: #0ca30c; --m-3d: #9085e9; --m-comfy: #e66767; --m-studio: #3987e5;   /* the blue slot, freed when qwen4ou retired; validated 2026-12-14 (dataviz, adjacent after ComfyUI) */
   --wait-1: #3987e5; --wait-2: #86b6ef; --wait-3: #cde2fb;   /* a sequential ramp: started at once → waited longest */
   --dur-waited: #e6ebf5;
@@ -400,8 +390,8 @@ code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; overflo
 .pm-edge text, .pm-tie-t { font-size: 12.5px; fill: var(--text2); paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
 .pm-edge.key path, .pm-sample.key { stroke: var(--accent); }
 .pm-edge.code path, .pm-sample.code { stroke: var(--m-3d); stroke-dasharray: 7 5; }
-.pm-edge.token path, .pm-sample.token { stroke: var(--m-qwen48); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 2.8; }
-.pm-ah.key path { fill: var(--accent); } .pm-ah.code path { fill: var(--m-3d); } .pm-ah.token path { fill: var(--m-qwen48); }
+.pm-edge.token path, .pm-sample.token { stroke: var(--m-qwen4); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 2.8; }
+.pm-ah.key path { fill: var(--accent); } .pm-ah.code path { fill: var(--m-3d); } .pm-ah.token path { fill: var(--m-qwen4); }
 .pm-edge.inner path, .pm-sample.inner { stroke: var(--pm-grey); stroke-width: 1.8; }
 .pm-ah.inner path { fill: var(--pm-grey); }
 .pm-edge.inner text { font-size: 12px; fill: var(--muted); }

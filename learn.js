@@ -36,10 +36,8 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 // prose, one request at a time, MTP as configured (decode_prose / decode_after_30k in
 // the benchmark results). Long agent sessions write slower.
 var MODELS = [
-  { k: "qwen48",    name: "Qwen4 35B-A3B 8-bit",                base: 69, kib: 48, ctx: 458752, color: "var(--m-qwen48)",   pre: [5698, 3268], dec: 138 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
-  { k: "glimmer",   name: "Muse Glimmer 1.5 30B",               base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmer)", pre: [770, 603], dec: 26 },
   { k: "mistral5u", name: "Mistral 5 Nano 95B-A7B OpenUncensored", base: 66.5, kib: 12, ctx: 458752, color: "var(--m-mistral5u)", pre: [3117, 1910], dec: 98 },
+  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
   { k: "glimmerou", name: "Muse Glimmer 1.5 30B OpenUncensored", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
@@ -108,9 +106,9 @@ var PARTS = {
            "所有聊天请求都经过它，每个媒体任务也要先向它申请内存。它用保存的指纹核对你的密钥（从不保存密钥本身），估算所需内存，维持排队秩序，并启动或停掉模型来腾出空间。100 GB 预算归它管：媒体工具每个任务开始前都向它申请内存，任务服务器里的智能体也和其他人一样通过它调用模型。它把回答实时传回，每个请求记一行日志，不含消息内容。"],
     where: ["The host: one always-running program.", "主机上一个一直在运行的程序。"],
     see: ["Live tab: queue and memory. Usage tab: waiting times.", "“实时状态”页：队列和内存。“用量统计”页：等待时间。"] },
-  models: { label: ["Chat Models", "聊天模型"], sub: ["5 models, 66.5–69 GB", "5 个模型，66.5–69 GB"],
-    text: ["Each model takes 66.5–69 GB, so the 100 GB budget holds one at a time: a model is started when a request needs it and stopped after 2 idle hours, or as soon as another model needs the memory.",
-           "每个模型占 66.5–69 GB，100 GB 预算一次只装得下一个：有请求需要时才启动，闲置 2 小时后停掉；如果别的模型要用内存，会立刻停掉。"],
+  models: { label: ["Chat Models", "聊天模型"], sub: ["3 models, 66.5–68 GB", "3 个模型，66.5–68 GB"],
+    text: ["Each model takes 66.5–68 GB, so the 100 GB budget holds one at a time: a model is started when a request needs it and stopped after 2 idle hours, or as soon as another model needs the memory.",
+           "每个模型占 66.5–68 GB，100 GB 预算一次只装得下一个：有请求需要时才启动，闲置 2 小时后停掉；如果别的模型要用内存，会立刻停掉。"],
     where: ["The host: each model is its own server holding its weights in memory.", "在主机上：每个模型都是一个独立的服务，权重放在内存里。"],
     see: ["Live tab: Models table. Usage tab: Models.", "“实时状态”页：模型表格。“用量统计”页：模型。"] },
   media: { label: ["Media Tools", "媒体工具"], sub: ["ComfyUI (pictures), video, 3D, Studio", "ComfyUI（图片）、视频、3D、Studio"],
@@ -274,7 +272,7 @@ var STEPS = [
   { stage: 1, t: ["The Key Is Checked", "检查密钥"], p: ["The router looks at your key. A wrong or removed key gets an immediate error (HTTP 401); a key that may not use that model gets a 403. Some models and the image, video, 3D, ComfyUI and Studio tools are restricted to certain keys.", "路由器检查你的密钥。密钥错误或已被删除，会立即返回错误（HTTP 401）；密钥没有使用该模型的权限，会返回 403。有些模型以及图像、视频、3D、ComfyUI 和 Studio 工具只对特定的密钥开放。"] },
   { stage: 2, t: ["The Router Sizes the Request", "路由器估算请求大小"], p: ["It estimates the tokens (about one per 2.8 characters, on the high side) and adds room for the answer. Memory needed ≈ the model’s weights, if it isn't loaded yet, plus “conversation memory” (KV cache) that grows with every token.", "它估算 token 数（大约每 2.8 个字符一个，故意偏多），再为回答留出空间。所需内存 ≈ 模型权重（如果还没加载）加上随 token 增长的“对话记忆”（KV 缓存）。"] },
   { stage: 3, t: ["You Wait Your Turn", "排队等待"], p: ["Requests are served strictly first-in first-out; nobody can skip ahead. While you wait the router keeps the connection alive, so the client shows “queued” instead of failing. It gives up after an hour.", "请求严格按先来后到处理，谁也不能插队。等待期间，路由器会保持连接，所以客户端显示的是“排队中”，而不是报错。最多等一小时。"] },
-  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. Every model here is 66.5–69 GB, so asking for a different model always means the idle one must go.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。这里每个模型都有 66.5–69 GB，所以换一个模型，闲置的那个总得让位。"] },
+  { stage: 4, t: ["The Model Is Made Ready", "准备好模型"], p: ["If the model isn't loaded, it is started (10–15 seconds). If the budget is full, the router first stops the idle model used longest ago. Every model here is 66.5–68 GB, so asking for a different model always means the idle one must go.", "如果模型还没加载，就先启动它（10–15 秒）。预算满了的话，路由器会先停掉最久没用的闲置模型。这里每个模型都有 66.5–68 GB，所以换一个模型，闲置的那个总得让位。"] },
   { stage: 5, t: ["The Model Reads, Then Writes", "模型先读后写"], p: ["First it reads your prompt (“prefill”), which is quick if the same conversation was read a moment ago and cached. Then it writes the answer one token at a time (“decode”), and each token is passed back to you as soon as it is written.", "它先读取你的提示词（“预填充”）；如果同一段对话刚刚读过、还有缓存，这一步会很快。然后它一个 token 一个 token 地写出回答（“解码”），每生成一个 token 就立即传回给你。"] },
   { stage: 6, t: ["Memory is released and the request is logged", "释放内存并记录日志"], p: ["The conversation memory is freed and the next request can start. One log line records who (initials on this site), which model, how big, how long it waited and how fast it ran. The Usage tab is built from these lines.", "对话记忆被释放，下一个请求就可以开始了。一行日志记下用户（本站只显示首字母）、模型、请求大小、等待时长和运行速度。“用量统计”页就是用这些日志生成的。"] }
 ];
@@ -460,9 +458,9 @@ function initMemory(root) {
     $("#memlog", root).innerHTML = S.log.length ? S.log.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") : '<li class="muted">' + esc(L("Send a request to begin.", "发一个请求，开始演示。")) + '</li>';
   }
   var stories = {
-    small: [["qwen48", 0], ["qwen48", 700], ["qwen48", 1400]],
-    big: [["glimmer", 0], ["qwen48", 800], ["qwen4ou8", 4200]],
-    image: [["qwen48", 0], ["job:comfy", 5200], ["qwen48", 10500]]
+    small: [["mistral5u", 0], ["mistral5u", 700], ["mistral5u", 1400]],
+    big: [["glimmerou", 0], ["mistral5u", 800], ["qwen4ou8", 4200]],
+    image: [["mistral5u", 0], ["job:comfy", 5200], ["mistral5u", 10500]]
   };
   root.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
@@ -484,7 +482,7 @@ function initMemory(root) {
 
 // ───────────────────────── 4. what a conversation costs ─────────────────────────
 function initContext(root) {
-  var cur = "qwen48";
+  var cur = "mistral5u";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>' + esc(L("Conversation length: ", "对话长度：")) + '<b id="ctx-n"></b> ' + esc(L("tokens", "token")) + ' <small id="ctx-w"></small></span><input id="ctx-r" type="range" min="0" max="100" value="40" aria-label="' + esc(L("Conversation length", "对话长度")) + '"></label>' +
@@ -526,7 +524,7 @@ function initContext(root) {
 
 // ───────────────────────── 5. how long until the first word ─────────────────────────
 function initSpeed(root) {
-  var cur = "qwen48";
+  var cur = "mistral5u";
   root.insertAdjacentHTML("beforeend",
     btnRow(MODELS.map(function (m) { return { v: m.k, label: esc(m.name), on: m.k === cur }; }), "m") +
     '<label class="slider"><span>' + esc(L("Conversation so far: ", "到目前为止的对话：")) + '<b id="sp-n"></b> ' + esc(L("tokens", "token")) + '</span><input id="sp-r" type="range" min="0" max="100" value="55" aria-label="' + esc(L("Conversation length", "对话长度")) + '"></label>' +

@@ -45,11 +45,9 @@ function chips(items, cur) {
 // sec = typical time once the job is running (benchmark/results/M5Max-128GB).
 var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
-  { name: "Qwen4 35B-A3B 8-bit", def: true, gb: 69 },
+  { name: "Mistral 5 Nano Uncensored", def: true, gb: 66.5 },
   { name: "Qwen4 OpenUncensored 8-bit", gb: 68 },
-  { name: "Muse Glimmer 1.5", gb: 67.5 },
-  { name: "Muse Glimmer Uncensored", gb: 67.5 },
-  { name: "Mistral 5 Nano Uncensored", gb: 66.5 }
+  { name: "Muse Glimmer Uncensored", gb: 67.5 }
 ];
 var TOOLS = {
   video: {
@@ -118,7 +116,7 @@ var TOOLS = {
     ],
     variants: [
       { v: "loaded", label: ["A vision model is loaded", "已有视觉模型在内存中"], lease: 0, sec: 10, note: ["Uses a vision model that is already loaded, often the one you are chatting with: seconds, nothing new loads.", "使用已经加载的视觉模型，通常就是你正在聊天的那个：只要几秒，不用加载新模型。"] },
-      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 69, sec: 40, note: ["Loads Qwen4 35B-A3B 8-bit (69 GB, the default chat model), about half a minute, then answers.", "加载 Qwen4 35B-A3B 8-bit（69 GB，默认聊天模型），约半分钟后给出回答。"] }
+      { v: "cold", label: ["None loaded", "没有加载任何视觉模型"], lease: 66.5, sec: 40, note: ["Loads Mistral 5 Nano (66.5 GB, the default chat model), about half a minute, then answers.", "加载 Mistral 5 Nano（66.5 GB，默认聊天模型），约半分钟后给出回答。"] }
     ]
   },
   "3d": {
@@ -456,8 +454,8 @@ var FLOWS = {
           { k: "and", n: [
             { t: ["8 frames", "8 帧画面"], s: ["evenly spaced; up to 16", "均匀截取，最多 16 帧"], p: ["ffmpeg"] },
             { t: ["The transcript", "转写稿"], s: ["Parakeet or Whisper, if it has sound", "有声音时用 Parakeet 或 Whisper"], p: ["MLX", "7 GB"] }] },
-          { n: [{ t: ["Qwen4 35B-A3B 8-bit", "Qwen4 35B-A3B 8-bit"], s: ["looks at the frames, reads the transcript, answers", "看画面、读转写稿，然后回答"], p: [["router", "路由器"]],
-                  m: ["The default chat model, asked through the router with your own key, like any chat. It is usually loaded already, so nothing new has to load.", "默认聊天模型，用你自己的密钥通过路由器提问，和普通聊天一样。它通常已经在内存里，不用加载新模型。"] }] }
+          { n: [{ t: ["A chat model", "一个聊天模型"], s: ["looks at the frames, reads the transcript, answers", "看画面、读转写稿，然后回答"], p: [["router", "路由器"]],
+                  m: ["Whichever one is loaded, else the default (Mistral 5 Nano), asked through the router with your own key, like any chat.", "用已经加载的那个，没有的话就用默认模型（Mistral 5 Nano）；用你自己的密钥通过路由器提问，和普通聊天一样。"] }] }
         ],
         get: [{ t: ["An answer", "回答"], s: ["what happens and what is said; answer.md", "发生了什么、说了什么；answer.md"] }],
         sum: ["About 30 seconds. Frames and transcript set aside 7 GB; the chat model needs nothing new.", "约 30 秒。截帧和转写预留 7 GB；聊天模型不需要额外内存。"],
