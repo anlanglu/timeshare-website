@@ -2340,7 +2340,7 @@ async function loadModels() {
   if (S.key !== key) return;                          // signed out, or in with another key, meanwhile
   modelsSet(mine.map(function (m) {
     var p = cat[m.id] || {};
-    return {id: m.id, prefix: p.prefix || "", name: p.display || m.id,
+    return {id: m.id, prefix: p.prefix || "", name: p.display || m.id, full: p.display_full || "",
             context: m.context_length || p.context_length || 0,
             maxOut: m.max_output_tokens || p.max_output_tokens || 16384,
             vision: p.vision !== false, fast: !!p.fast_lane,
@@ -2740,8 +2740,10 @@ function renderModels() {
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
   st.textContent = cap(loaded ? statWord("ready") : statWord("not loaded"));
-  st.setAttribute("data-tip", loaded ? cap(statWord("ready")) + "|" + L("This model is loaded.", "这个模型已加载。")
-    : cap(statWord("not loaded")) + "|" + L("The first reply waits while it loads (often 15–60 s).",
+  var whole = m.full && m.full !== m.name ? m.full + L(". ", "。") : "";       // the full name, where there is room for it
+  $("#model").title = m.full || m.name;
+  st.setAttribute("data-tip", loaded ? cap(statWord("ready")) + "|" + whole + L("This model is loaded.", "这个模型已加载。")
+    : cap(statWord("not loaded")) + "|" + whole + L("The first reply waits while it loads (often 15–60 s).",
                                             "第一条回复要等它加载完（通常 15–60 秒）。"));
   var conns = (S.agent.connections || []).filter(function (c) {
     return typeof c === "string" || modelLevel(c, m.id) !== "none";

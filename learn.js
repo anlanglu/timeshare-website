@@ -36,9 +36,9 @@ var gb = function (n) { return (Math.round(n * 10) / 10).toFixed(1) + " GB"; };
 // prose, one request at a time, MTP as configured (decode_prose / decode_after_30k in
 // the benchmark results). Long agent sessions write slower.
 var MODELS = [
-  { k: "mistral5u", name: "Mistral 5 Nano 95B-A7B OpenUncensored", base: 66.5, kib: 12, ctx: 458752, color: "var(--m-mistral5u)", pre: [3117, 1910], dec: 98 },
-  { k: "qwen4ou8",  name: "Qwen4 35B-A3B OpenUncensored 8-bit", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
-  { k: "glimmerou", name: "Muse Glimmer 1.5 30B OpenUncensored", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 }
+  { k: "mistral5u", name: "Mistral 5 4-bit OU", base: 66.5, kib: 12, ctx: 458752, color: "var(--m-mistral5u)", pre: [3117, 1910], dec: 98 },
+  { k: "qwen4ou8",  name: "Qwen4 8-bit OU", base: 68, kib: 48, ctx: 458752, color: "var(--m-qwen4ou8)", pre: [5400, 4500], dec: 138 },
+  { k: "glimmerou", name: "Glimmer 16-bit OU", base: 67.5, kib: 9, ctx: 131072, color: "var(--m-glimmerou)", pre: [770, 603], dec: 26 }
 ];
 var BY = {}; MODELS.forEach(function (m) { BY[m.k] = m; });
 var BUDGET = 100;

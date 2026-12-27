@@ -45,9 +45,9 @@ function chips(items, cur) {
 // sec = typical time once the job is running (benchmark/results/M5Max-128GB).
 var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
-  { name: "Mistral 5 Nano Uncensored", def: true, gb: 66.5 },
-  { name: "Qwen4 OpenUncensored 8-bit", gb: 68 },
-  { name: "Muse Glimmer Uncensored", gb: 67.5 }
+  { name: "Mistral 5 4-bit OU", def: true, gb: 66.5 },
+  { name: "Qwen4 8-bit OU", gb: 68 },
+  { name: "Glimmer 16-bit OU", gb: 67.5 }
 ];
 var TOOLS = {
   video: {

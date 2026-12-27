@@ -85,10 +85,10 @@ var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1
 // A model keeps the same color everywhere. Order = fixed palette slot order.
 // Model display names stay English in both languages.
 var MODELS = {
-  "local-ai-mistral5u": { name: "Mistral 5 Nano 95B-A7B OpenUncensored", color: "var(--m-mistral5u)", port: 8019 },
-  "local-ai-qwen4ou8":  { name: "Qwen4 35B-A3B OpenUncensored 8-bit", color: "var(--m-qwen4ou8)", port: 8012 },
+  "local-ai-mistral5u": { name: "Mistral 5 4-bit OU", color: "var(--m-mistral5u)", port: 8019 },
+  "local-ai-qwen4ou8":  { name: "Qwen4 8-bit OU", color: "var(--m-qwen4ou8)", port: 8012 },
   // Studio's blue, in stripes (app.css); `line` is the solid colour for strokes such as gauges
-  "local-ai-glimmerou": { name: "Muse Glimmer 1.5 30B OpenUncensored", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 }
+  "local-ai-glimmerou": { name: "Glimmer 16-bit OU", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 }
 };
 // Models removed from the host are left out of stats.json altogether (owner, 2026-12-22), and so is
 // the image service retired on 2026-12-19; their log lines stay on the host.
