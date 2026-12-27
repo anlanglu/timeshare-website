@@ -326,7 +326,7 @@ function mergeChats(stored, took) {
     else if ((sc.updated || 0) > (lc.updated || 0)) {
       if (!(S.busy && S.busy.conv === lc) && !(sc.stub && !lc.stub)) { replaceConv(lc, sc); changed = true; if (took) took(sc.id); }
       else if (sc.stub && !(S.busy && S.busy.conv === lc)) {     // kept by name only: the name, pin and model are its news
-        lc.title = sc.title; lc.named = sc.named; lc.pinned = sc.pinned; lc.model = sc.model || lc.model;
+        lc.title = sc.title; lc.named = sc.named; lc.pinned = sc.pinned; lc.model = sc.model || lc.model; lc.effort = sc.effort || lc.effort;
         lc.updated = sc.updated; changed = true;
       } else if (sc.title !== lc.title || sc.named !== lc.named || sc.pinned !== lc.pinned) {
         // a reply is being written here: its messages stay, but the other tab's new name or pin
@@ -697,7 +697,7 @@ function cutAt(c) {
   var i = keepFrom(c.messages, Date.now() - KEEP_MS);
   return c.messages.slice(0, i).some(function (m) { return m.images && m.images.length; }) ? 0 : i;
 }
-var STUB_KEEPS = ["id", "title", "named", "pinned", "model", "created", "updated", "active", "everything", "scheduled"];
+var STUB_KEEPS = ["id", "title", "named", "pinned", "model", "effort", "created", "updated", "active", "everything", "scheduled"];
 function stubOf(c, e) {
   var o = {stub: true, messages: [], earlier: e};
   STUB_KEEPS.forEach(function (k) { if (c[k] !== undefined && c[k] !== null) o[k] = c[k]; });
@@ -773,7 +773,7 @@ function convFill(c) {
     if (c.stub) {
       var mine = (v.updated || 0) <= (c.updated || 0);     // renamed or written in here since: those stay
       Object.keys(v).forEach(function (k) {
-        if (k === "messages" || k === "earlier" || k === "id" || (mine && c[k] !== undefined) || (mine && STUB_KEEPS.indexOf(k) >= 0)) return;
+        if (k === "messages" || k === "earlier" || k === "id" || (mine && c[k] !== undefined) || (mine && k !== "effort" && STUB_KEEPS.indexOf(k) >= 0)) return;
         c[k] = v[k];
       });
       delete c.stub;
@@ -2343,7 +2343,8 @@ async function loadModels() {
     return {id: m.id, prefix: p.prefix || "", name: p.display || m.id,
             context: m.context_length || p.context_length || 0,
             maxOut: m.max_output_tokens || p.max_output_tokens || 16384,
-            vision: p.vision !== false, fast: !!p.fast_lane};
+            vision: p.vision !== false, fast: !!p.fast_lane,
+            efforts: Array.isArray(p.efforts) ? p.efforts : [], effort: p.effort_default || ""};
   }).sort(function (a, b) {
     var ia = PREFERRED.indexOf(a.id), ib = PREFERRED.indexOf(b.id);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.name.localeCompare(b.name);
@@ -2464,6 +2465,41 @@ function defaultModel() {
 }
 function modelOf(conv) {        // a chat's model; one that names a retired model gets its successor
   return S.byId[conv.model] || S.byId[successorOf(conv.model)];
+}
+
+// ---------------------------------------------------------------- how hard a model thinks
+// Owner, 2026-12-26: "give the user the control to change that in the UI ... note a recommendation for which one to
+// pick ... for all models that will let us control efforts". Each model has its own levels (weakest first) and one it
+// uses unasked, which is the one recommended; both come from the host (/router/models `efforts`, `effort_default`),
+// so a new model needs nothing here. A chat keeps the level picked in it (conv.effort); until one is picked it follows
+// the default in Settings, else the model's own. A level the model lacks goes to the nearest, as on the host
+// (nearest_effort in local-ai-router.py; the home base's order is pick_effort in local-ai-assist.py).
+var EFFORT_RANK = {off: 0, low: 2, medium: 3, high: 4, xhigh: 5, max: 6};
+function effortName(e) {
+  return {off: L("Off", "关闭"), low: L("Low", "低"), medium: L("Medium", "中"), high: L("High", "高"),
+          xhigh: L("Extra High", "很高"), max: L("Max", "最高")}[e] || cap(e);
+}
+function effortFor(e) {          // what a level is good for, in a few words
+  return {off: L("no thinking, quickest", "不思考，最快"), low: L("quick look-ups, simple check-ins", "快速查询、简单的例行检查"),
+          medium: L("everyday questions", "日常问题"), high: L("most chats", "大多数对话"),
+          xhigh: L("hard problems, slower", "难题，较慢"), max: L("hard problems, slowest", "难题，最慢")}[e] || "";
+}
+function nearestEffort(e, list) {
+  if (!e || !list || !list.length) return "";
+  if (list.indexOf(e) >= 0) return e;
+  if (!Object.prototype.hasOwnProperty.call(EFFORT_RANK, e)) return "";
+  var far = function (x) { return Math.abs((x in EFFORT_RANK ? EFFORT_RANK[x] : 4) - EFFORT_RANK[e]); };
+  return list.slice().sort(function (a, b) { return far(a) - far(b) || (EFFORT_RANK[b] || 4) - (EFFORT_RANK[a] || 4); })[0];
+}
+function effortPicked(conv, m) {        // the level someone chose for this chat, "" = none: the model's own is used
+  return m ? nearestEffort((conv && conv.effort) || S.settings.effort || "", m.efforts) : "";
+}
+function effortChoices(m, cur, brief) {     // brief: where the picked one stays in view (Settings), just the name
+  return m.efforts.map(function (e) {
+    var why = [brief ? "" : effortFor(e), e === m.effort ? L("recommended", "推荐") : ""].filter(Boolean).join(L(", ", "，"));
+    if (brief) return '<option value="' + esc(e) + '"' + (e === cur ? " selected" : "") + ">" + esc(effortName(e) + (why ? L(" (", "（") + why + L(")", "）") : "")) + "</option>";
+    return '<option value="' + esc(e) + '"' + (e === cur ? " selected" : "") + ">" + esc(effortName(e) + (why ? L(": ", "：") + why : "")) + "</option>";
+  }).join("");
 }
 
 // ---------------------------------------------------------------- Markdown (escape first)
@@ -2697,6 +2733,9 @@ function renderModels() {
   var st = $("#model-state"), hint = $("#hint");
   var m = S.byId[cur];
   $("#model-name").textContent = m ? m.name : "";
+  var eff = m && m.efforts && m.efforts.length ? effortPicked(S.cur, m) || m.effort || m.efforts[m.efforts.length - 1] : "";
+  $("#effort-pick").hidden = !eff;
+  if (eff) { $("#effort").innerHTML = effortChoices(m, eff); $("#effort-name").textContent = effortName(eff); }
   if (!m) { st.textContent = ""; hint.textContent = ""; return; }
   var loaded = isLoaded(m.id), other = S.models.find(function (x) { return x.id !== m.id && isLoaded(x.id); });
   st.className = "model-state " + (loaded ? "ok" : "off");
@@ -3175,7 +3214,8 @@ async function startCompaction(conv, upTo) {
     var r = await fetch(API + "/v1/chat/jobs", {method: "POST",
       headers: authHeaders({"Content-Type": "application/json", "x-local-ai-client": "web",
                             "x-local-ai-session-id": conv.id}),
-      body: JSON.stringify({model: model.id, messages: messages, max_tokens: 6000})});
+      body: JSON.stringify(Object.assign({model: model.id, messages: messages, max_tokens: 6000},
+        effortPicked(conv, model) ? {reasoning_effort: effortPicked(conv, model)} : {}))});    // it is part of that opening
     var jv = r.status === 202 ? await r.json().catch(function () { return {}; }) : {};
     if (!jv || typeof jv.id !== "string" || !jv.id) { conv.compacting = null; saveConvs(); return; }  // no job: not stuck "compacting"
     conv.compacting.job = jv.id;
@@ -3330,9 +3370,11 @@ async function runReply(conv, msg) {
   await freshSummary(conv);
   await ctxReady(conv, msg);
   if (S.busy && S.busy.msg === msg && S.busy.ctrl.signal.aborted) return endReply(conv, msg, "stopped");
-  var body = JSON.stringify({model: model.id, stream: true, stream_options: {include_usage: true},
+  var effort = effortPicked(conv, model);
+  var body = JSON.stringify(Object.assign({model: model.id, stream: true, stream_options: {include_usage: true},
                              max_tokens: model.maxOut || 16384,
-                             messages: noToolsNote(conv, fitToWindow(buildMessages(conv, msg), model.context || 131072, msg))});
+                             messages: noToolsNote(conv, fitToWindow(buildMessages(conv, msg), model.context || 131072, msg))},
+                            effort ? {reasoning_effort: effort} : {}));
   var headers = authHeaders({"Content-Type": "application/json", "x-local-ai-client": "web",
                              "x-local-ai-session-id": conv.id});
   var resumable = !!S.settings.resume;
@@ -3516,6 +3558,7 @@ async function runAgent(conv, msg) {
   var body = {task: agentTask(conv, msg, files) + mh.said, model: model.id, session: conv.id, files: files.concat(mh.files),
               inherit: await quietCarry(conv, prev ? prev.agent.id : ""), max_minutes: +S.settings.minutes || 20};
   if (canSched) body.schedules = schedInfo(conv);
+  if (effortPicked(conv, model)) body.effort = effortPicked(conv, model);
   var sys = [conv.memory && conv.memory.text, !canSched && conv.sched && conv.sched.text,
              conv.system && conv.system.trim()].filter(Boolean).join("\n\n");
   if (sys) body.system = sys;
@@ -4301,12 +4344,21 @@ $("#model").addEventListener("change", function () {
   S.cur.model = this.value; S.pickedFor = S.cur.id; saveSoon();
   renderModels();
 });
+$("#effort").addEventListener("change", function () {
+  // this chat's level only; chats without one follow the default in Settings
+  if (!S.cur) { newConv(); renderList(); }
+  S.cur.effort = this.value; S.cur.updated = Date.now(); saveSoon();
+  renderModels();
+});
 function fillDefaultModel() {
   var sel = $("#default-model"), cur = defaultModel();
   sel.innerHTML = S.models.map(function (m) {
     return '<option value="' + esc(m.id) + '"' + (m.id === cur ? " selected" : "") + ">" + esc(m.name) + "</option>";
   }).join("");
   sel.disabled = !S.models.length;
+  var m = S.byId[cur], has = !!(m && m.efforts && m.efforts.length);
+  $("#default-effort-row").hidden = $("#effort-note").hidden = !has;
+  if (has) $("#default-effort").innerHTML = effortChoices(m, nearestEffort(S.settings.effort, m.efforts) || m.effort, true);
 }
 // The default for new chats changed: an empty chat that is still on the old default follows it
 // (one whose model was picked by hand keeps that).
@@ -4315,7 +4367,7 @@ function defaultChanged() {
   renderModels();
 }
 $("#default-model").addEventListener("change", function () {
-  S.settings.model = this.value; saveSettings(); defaultChanged();
+  S.settings.model = this.value; saveSettings(); defaultChanged(); fillDefaultModel();
   if (prefsOK()) hbFetch("PUT", "/api/prefs", {default_model: this.value}).catch(function () {
     toast(L("Saved in this browser; your home base didn't take it.", "已保存在这个浏览器里，但家庭基地没有保存。"));
   });
@@ -4323,6 +4375,17 @@ $("#default-model").addEventListener("change", function () {
 // With a home base the default lives there too: the same on every device, and Everything and
 // schedules use it for chats that have no model yet (local-ai-assist.py, prefs). The home base's wins;
 // one this browser had before the home base kept any is handed to it once.
+$("#default-effort").addEventListener("change", function () {
+  // the recommended level is kept as "none chosen", so each model uses its own
+  var m = S.byId[defaultModel()] || {};
+  S.settings.effort = this.value === m.effort ? "" : this.value;
+  S.settings.effortLocal = !effortHomeOK();
+  saveSettings(); renderModels();
+  if (effortHomeOK()) hbFetch("PUT", "/api/prefs", {default_effort: S.settings.effort}).catch(function () {
+    toast(L("Saved in this browser; your home base didn't take it.", "已保存在这个浏览器里，但家庭基地没有保存。"));
+  });
+});
+function effortHomeOK() { return homeOn() && (S.home.features || []).indexOf("effort") >= 0; }
 function prefsOK() { return homeOn() && (S.home.features || []).indexOf("prefs") >= 0; }
 async function prefsLoad() {
   if (!prefsOK()) return;
@@ -4332,6 +4395,12 @@ async function prefsLoad() {
       if (v.default_model !== S.settings.model) { S.settings.model = v.default_model; saveSettings(); defaultChanged(); }
     } else if (S.settings.model) {
       await hbFetch("PUT", "/api/prefs", {default_model: S.settings.model});
+    }
+    if (effortHomeOK()) {        // "" is a choice too (each model's own), so the home base's always wins, but for one made
+      if (S.settings.effortLocal && S.settings.effort && !v.default_effort) {      // here before it was connected
+        await hbFetch("PUT", "/api/prefs", {default_effort: S.settings.effort});
+      } else if ((S.settings.effort || "") !== (v.default_effort || "")) { S.settings.effort = v.default_effort || ""; renderModels(); }
+      S.settings.effortLocal = false; saveSettings();
     }
   } catch (e) {}
 }
@@ -6404,6 +6473,10 @@ async function renderSchedules() {
       var mdl = !schedModelOK() || !S.models.length ? "" : '<label class="sched-to"><span>' + esc(L("Model", "模型")) + "</span>" +
         '<select data-act="sched-model" aria-label="' + esc(L("The model “" + s.name + "” runs on", "“" + s.name + "”用的模型")) + '">' +
         modelChoices(s.model || "", schedModelBlank(s.chat)) + "</select></label>";
+      var on = schedModelFor(s.model, s.chat);
+      var eff = !effortHomeOK() || !on || !on.efforts || !on.efforts.length ? "" : '<label class="sched-to"><span>' + esc(L("Effort", "思考强度")) + "</span>" +
+        '<select data-act="sched-effort" aria-label="' + esc(L("How hard “" + s.name + "” thinks", "“" + s.name + "”的思考强度")) + '">' +
+        schedEffortChoices(on, s.effort || "", s.chat, s.model) + "</select></label>";
       return '<div class="conn" data-sid="' + esc(s.id) + '"><div class="conn-main"><b>' + esc(s.name) + "</b>" +
         '<span class="note-snip">' + esc(bits.join(" · ")) + "</span>" +
         (s.task ? '<span class="note-snip sched-task-snip">' + esc(String(s.task).slice(0, 160)) + (String(s.task).length > 160 ? "…" : "") + "</span>" : "") +
@@ -6411,7 +6484,7 @@ async function renderSchedules() {
         "</div>" +
         '<button type="button" class="linkish" data-act="sched-run">' + esc(L("Run Now", "立即运行")) + "</button>" +
         '<button type="button" class="linkish" data-act="sched-del">' + esc(L("Remove", "删除")) + "</button>" +
-        (to || mdl ? '<div class="sched-picks">' + to + mdl + "</div>" : "") +
+        (to || mdl || eff ? '<div class="sched-picks">' + to + mdl + eff + "</div>" : "") +
         (quietOK() ? '<label class="check toggle sched-quiet-row"><input type="checkbox" data-act="sched-quiet"' + (s.quiet ? " checked" : "") +
                      ' aria-label="' + esc(L("Only post results of “" + s.name + "” when it finds something", "“" + s.name + "”只在有发现时发出来")) + '"><span>' +
                      esc(L("Only Post When It Finds Something", "只在有发现时发出来")) + "</span></label>" : "") + "</div>";
@@ -6425,7 +6498,25 @@ async function renderSchedules() {
   var mpick = $("#sched-model-new");
   $("#sched-model-wrap").hidden = !homeOn() || !S.models.length;
   mpick.innerHTML = modelChoices(mpick.value || "", schedModelBlank(schedChatOK() ? pick.value : ""));
+  schedEffortNew();
 }
+// The model a schedule will run on, as the home base picks it (pick_model): its own, its chat's, the default
+function schedModelFor(model, chat) {
+  var c = chat && S.convs.find(function (x) { return x.id === chat; });
+  return S.byId[model] || S.byId[successorOf(model)] || (!model && c && modelOf(c)) || S.byId[defaultModel()];
+}
+function schedEffortChoices(m, cur, chat, model) {
+  // unset: its chat's level when it runs on its chat's model, else the default (pick_effort in local-ai-assist.py)
+  return '<option value="">' + esc(chat && !model ? L("Same as Its Chat", "跟它的对话一样") : L("Default", "默认")) + "</option>" +
+    effortChoices(m, nearestEffort(cur, m.efforts), true);
+}
+function schedEffortNew() {
+  var chat = schedChatOK() ? $("#sched-chat-new").value : "", model = $("#sched-model-new").value, sel = $("#sched-effort-new");
+  var m = schedModelFor(model, chat), has = effortHomeOK() && !!(m && m.efforts && m.efforts.length);
+  $("#sched-effort-wrap").hidden = !has;
+  if (has) sel.innerHTML = schedEffortChoices(m, sel.value || "", chat, model);
+}
+$("#sched-model-new").addEventListener("change", schedEffortNew);
 // A schedule runs on the model it names; with none, on its chat's model, else the default for new chats
 // (local-ai-assist.py pick_model). Owner, 2026-12-22: "If it has its preferred model I need to be able to configure it".
 function schedModelOK() {
@@ -6447,6 +6538,7 @@ function modelChoices(cur, blank) {
 $("#sched-chat-new").addEventListener("change", function () {
   var o = $("#sched-model-new").options[0];
   if (o) o.textContent = schedModelBlank(this.value);
+  schedEffortNew();
 });
 
 // ---------------------------------------------------------------- schedules from a reply
@@ -7117,6 +7209,17 @@ $("#sched-list").addEventListener("change", async function (ev) {
     renderSchedules();
     return;
   }
+  if (row && t.dataset.act === "sched-effort") {
+    var wh = row.querySelector("b").textContent;
+    t.disabled = true;
+    try {
+      await hbFetch("PUT", "/api/schedules/" + encodeURIComponent(row.dataset.sid), {effort: t.value});
+      toast(t.value ? L("“" + wh + "” now thinks at " + effortName(t.value) + ".", "“" + wh + "”的思考强度现在是“" + effortName(t.value) + "”。")
+        : L("“" + wh + "” now follows its chat, or your default.", "“" + wh + "”现在跟随它的对话或你的默认设置。"));
+    } catch (e) { toast(L("Not changed: ", "没有更改：") + homeErrText(e)); }
+    renderSchedules();
+    return;
+  }
   if (!row || t.dataset.act !== "sched-chat") return;
   var name = row.querySelector("b").textContent, opt = t.options[t.selectedIndex];
   t.disabled = true;
@@ -7136,9 +7239,10 @@ $("#sched-add-btn").addEventListener("click", async function () {
     if (schedChatOK()) body.chat = $("#sched-chat-new").value;
     if (quietOK() && $("#sched-quiet").checked) body.quiet = true;
     if ($("#sched-model-new").value) body.model = $("#sched-model-new").value;
+    if (!$("#sched-effort-wrap").hidden && $("#sched-effort-new").value) body.effort = $("#sched-effort-new").value;
     await hbFetch("POST", "/api/schedules", body);
     $("#sched-when").value = ""; $("#sched-task").value = ""; $("#sched-tools").checked = false; $("#sched-quiet").checked = false;
-    $("#sched-chat-new").value = ""; $("#sched-model-new").value = "";
+    $("#sched-chat-new").value = ""; $("#sched-model-new").value = ""; $("#sched-effort-new").value = "";
     $("#sched-add").open = false;
     toast(L("Schedule added", "定时任务已添加。"));
   } catch (e) { toast(L("Not added: ", "没有添加：") + homeErrText(e)); }

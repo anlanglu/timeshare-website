@@ -260,6 +260,8 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
   position: absolute; top: -2px; bottom: -10px; left: -4px; right: -4px; width: calc(100% + 8px);
   opacity: 0; cursor: pointer; font-size: 16px; border: 0; appearance: none; -webkit-appearance: none;
 }
+.effort-pick { flex: none; }
+.effort-pick:not([hidden])::before { content: "·"; margin-right: 0.35rem; }
 .model-name {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 0.9rem;
   background: var(--chevron-down) no-repeat right center / 8px 5px;
