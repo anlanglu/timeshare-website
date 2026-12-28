@@ -695,6 +695,10 @@ body.in-friend .model-row, body.in-friend #tools, body.in-friend #mem-chip, body
 .fr-sheet .group > textarea { min-height: 3.6rem; }
 .fr-sheet #fr-sheet-body > label:not(.check) { display: block; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.9rem; }
 .fr-ask { font-size: 1.15rem; font-weight: 600; }
+.fr-three { font-size: 2.6rem; line-height: 1.2; text-align: center; letter-spacing: 0.1em; margin: 0.8rem 0; }
+.fr-sheet .group .fr-row3 { font-size: 1.9rem; line-height: 1.2; min-height: 60px; text-align: center; letter-spacing: 0.1em; }
+.fr-sheet .fr-other { margin-top: 1.4rem; }
+.fr-sheet pre.cmd { overflow-x: auto; }
 .fr-btns { display: flex; gap: 0.6rem; }
 
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }

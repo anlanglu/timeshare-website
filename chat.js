@@ -1957,6 +1957,7 @@ async function homeConnect(url, again) {
       S.home.person = v.person && typeof v.person === "object" ? v.person : {owner: true};
       // a friend's window opened before this answer: the messages only the home base has
       if (isFR(S.cur) && frHome() && FR.more[S.cur.friend] === undefined) frEarlier(true);
+      if (FR.ok) frHomeKey();
       if (FR.ok && !frHome()) Object.keys(FR.msgs).forEach(function (id) { frKeepFiles(FR.msgs[id]); });   // it doesn't keep them: this browser does
     } catch (e) {
       if (S.home !== me) return;
@@ -3806,16 +3807,20 @@ function renderPreviews() {
 // Owner, 2026-12-28: "we need to enable chatting with friends ... it shouldnt go to her AI agents directly. it
 // should instead go to a message window between me and her, and she should be able to click any of the messages i
 // sent her, and she can share that with Everything or other things." The host (local_ai_friends.py) passes messages
-// on, sealed to each person's key, and deletes them after 30 days; a home base that has the feature "friends" keeps
-// them for good, else this browser does. People connect with a private friend link (chat.html#friend=<code>).
+// on and deletes them after 30 days; a home base that has the feature "friends" keeps them for good, else this
+// browser does. People connect with a private friend link (chat.html#friend=<code>).
+// They are locked end to end ("the locks" below): the host never gets what opens them, and nobody ever sees, types
+// or copies a key (owner: "make sure the new encryption key is not something our users have to remember or copy down").
 // Nothing a friend writes reaches a model by itself: "Share" puts it into the message box of a chat the person
 // picks, marked as the friend's words (S.attach), and only their Send sends it.
 //
-// Kept in this browser: IndexedDB "local-ai-friends" (state, msgs, files), under the key's tag like the chats. A
+// Kept in this browser: IndexedDB "local-ai-friends" (state with the secret, msgs, files), under the key's tag like the chats. A
 // message window is S.cur = {friend: id, messages: FR.msgs[id]}, never saved as a chat (as an OpenCode session).
 var FR = {ok: false};
 var FR_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" ' +
   'stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.4A7.5 7.5 0 1 1 20 11.5z"/></svg>';
+var FR_LOCK_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 var FR_KEEP_LINK = "local-ai.friendlink";      // a friend link opened before signing in
 var FR_DRAW = 100;                              // of a window's messages, the newest drawn
 var FR_FOLD = 600;                              // a shared part longer than this folds
@@ -3849,10 +3854,167 @@ async function frFetch(method, path, body, blob) {
   try { v = await r.json(); } catch (e) {}
   if (r.ok) return v;
   var err = new Error((v.error && v.error.message) || L("the host answered " + r.status, "主机返回了 " + r.status));
-  err.status = r.status;
+  err.status = r.status; err.kind = v.error && v.error.type;
   throw err;
 }
-function frErr(e) { return e && e.status ? e.message : L("the host can't be reached", "连不上主机"); }
+function frErr(e) { return e && (e.status || e.en) ? e.message : L("the host can't be reached", "连不上主机"); }
+
+// --- the locks. The rules, byte for byte the same in the home base and the app: testkit/friends/PROTOCOL.md
+//
+// A person's secret (an X25519 private key) is made by the first device that needs it, silently, and kept in this
+// browser. The host gets only its public half. Never made from the Local AI key: the host sees that one with every request.
+var FR_SALT = "local-ai-friends-v1";
+// the same 64 pictures, in the same order, in local-ai-assist.py FRIEND_PICS and the app's FriendSeal.pictures
+var FR_PICS = ("🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐸 🐵 🐔 🐧 🦆 🦉 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐙 🦀 🐠 🐬 🐳 🐘 🦒 🐪 🌵 🌲 🍀 🍁 " +
+  "🌻 🌙 ⭐ 🌈 🔥 ⛄ 🍎 🍋 🍌 🍉 🍇 🍓 🍍 🥕 🌽 🍄 🍞 🧀 🍕 🍩 🎂 ☕ ⚽ 🎸 🎁 🎈 🔑 🔔 ✏️ 📷 🚀 🚲").split(" ");
+function frU8(x) { return typeof x === "string" ? new TextEncoder().encode(x) : new Uint8Array(x); }
+function frHex(u) { return Array.from(new Uint8Array(u), function (b) { return b.toString(16).padStart(2, "0"); }).join(""); }
+function frUnhex(h) { return new Uint8Array(h.match(/../g).map(function (x) { return parseInt(x, 16); })); }
+function frB64(u) { var a = new Uint8Array(u), t = ""; for (var i = 0; i < a.length; i += 32768) t += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(t); }
+function frUnb64(t) { var b = atob(t), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+function frRandom(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+function frJ() { return Array.prototype.join.call(arguments, "\n"); }
+async function frHk(ikm, info) {
+  var k = await crypto.subtle.importKey("raw", frU8(ikm), "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name: "HKDF", hash: "SHA-256", salt: frU8(FR_SALT), info: frU8(info)}, k, 256));
+}
+async function frSeal(key, data) {
+  var n = frRandom(12), k = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
+  var c = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv: n}, k, frU8(data))), out = new Uint8Array(12 + c.length);
+  out.set(n); out.set(c, 12);
+  return out;
+}
+async function frUnseal(key, box) {
+  var k = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: box.subarray(0, 12)}, k, box.subarray(12)));
+}
+async function frHmac(key, text) {
+  return frHex(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", key, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]), frU8(text)));
+}
+async function frKeyOf(secret) {
+  // {hex, pub, priv} of 32 bytes. The prefix is PKCS #8's for an X25519 key
+  var pk, priv;
+  try {
+    pk = new Uint8Array(48); pk.set(frUnhex("302e020100300506032b656e04220420")); pk.set(secret, 16);
+    priv = await crypto.subtle.importKey("pkcs8", pk, {name: "X25519"}, true, ["deriveBits"]);
+  } catch (e) { throw bErr("This browser is too old for locked messages: update it, or use another one.", "这个浏览器太旧，无法使用加密消息：请更新，或换一个浏览器。"); }
+  return {hex: frHex(secret), pub: frHex(b64uBytes((await crypto.subtle.exportKey("jwk", priv)).x)), priv: priv};
+}
+async function frDh(key, pub) {
+  return new Uint8Array(await crypto.subtle.deriveBits({name: "X25519", public: await crypto.subtle.importKey("raw", frUnhex(pub), {name: "X25519"}, false, [])}, key.priv, 256));
+}
+async function frBondId(a, b) { return (await sha256hex(["bond"].concat([a, b].sort()).join("\n"))).slice(0, 16); }
+function frMine(pub) { return (FR.keys || []).find(function (k) { return k.pub === pub; }); }
+/** This device can open the person's messages (nothing to open yet counts too). */
+function frHas() { return !!(FR.me && FR.me.pub && frMine(FR.me.pub)); }
+/** Set up on another device, and this one hasn't got the secret. */
+function frLocked() { return !!(FR.ok && FR.me && FR.me.pub && !frMine(FR.me.pub)); }
+async function frCheck(f) {
+  // which of a friend's bonds hold: made with a link only the two people had. f.b = {bond id: {mine, pub, name}}, f.bond = the
+  // one in use, "" when there is none; the name is the one they connected with, whatever the host says now
+  var was = f.b || {}, now = {};
+  f.bond = "";
+  for (var i = 0; i < (f.bonds || []).length; i++) {
+    var b = f.bonds[i], k = frMine(b.mine), good = false, id;
+    if (!k) continue;
+    try {
+      id = await frBondId(b.mine, b.pub);
+      var code = new TextDecoder().decode(await frUnseal(await frHk(frUnhex(k.hex), "keep"), frUnb64(b.keep))), bk = await frHk(code, "bond");
+      good = b.mac === await frHmac(bk, b.role === "maker" ? frJ("taker", f.id, b.name, b.pub, FR.me.id, b.mine) : frJ("maker", f.id, b.name, b.pub));
+    } catch (e) {}
+    if (!good) continue;
+    now[id] = {mine: b.mine, pub: b.pub, name: b.name};
+    f.name = b.name;
+    if (i === f.bonds.length - 1 && b.mine === FR.me.pub) f.bond = id;
+  }
+  f.b = Object.keys(now).length ? now : was;
+  if (!f.bond && !f.gone) f.gone = true;             // nothing to lock a message with: a new link connects them again
+}
+async function frPartKey(b, id, from, part) {
+  var c = b.mine + b.pub, pk = FR.pairs[c] || (FR.pairs[c] = await frHk(await frDh(frMine(b.mine), b.pub), ["pair"].concat([b.mine, b.pub].sort()).join("\n")));
+  return frHk(pk, frJ("msg", from === "me" ? b.mine : b.pub, id, part));
+}
+function frBond(m) { var f = frFind(m.peer); return f && f.b && frMine((f.b[m.bond] || {}).mine) ? f.b[m.bond] : null; }
+async function frOpenBox(m) {
+  // a message as the host or the home base has it -> as it is kept and shown here; one that can't be opened says so
+  var out = {id: m.id, peer: m.peer, from: m.from, at: m.at, bond: m.bond}, b = frBond(m), v = {};
+  try { v = JSON.parse(new TextDecoder().decode(await frUnseal(await frPartKey(b, m.id, m.from, "m"), frUnb64(m.box)))) || {}; }
+  catch (e) { out.bad = true; }
+  return Object.assign(out, frClean(v, m));
+}
+function frClean(v, m) {
+  // the friend's device wrote this, not the host: nothing about its shape is a given
+  var words = function (x, n) { return typeof x === "string" ? x.replace(/\r\n/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").slice(0, n) : ""; }, left = 400000;
+  var shared = (Array.isArray(v.shared) ? v.shared : []).slice(0, 10).filter(function (p) { return p && (p.role === "user" || p.role === "assistant"); }).map(function (p) {
+    var o = {role: p.role, content: words(p.content, left)};
+    left -= o.content.length;
+    if (typeof p.at === "number" && p.at > 0 && p.at < 1e14) o.at = Math.floor(p.at);
+    if (p.model) o.model = words(p.model, 100);
+    return o;
+  });
+  var metas = Array.isArray(v.files) ? v.files : [];
+  return {text: words(v.text, 20000), shared: shared, files: (m.files || []).map(function (size, n) {
+    var f = metas[n] || {}, o = {name: words(f.name, 500).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[\/\\\n]/g, "_").trim().slice(0, 120) || "file",
+      mime: /^[a-z0-9][a-z0-9.+-]{0,60}\/[a-z0-9][a-z0-9.+-]{0,80}$/.test(f.mime) ? f.mime : "application/octet-stream", size: Math.max(0, size - 28)};
+    if (Number.isInteger(f.of) && f.of >= 0 && f.of < shared.length) o.of = f.of;
+    if ((m.lost || []).indexOf(n) >= 0) o.lost = true;
+    return o;
+  })};
+}
+
+// the secret in this browser, and at the home base
+async function frLoadKeys(tag) {
+  var v = await frDo("readonly", function (st) { return st("state").get(tag + "/key"); }), out = [];
+  try { for (var i = 0; i < ((v && v.secrets) || []).length; i++) out.push(await frKeyOf(frUnhex(v.secrets[i]))); } catch (e) { out = []; }
+  return out;
+}
+async function frSaveKeys(keys) {
+  // false when this browser doesn't keep things (a private window): then it must not be the one that has it
+  var k = S.tag + "/key", list = keys.map(function (x) { return x.hex; });
+  await frDo("readwrite", function (st) { if (list.length) st("state").put({k: k, secrets: list}); else st("state").delete(k); });
+  var v = await frDo("readonly", function (st) { return st("state").get(k); });
+  // Safari forgets a site's data after a week without a visit unless it may keep it (Firefox would ask with a question of its own)
+  if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(function () {});
+  return !!v || !list.length;
+}
+function frOneTab(fn) { return navigator.locks ? navigator.locks.request("local-ai-friends-key", fn) : fn(); }
+async function frEnsure(startOver) {
+  // the first time this person needs it: their secret is made here. Throws when another device has it (frLocked: the join sheet)
+  await frOneTab(async function () {
+    FR.keys = await frLoadKeys(S.tag);                  // another tab may just have made it
+    if (!startOver) {
+      if (frHas()) return;
+      if (FR.me && FR.me.pub) throw frElsewhere();
+    }
+    var was = FR.keys, k = !startOver && was.length ? was[was.length - 1] : await frKeyOf(frRandom(32)), all = was.filter(function (x) { return x !== k; }).concat([k]);
+    if (!(await frSaveKeys(all))) throw bErr("This browser doesn't keep anything (a private window?): use another one for messages with friends.",
+                                             "这个浏览器不保存数据（是无痕窗口吗？）：请换一个浏览器来使用朋友消息。");
+    try { await frFetch("POST", "/me", startOver ? {pub: k.pub, start_over: true} : {pub: k.pub}); }
+    catch (e) {
+      if (e.status === 409) { await frSaveKeys(was); FR.listed = false; if (FR.wake) FR.wake(); throw frElsewhere(); }
+      throw e;                                        // no answer: it may have got there, so the secret stays
+    }
+    FR.keys = all; FR.me.pub = k.pub;
+  });
+  frHomeKey();
+}
+function frElsewhere() {
+  var e = bErr("Your messages with friends are on another device of yours: show them here first.", "你和朋友的消息在你的另一台设备上：请先让它们也显示在这里。");
+  e.elsewhere = true;
+  return e;
+}
+async function frHomeKey() {
+  // a copy for the home base, for the day no other device is left. It gives it out only from its own screen
+  if (!frHome() || !frHas() || FR.homeKey === FR.me.pub) return;
+  try {
+    var has = (await hbFetch("GET", "/api/friends")).data.key;
+    if (has !== FR.me.pub) {
+      var r = await hbFetch("PUT", "/api/friends/key", {secrets: FR.keys.map(function (k) { return k.hex; }).slice(-8)});
+      if (r.data && r.data.other) { FR.homeOther = true; return renderList(); }
+    }
+    FR.homeKey = FR.me.pub; FR.homeOther = false;
+  } catch (e) {}
+}
 
 // --- what this browser keeps
 function frDbOpen() {
@@ -3918,12 +4080,14 @@ async function frMove(from, to) {
 // --- the host: the list, and everything new as it comes
 async function frStart() {
   var tag = S.tag, run = (FR.run || 0) + 1, db = FR.db;
-  FR = {ok: false, run: run, db: db || null, me: null, friends: [], removed: [], cursor: 0, rev: -1, epoch: "", listed: false,
+  FR = {ok: false, run: run, db: db || null, me: null, keys: [], pairs: {}, peek: 0, seen: {}, friends: [], removed: [], cursor: 0, rev: -1, epoch: "", listed: false,
         msgs: {}, more: {}, blobs: {}, busy: {}, want: FR.want || "", link: FR.link || "", limits: {files: 12, bytes: 11 * 1048576, text: 20000}, wake: null};
   var got = await Promise.all([
     frDo("readonly", function (st) { return st("state").get(tag + "/state"); }),
-    frDo("readonly", function (st) { return st("msgs").getAll(tagRange(tag)); })]);
+    frDo("readonly", function (st) { return st("msgs").getAll(tagRange(tag)); }),
+    frLoadKeys(tag)]);
   if (FR.run !== run) return;
+  FR.keys = got[2];
   if (got[0]) { ["me", "friends", "removed", "cursor", "rev", "epoch"].forEach(function (k) { FR[k] = got[0][k]; }); FR.ok = true; }
   (got[1] || []).forEach(function (x) {
     if (x.m.status === "sending") x.m.status = "failed";       // the page closed before the host answered
@@ -3945,7 +4109,12 @@ async function frLoop(run) {
     if (document.hidden && FR.listed) { await frRest(300000); continue; }     // asked again when the page is shown
     try {
       if (!FR.listed) { await frList(run); if (FR.run === run) frLinkOpen(); }
-      else await frTake(await frFetch("GET", "/messages?after=" + FR.cursor + "&rev=" + FR.rev + "&wait=25"), run);
+      else {
+        // without the secret only the news that there is news: what it holds is fetched once this device can open it
+        var closed = !frHas(), v = await frFetch("GET", "/messages?after=" + (closed ? FR.peek : FR.cursor) + "&rev=" + FR.rev + "&wait=25");
+        if (!closed) await frTake(v, run);
+        else if (FR.run === run) { FR.peek = v.cursor; if (v.rev !== FR.rev || v.epoch !== FR.epoch) FR.listed = false; }
+      }
       bad = 0;
     } catch (e) {
       if (FR.run !== run) return;
@@ -3961,7 +4130,12 @@ async function frList(run) {
   var v = await frFetch("GET", "");
   if (FR.run !== run) return;
   if (v.epoch !== FR.epoch) { FR.epoch = v.epoch; FR.cursor = 0; }      // a new file on the host: its numbers start over
-  FR.me = v.me; FR.friends = v.friends || []; FR.rev = v.rev; FR.limits = v.limits || FR.limits;
+  FR.me = v.me; FR.rev = v.rev; FR.limits = v.limits || FR.limits; FR.peek = Math.max(FR.peek, v.cursor || 0);
+  if (!frHas()) FR.keys = await frLoadKeys(S.tag);              // another tab may have got it
+  var list = v.friends || [];
+  for (var i = 0; i < list.length; i++) { list[i].b = (frFind(list[i].id) || {}).b; await frCheck(list[i]); }
+  if (FR.run !== run) return;
+  FR.friends = list.filter(function (f) { return Object.keys(f.b || {}).length; });     // no bond this device can check: nobody it knows
   FR.ok = FR.listed = true;
   var gone = [];
   (v.removed || []).forEach(function (r) {              // removed on another device: its messages go here too
@@ -3970,7 +4144,7 @@ async function frList(run) {
   });
   FR.removed = v.removed || [];
   if (gone.length) frForget(gone);
-  frSaveState();
+  frSaveState(); frHomeKey(); frAsked(v.adding || []);
   if (isFR(S.cur)) {
     if (!frFind(S.cur.friend)) { S.cur = null; renderAll(); }
     else {
@@ -3984,11 +4158,18 @@ async function frList(run) {
 async function frTake(v, run) {
   if (FR.run !== run) return;
   if (v.epoch !== FR.epoch) { FR.listed = false; return; }
-  var touched = {}, got = [];
-  (v.messages || []).forEach(function (m) {
+  var touched = {}, got = [], news = [];
+  // from someone new, or connected anew: first their bond (the list), then the same messages once more
+  var first = (v.messages || []).find(function (m) { return !m.gone && !frBond(m); });
+  if (first && FR.missed !== first.id) { FR.missed = first.id; FR.listed = false; return; }
+  for (var j = 0; j < (v.messages || []).length; j++) {
+    var x = v.messages[j];
+    if (x.gone) news.push(x); else if (frFind(x.peer)) news.push(await frOpenBox(x));
+  }
+  if (FR.run !== run) return;
+  news.forEach(function (m) {
     if (m.gone) { frDropLocal(m.id, touched); return; }
     var l = frMsgs(m.peer), i = l.findIndex(function (x) { return x.id === m.id; });
-    delete m.seq;
     if (i >= 0) l[i] = m; else l.push(m);
     l.sort(frOrder);
     touched[m.peer] = 1; got.push(m);
@@ -4027,6 +4208,8 @@ function frFile(m, n) {
   var p = FR.blobs[k] = (async function () {
     var had = await frDo("readonly", function (st) { return st("files").get(tag + "/" + k); }), b = had && had.blob;
     if (!b) {
+      var bond = frBond(m), meta = (m.files || [])[n] || {};
+      if (!bond) throw bErr("This device can't open it.", "这台设备打不开它。");
       try { b = await frFetch("GET", "/files/" + m.id + "/" + n, null, true); }
       catch (e) {
         if (!frHome()) throw e;
@@ -4034,6 +4217,9 @@ function frFile(m, n) {
         if (!r.ok) throw e;
         b = await r.blob();
       }
+      // only a picture is ever shown; anything else is bytes to save, whatever the sender calls it
+      b = new Blob([await frUnseal(await frPartKey(bond, m.id, m.from, String(n)), new Uint8Array(await b.arrayBuffer()))],
+                   {type: /^image\/(png|jpeg|webp|gif)$/.test(meta.mime) ? meta.mime : "application/octet-stream"});
       if (!frKept()) await frDo("readwrite", function (st) { st("files").put({k: tag + "/" + k, blob: b}); });
     }
     return {blob: b, url: URL.createObjectURL(b)};
@@ -4060,6 +4246,13 @@ function frBadge() {
 // --- the list and the message window
 function frGroupHTML() {
   if (!FR.ok) return "";
+  var row = function (id, title, sub) {
+    return '<div class="conv fr-row" data-fr="' + id + '"><button type="button" class="conv-open"><span class="t"><span class="fr-face" aria-hidden="true">' + FR_LOCK_SVG +
+      '</span><span class="fr-two"><span class="fr-name">' + esc(title) + '</span><span class="muted fr-sub">' + esc(sub) + "</span></span></span></button></div>";
+  };
+  if (frLocked()) return '<div class="conv-group fr-group">' + esc(L("Friends", "朋友")) + "</div>" +
+    row("join", L("Show Your Messages Here", "在这里显示你的消息"), L("They're on your other devices", "它们在你的其他设备上")) +
+    '<div class="conv-group">' + esc(L("Chats", "对话")) + "</div>";
   var rows = FR.friends.slice().sort(function (a, b) { return ((frLast(b) || {}).at || b.since) - ((frLast(a) || {}).at || a.since); });
   return '<div class="conv-group fr-group">' + esc(L("Friends", "朋友")) + "</div>" + rows.map(function (f) {
     var l = frLast(f), n = frUnread(f), sub = !l ? L("Connected ", "已连接 ") + ago(f.since)
@@ -4070,7 +4263,8 @@ function frGroupHTML() {
       '<span class="muted">' + (n ? '<span class="fr-n" aria-label="' + esc(L(n + " unread", n + " 条未读")) + '">' + n + "</span>" : esc(l ? ago(l.at) : "")) + "</span></button>" +
       '<span class="conv-acts"><button type="button" class="conv-del" aria-label="' + esc(L("Remove " + f.name, "移除 " + f.name)) +
       '" title="' + esc(L("Remove Friend", "移除朋友")) + '">' + TRASH_SVG + "</button></span></div>";
-  }).join("") + '<div class="conv fr-row fr-add" data-fr="add"><button type="button" class="conv-open"><span class="t">' +
+  }).join("") + (frHas() && FR.homeOther && frHome() ? row("earlier", L("Get Your Earlier Messages", "找回以前的消息"), L("From your home base's screen", "在家庭基地的屏幕上确认")) : "") +
+    '<div class="conv fr-row fr-add" data-fr="add"><button type="button" class="conv-open"><span class="t">' +
     esc(L("Add a Friend", "添加朋友")) + '</span><span class="muted oc-plus" aria-hidden="true">＋</span></button></div>' +
     '<div class="conv-group">' + esc(L("Chats", "对话")) + "</div>";
 }
@@ -4106,7 +4300,7 @@ async function frEarlier(quiet) {
     var v = (await hbFetch("GET", "/api/friends/" + id + "/messages?n=" + (quiet ? 20 : 40) + "&before=" + (l.length ? l[0].at : 9e15))).data;
     var have = {};
     frMsgs(id).forEach(function (m) { have[m.id] = 1; });
-    var add = (v.messages || []).filter(function (m) { return !have[m.id]; }).map(function (m) { return Object.assign({peer: id}, m); });
+    var add = await Promise.all((v.messages || []).filter(function (m) { return !have[m.id]; }).map(function (m) { return frOpenBox(Object.assign({peer: id}, m)); }));
     FR.msgs[id] = add.concat(frMsgs(id)).sort(frOrder);
     FR.more[id] = !!v.more;
     if (quiet) frTidy(id, v.messages || []);
@@ -4173,6 +4367,8 @@ function frMsgHTML(m, prev) {
   var state = m.status === "sending" ? L("Sending…", "正在发送…")
     : m.status === "failed" ? L("Not sent", "没有发出") + (m.error ? L(": ", "：") + m.error : "")
     : d.toLocaleTimeString(LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined, {hour: "numeric", minute: "2-digit"});
+  if (m.bad) return h + '<div class="msg ' + (mine ? "user" : "friend") + '" data-id="' + esc(m.id) + '"><div class="fr-col"><p class="muted small">' +
+    esc(L("A message this device can't open.", "这台设备打不开这条消息。")) + ' <button type="button" class="linkish" data-fract="del">' + esc(L("Delete", "删除")) + "</button></p></div></div>";
   return h + '<div class="msg ' + (mine ? "user" : "friend") + '" data-id="' + esc(m.id) + '"><div class="fr-col"><div class="bubble">' +
     (m.text ? '<div class="text">' + frText(m.text) + "</div>" : "") + frPicsHTML(m) +
     (parts ? '<div class="fr-card">' + parts + "</div>" : "") + "</div>" +
@@ -4184,8 +4380,8 @@ function frMsgHTML(m, prev) {
 function frLogHTML(c) {
   var l = c.messages, f = frFind(c.friend);
   if (!l.length) return '<div class="empty fr-empty"><h1>' + esc(c.title) + '</h1><p class="muted">' +
-    esc(L("Say hello, or press Share under a reply in one of your chats. Only " + c.title + " sees what you send; no agent reads it.",
-          "打个招呼，或者在你的对话里点回复下面的“分享”。只有 " + c.title + " 能看到你发的内容，智能体不会读到。")) + "</p></div>";
+    esc(L("Say hello, or press Share under a reply in one of your chats. Only " + c.title + " can open what you send: not the host, and no agent.",
+          "打个招呼，或者在你的对话里点回复下面的“分享”。只有 " + c.title + " 能打开你发的内容，主机和智能体都不能。")) + "</p></div>";
   l = l.slice(-(c.draw || FR_DRAW));
   return l.map(function (m, i) { return frMsgHTML(m, l[i - 1]); }).join("") +
     (f && f.gone ? '<p class="muted small fr-over">' + esc(L("You and " + c.title + " aren't connected any more. You can still read what you have.",
@@ -4255,7 +4451,7 @@ async function frPush(m) {
   frShow(m.peer, true);
   await frSaveMsg(m);
   try {
-    var r = await frFetch("POST", "/" + m.peer + "/messages", m.out);
+    var r = await frLockSend(m);
     var l = frMsgs(m.peer), i = l.findIndex(function (x) { return x.id === m.id; });     // the news may have brought it already
     var done = i >= 0 && !l[i].status ? l[i] : Object.assign({}, m, {at: r.at});
     delete done.status; delete done.out; delete done.error;
@@ -4270,6 +4466,24 @@ async function frPush(m) {
     await frSaveMsg(m);
     frShow(m.peer);
     return false;
+  }
+}
+async function frLockSend(m, again) {
+  var f = frFind(m.peer), b = f && f.b && f.b[f.bond];
+  if (!b || f.gone) throw bErr("you aren't connected any more", "你们已不再是朋友");
+  m.bond = f.bond;
+  var body = JSON.stringify({text: m.text, shared: m.shared, files: m.files.map(function (x) { return {name: x.name, mime: x.mime, size: x.size, of: x.of}; })});
+  body = frU8(body);
+  var padded = new Uint8Array(Math.ceil(body.length / 512) * 512).fill(32);         // so its size says little
+  padded.set(body);
+  if (padded.length > 2 * 1048576 - 1024) throw bErr("it is too long to send", "内容太长，无法发送");
+  var out = {id: m.out.id, bond: m.bond, box: frB64(await frSeal(await frPartKey(b, m.id, "me", "m"), padded)), files: []};
+  for (var n = 0; n < m.out.files.length; n++) out.files.push(frB64(await frSeal(await frPartKey(b, m.id, "me", String(n)), frUnb64(m.out.files[n].data))));
+  try { return await frFetch("POST", "/" + m.peer + "/messages", out); }
+  catch (e) {
+    if (again || e.kind !== "bond_changed") throw e;
+    await frList(FR.run);                             // connected anew meanwhile: locked for the new bond
+    return frLockSend(m, true);
   }
 }
 async function frKeepOne(m, n) {
@@ -4360,12 +4574,13 @@ function frChipHTML() {
 // --- the sheet: what to do with a message, a reply to a friend, adding a friend, opening a friend link
 var FRS = null;
 function frSheet(v) {
+  if (FRS !== v) frAddStop(FRS);
   FRS = v;
   var d = $("#fr-sheet");
   frSheetDraw();
   if (!d.open) openSheet(d);
 }
-function frSheetClose() { FRS = null; if ($("#fr-sheet").open) $("#fr-sheet").close(); }
+function frSheetClose() { frAddStop(FRS); FRS = null; if ($("#fr-sheet").open) $("#fr-sheet").close(); }
 function frRowBtn(act, title, sub, more) {
   return '<button type="button" class="row-btn fr-to" data-frs="' + esc(act) + '"' + (more || "") + '><span class="fr-two"><span>' + esc(title) + "</span>" +
     (sub ? '<span class="muted small">' + esc(sub) + "</span>" : "") + "</span></button>";
@@ -4418,17 +4633,22 @@ function frSheetDraw() {
     h += '<label for="fr-paste">' + esc(L("Got a Link?", "收到了链接？")) + '</label><div class="home-row"><input id="fr-paste" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#friend=mtf_…">' +
       '<button type="button" class="btn small" data-frs="paste">' + esc(L("Open", "打开")) + "</button></div>";
     h += '<p class="chat-error" role="alert"' + (v.err ? "" : " hidden") + ">" + esc(v.err || "") + "</p>";
+  } else if (v.do === "join" || v.do === "device") {
+    t = v.do === "join" ? L("Your Messages with Friends", "你和朋友的消息") : L("New Device", "新设备");
+    h = v.do === "join" ? frJoinHTML(v) : frDeviceHTML(v);
   } else if (v.do === "link") {
     t = L("Friend Link", "朋友链接");
     h = v.err ? '<p class="chat-error">' + esc(v.err) + "</p>" : !v.name ? "<p>" + esc(L("Opening…", "正在打开…")) + "</p>"
       : v.you ? "<p>" + esc(L("This is your own friend link. Send it to the person you want to connect with.", "这是你自己的朋友链接。把它发给你想连接的人。")) + "</p>"
       : '<p class="fr-ask">' + esc(L("Connect with " + v.name + "?", "和 " + v.name + " 连接？")) + '</p><p class="muted small">' +
-        esc(L("You can write to each other and share things from your chats. Neither of you sees the other's chats, and no agent reads your messages. " + v.name + " sees your name: " + (FR.me ? FR.me.name : "") + ".",
-              "你们可以互发消息，分享对话里的内容。双方都看不到对方的对话，智能体也不会读你们的消息。" + v.name + " 会看到你的名字：" + (FR.me ? FR.me.name : "") + "。")) + "</p>" +
-        '<p class="fr-btns"><button type="button" class="btn primary" data-frs="accept"' + (v.busy ? " disabled" : "") + ">" + esc(L("Connect", "连接")) + '</button><button type="button" class="btn" data-frs="notnow">' + esc(L("Not Now", "以后再说")) + "</button></p>" + frAppLink(v.code);
+        esc(L("You can write to each other and share things from your chats. Only the two of you can open what you write: not the host, and no agent. Neither of you sees the other's chats. " + v.name + " sees your name: " + (FR.me ? FR.me.name : "") + ".",
+              "你们可以互发消息，分享对话里的内容。只有你们两个能打开这些消息，主机和智能体都不能。双方都看不到对方的对话。" + v.name + " 会看到你的名字：" + (FR.me ? FR.me.name : "") + "。")) + "</p>" + (frLocked() ? "<p>" +
+        esc(L("You already have messages with friends on another device. Show them here first, then this link opens again.", "你的另一台设备上已有朋友消息。先让它们显示在这里，然后这个链接会再次打开。")) +
+        '</p><p><button type="button" class="btn primary" data-frs="joinfirst">' + esc(L("Show Them Here", "显示在这里")) + "</button></p>" :
+        '<p class="fr-btns"><button type="button" class="btn primary" data-frs="accept"' + (v.busy ? " disabled" : "") + ">" + esc(L("Connect", "连接")) + '</button><button type="button" class="btn" data-frs="notnow">' + esc(L("Not Now", "以后再说")) + "</button></p>") + frAppLink(v.code);
   }
   $("#fr-sheet-title").textContent = t;
-  $("#fr-sheet .sheet-done").textContent = v.do === "share" || v.do === "use" ? L("Cancel", "取消") : L("Done", "完成");
+  $("#fr-sheet .sheet-done").textContent = v.do === "share" || v.do === "use" || (v.do === "join" && v.state !== "over") ? L("Cancel", "取消") : L("Done", "完成");
   $("#fr-sheet-body").innerHTML = h;
 }
 function frAll(m) { return [m.text].concat((m.shared || []).map(function (p) { return p.content; })).filter(Boolean).join("\n\n"); }
@@ -4436,6 +4656,7 @@ function frShareFrom(id) {
   // under a reply in a chat: the reply, what was asked, their pictures
   var c = S.cur, i = c ? c.messages.findIndex(function (m) { return m.id === id; }) : -1, r = c && c.messages[i];
   if (!r) return;
+  if (frLocked()) return frJoinOpen();
   var u = c.messages[i - 1], parts = [], cut = function (s) { return s.replace(/\s+/g, " ").trim().slice(0, 90); };
   if (u && u.role === "user") {
     var n = picsCount(u);
@@ -4463,6 +4684,7 @@ async function frShareSend(v) {
     (picsData(u.m) || []).forEach(function (d, i) { files.push(frDataFile(d, "picture-" + (i + 1), 0)); });
   }
   if (r) shared.push({role: "assistant", content: memStrip(r.m.content || "", false), at: r.m.ended || r.m.started || undefined, model: r.m.model || undefined});
+  if (shared.reduce(function (n, p) { return n + p.content.length; }, 0) > 400000) throw bErr("That is too long for one message: untick something.", "内容太长，一条消息放不下：请取消勾选一些。");
   if (f) for (var i = 0; i < f.files.length; i++) {
     var x = await fetch(fileUrl(f.m.agent.id, f.files[i].path), {headers: authHeaders()});
     if (!x.ok) throw bErr(f.files[i].path + " is no longer on the host.", f.files[i].path + " 已经不在主机上了。");
@@ -4478,6 +4700,7 @@ function frAppLink(code) {
   return /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     ? '<a class="linkish" href="localai://friend/' + esc(code) + '">' + esc(L("Open in the Local AI App", "在 Local AI App 中打开")) + "</a>" : "";
 }
+async function frKeep(k, code) { return frB64(await frSeal(await frHk(frUnhex(k.hex), "keep"), code)); }
 function frLinkUrl(code) { return location.origin + location.pathname + "#friend=" + code; }
 function frLinkCode(s) { return (/(?:#friend=|^\s*)(mtf_[A-Za-z0-9_-]{32})\s*$/.exec(String(s || "")) || [])[1] || ""; }
 async function frAdd() {
@@ -4505,8 +4728,12 @@ async function frLinkOpen() {
   if (!FR.ok) { toast(L("This host doesn't have messages between friends yet.", "这台主机还没有朋友消息功能。")); return; }
   var v = {do: "link", code: code};
   frSheet(v);
-  try { Object.assign(v, await frFetch("POST", "/links/look", {code: code})); }
-  catch (e) { v.err = frErr(e); }
+  try {
+    var got = await frFetch("POST", "/links/look", {look: frHex(await frHk(code, "look"))});
+    // who made it and with which lock: proven with the code, which the host never had
+    if (got.mac !== await frHmac(await frHk(code, "bond"), frJ("maker", got.id, got.name, got.pub))) throw bErr("This link doesn't check out. Ask for a new one.", "这个链接没有通过检查，请让对方重新发一个。");
+    Object.assign(v, got);
+  } catch (e) { v.err = frErr(e); }
   if (FRS !== v) return;
   if (v.friend) { frSheetClose(); toast(L("You're already connected with " + v.name + ".", "你已经和 " + v.name + " 连接了。")); return frOpen(v.friend); }
   frSheetDraw();
@@ -4514,7 +4741,7 @@ async function frLinkOpen() {
 $("#fr-sheet").addEventListener("keydown", function (ev) {      // Enter in the link field opens it, not "Done"
   if (ev.key === "Enter" && ev.target.id === "fr-paste") { ev.preventDefault(); document.querySelector('#fr-sheet [data-frs="paste"]').click(); }
 });
-$("#fr-sheet").addEventListener("close", function () { FRS = null; });
+$("#fr-sheet").addEventListener("close", function () { frAddStop(FRS); FRS = null; });
 $("#fr-sheet").addEventListener("click", async function (ev) {
   var b = ev.target.closest("[data-frs]"), v = FRS, act = b && b.dataset.frs;
   if (!b || !v) return;
@@ -4527,6 +4754,9 @@ $("#fr-sheet").addEventListener("click", async function (ev) {
   if (act === "notnow") return frSheetClose();
   if (act === "linkcopy") return copyText(v.link);
   if (act === "linkshare") return navigator.share({text: L("Let's connect on Lucky & Sourdough: ", "在 Lucky & Sourdough 上加个朋友："), url: v.link}).catch(function () {});
+  if (act === "joinfirst") return frJoinOpen(v.code);
+  if (v.do === "join") return frJoinAct(v, act);
+  if (v.do === "device") return frDeviceAct(v, act);
   if (act === "paste") {
     var code = frLinkCode($("#fr-paste").value);
     if (!code) { v.err = L("That isn't a friend link.", "这不是朋友链接。"); return frSheetDraw(); }
@@ -4543,20 +4773,223 @@ $("#fr-sheet").addEventListener("click", async function (ev) {
       toast(ok ? L("Sent to " + name + ".", "已发给 " + name + "。") : L("Not sent yet: try again in your messages with " + name + ".", "还没有发出：请在和 " + name + " 的消息里重试。"));
       return;
     }
-    if (act === "linkmake") v.link = frLinkUrl((await frFetch("POST", "/links", {})).code);
+    if (act === "linkmake") {
+      await frEnsure();
+      var code = "mtf_" + frB64(frRandom(24)).replace(/\+/g, "-").replace(/\//g, "_"), me = FR.me, k = frMine(me.pub);
+      await frFetch("POST", "/links", {look: frHex(await frHk(code, "look")), pub: k.pub, keep: await frKeep(k, code),
+        mac: await frHmac(await frHk(code, "bond"), frJ("maker", me.id, me.name, k.pub))});
+      v.link = frLinkUrl(code);
+    }
     if (act.indexOf("linkdel:") === 0) { await frFetch("DELETE", "/links/" + act.slice(8)); v.links = v.links.filter(function (l) { return l.id !== act.slice(8); }); }
     if (act === "accept") {
-      var f = await frFetch("POST", "/links/accept", {code: v.code});
+      await frEnsure();
+      var mk = frMine(FR.me.pub);
+      var f = await frFetch("POST", "/links/accept", {look: frHex(await frHk(v.code, "look")), pub: mk.pub, keep: await frKeep(mk, v.code),
+        mac: await frHmac(await frHk(v.code, "bond"), frJ("taker", FR.me.id, FR.me.name, mk.pub, v.id, v.pub))});
       FR.want = f.id; FR.listed = false;
       frSheetClose();
       toast(L("You're connected with " + f.name + ".", "你和 " + f.name + " 连接上了。"));
       await frList(FR.run);
       return;
     }
-  } catch (e) { v.err = e.en ? e.message : frErr(e); }
+  } catch (e) {
+    if (e.elsewhere) return frJoinOpen(v.code);
+    v.err = e.en ? e.message : frErr(e);
+  }
   v.busy = false;
   if (FRS === v) frSheetDraw();
 });
+
+// --- another device of the same person. The new one shows three pictures, one used already offers three rows of them; the
+// person taps the match there, and the secret goes over, locked. A host in between couldn't make both show the same.
+function frLabel() {
+  var u = navigator.userAgent, d = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? "Android"
+    : /Macintosh/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
+  var b = /Edg\//.test(u) ? "Edge" : /Firefox|FxiOS/.test(u) ? "Firefox" : /Chrome|CriOS/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : L("Browser", "浏览器");
+  return (d ? d + " · " : "") + b;
+}
+async function frPics(hash) { return Array.from(frUnhex((await sha256hex(frJ("pictures", hash))).slice(0, 6)), function (b) { return FR_PICS[b % 64]; }); }
+async function frAddFetch(via, method, path, body) {
+  // the host, or the home base: the same questions
+  if (via !== "home") return frFetch(method, path, body);
+  var r = await hbFetch(method, "/api/friends" + path, body);
+  return r.data || {};
+}
+function frAddStop(v) {
+  // the sheet was closed on the way: the other side hears of it
+  if (!v || (v.do !== "join" && v.do !== "device") || !v.aid || v.over) return;
+  v.over = true;
+  frAddFetch(v.via, "POST", "/devices/" + v.aid + "/refuse", {}).catch(function () {});
+}
+async function frAddWait(v, state) {
+  while (FRS === v && !v.over) {
+    var r = await frAddFetch(v.via, "GET", "/devices/" + v.aid + "?state=" + state + "&wait=20");
+    if (r.state !== state) return r;
+  }
+  throw Object.assign(new Error("closed"), {closed: true});
+}
+function frPicsBig(p) { return '<p class="fr-three" role="img" aria-label="' + esc(p.join(" ")) + '">' + p.map(esc).join(" ") + "</p>"; }
+
+// the new device
+async function frJoinOpen(code) {
+  var v = {do: "join", state: "start", code: code || ""};
+  frSheet(v);
+  if (frHome()) try { v.home = !!(await hbFetch("GET", "/api/friends")).data.key; } catch (e) {}
+  if (FRS === v && v.home) frSheetDraw();
+  frJoinRun(v, "host");
+}
+function frJoin(via) { var v = {do: "join", state: "start", home: true}; frSheet(v); frJoinRun(v, via); }
+async function frJoinRun(v, via) {
+  if (v.aid) frAddStop(Object.assign({}, v));
+  Object.assign(v, {via: via, state: "wait", aid: "", over: false, err: "", pics: null, got: null, terminal: false});
+  var turn = v.turn = (v.turn || 0) + 1, on = function () { return FRS === v && v.turn === turn; };
+  frSheetDraw();
+  try {
+    var me = await frKeyOf(frRandom(32)), nonce = frHex(frRandom(16));
+    var aid = (await frAddFetch(via, "POST", "/devices", {commit: await sha256hex(frJ("commit", me.pub, nonce)), label: frLabel(), lang: LocalAiI18n.lang()})).id;
+    if (!on()) return frAddStop({do: "join", via: via, aid: aid});
+    v.aid = aid;
+    var r = await frAddWait(v, "asked");
+    if (!on()) return;
+    if (r.state !== "answered") throw frRefused();
+    var shown = await frAddFetch(via, "POST", "/devices/" + aid + "/show", {pub: me.pub, nonce: nonce});
+    var hash = await sha256hex(frJ("add", me.pub, nonce, r.answer.pub, r.answer.nonce));
+    v.pics = await frPics(hash); v.state = "pics"; v.terminal = !!shown.terminal;
+    if (!on()) return;
+    frSheetDraw();
+    r = await frAddWait(v, "shown");
+    if (!on()) return;
+    if (r.state !== "given") throw frRefused();
+    v.over = true;
+    v.got = JSON.parse(new TextDecoder().decode(await frUnseal(await frHk(await frDh(me, r.answer.pub), "give\n" + hash), frUnb64(r.box)))).secrets;
+    v.state = "ready";
+  } catch (e) {
+    if (!on() || e.closed) return;
+    v.over = true; v.state = "failed"; v.err = e.en || e.status ? e.message : e instanceof TypeError ? frErr(e) : L("That didn't work. Try again.", "没有成功，请重试。");
+  }
+  frSheetDraw();
+}
+function frRefused() { return bErr("Your other device didn't add this one: other pictures were picked, or it was cancelled.", "你的另一台设备没有添加这台：选了别的图案，或者取消了。"); }
+function frJoinHTML(v) {
+  var home = v.via === "home", b = function (act, text, more) { return '<button type="button" class="btn ' + (more || "") + '" data-frs="' + act + '">' + esc(text) + "</button>"; }, h = "";
+  if (v.state === "start" || v.state === "wait") {
+    h = home ? "<p>" + esc(L("Asking your home base…", "正在询问你的家庭基地…")) + "</p>" :
+      "<p><b>" + esc(L("Open Local AI on a device where you already see your friends.", "在已经能看到朋友消息的设备上打开 Local AI。")) + "</b></p><p>" +
+      esc(L("It asks whether this new device is yours. Press It's Me there.", "它会问这台新设备是不是你的，请在那里点“是我”。")) + '</p><p class="muted small">' + esc(L("Waiting…", "正在等待…")) + "</p>";
+  } else if (v.state === "pics") {
+    h = "<p><b>" + esc(home ? L("Pick these pictures on your home base's screen.", "在家庭基地的屏幕上选出这些图案。") : L("Tap these pictures on your other device.", "在另一台设备上点选这些图案。")) + "</b></p>" + frPicsBig(v.pics) +
+      (home && v.terminal ? '<p class="muted small">' + esc(L("It has no screen to ask on. In its Terminal, type:", "它没有可以提问的屏幕。请在它的终端里输入：")) + "</p><pre class=\"cmd\">~/.local_ai/bin/local-ai-assist home device</pre>" : "");
+  } else if (v.state === "ready") {
+    h = "<p><b>" + esc(home ? L("Did you just pick these pictures on your home base's screen?", "你刚才在家庭基地的屏幕上选了这些图案吗？") : L("Did you just tap these pictures on your other device?", "你刚才在另一台设备上点选了这些图案吗？")) + "</b></p>" + frPicsBig(v.pics) +
+      '<p class="fr-btns">' + b("adopt", L("Yes, Show My Messages", "是的，显示我的消息"), "primary") + b("notme", L("No", "不是")) + "</p>";
+  } else if (v.state === "failed") {
+    h = '<p class="chat-error" role="alert">' + esc(v.err) + '</p><p>' + b("again", L("Try Again", "重试"), "primary") + "</p>";
+  }
+  if (v.state === "over") return "<p>" + esc(v.err) + "</p>";
+  // the other ways only for who needs them: starting over by mistake would cost a new link for every friend
+  if ((v.state === "wait" || v.state === "start" || v.state === "failed") && !FR.keys.length) {
+    h += '<div class="group fr-other">' + (home ? frRowBtn("viahost", L("Use Another Device", "用另一台设备"), "") : "") +
+      (!v.none ? frRowBtn("none", L("I Don't Have Another Device Here", "我手边没有其他设备"), "")
+       : (v.home && !home ? frRowBtn("viahome", L("Use the Home Base's Screen", "用家庭基地的屏幕"), L("It keeps a copy, and gives it out only there", "它保存着一份，只能在那里确认")) : "") +
+         frRowBtn("startover", L("Start Over…", "重新开始…"), L("Only if none of your devices has your messages any more", "只在你的设备上都已经没有这些消息时"))) + "</div>";
+  }
+  return h;
+}
+async function frJoinAct(v, act) {
+  if (act === "again") return frJoinRun(v, v.via);
+  if (act === "none") { v.none = true; return frSheetDraw(); }
+  if (act === "viahome") return frJoinRun(v, "home");
+  if (act === "viahost") return frJoinRun(v, "host");
+  if (act === "notme") { v.state = "failed"; v.got = null; v.err = L("Then nothing was taken over. Try again.", "那么没有接收任何内容。请重试。"); return frSheetDraw(); }
+  if (act === "startover") {
+    if (!confirm(L("Start over? Do this only if none of your devices has your messages any more. Your friends stay as they are, but each of them needs a new link from you, and the messages you had can't be shown here.",
+                   "重新开始吗？只有当你的设备上都已经没有这些消息时才这样做。每位朋友都需要你重新发一个链接，以前的消息无法在这里显示。"))) return;
+    try { await frEnsure(true); } catch (e) { v.state = "failed"; v.err = frErr(e); return frSheetDraw(); }
+    return frJoined(v);
+  }
+  if (act === "adopt" && v.got) {
+    try {
+      var add = [];
+      for (var i = 0; i < v.got.length; i++) add.push(await frKeyOf(frUnhex(v.got[i])));
+      await frOneTab(async function () {
+        var mine = await frLoadKeys(S.tag), all = add.filter(function (k) { return !mine.some(function (x) { return x.pub === k.pub; }); });
+        // the one in use goes last
+        all = all.concat(mine).sort(function (a, b) { return (a.pub === FR.me.pub) - (b.pub === FR.me.pub); });
+        if (!(await frSaveKeys(all))) throw bErr("This browser doesn't keep anything (a private window?): use another one for messages with friends.", "这个浏览器不保存数据（是无痕窗口吗？）：请换一个浏览器来使用朋友消息。");
+        FR.keys = all;
+      });
+    } catch (e) { v.state = "failed"; v.err = e.en ? e.message : L("That didn't work. Try again.", "没有成功，请重试。"); return frSheetDraw(); }
+    if (!frHas()) { v.state = "failed"; v.err = L("Your other device has earlier messages only. Try one you used more recently.", "你的另一台设备只有更早的消息。请用最近用过的设备重试。"); return frSheetDraw(); }
+    return frJoined(v);
+  }
+}
+async function frJoined(v) {
+  // this device has it now: everything the host still has, and the friend link that was waiting
+  var code = v.code;
+  FR.cursor = 0; FR.missed = ""; FR.homeKey = ""; FR.more = {};
+  frSheetClose();
+  try { await frList(FR.run); } catch (e) { FR.listed = false; }
+  if (FR.wake) FR.wake();
+  renderAll();
+  if (code) { FR.link = code; return frLinkOpen(); }
+  toast(L("Your messages with friends show up here now.", "你和朋友的消息现在会显示在这里。"));
+}
+
+// a device that is used already
+function frAsked(list) {
+  var a = frHas() && list.find(function (x) { return x.state === "asked" && !FR.seen[x.id]; }), run = FR.run;
+  FR.adding = list;
+  // answered on another device, or given up: the question goes here too
+  if (FRS && FRS.do === "device" && FRS.state === "ask" && !list.some(function (x) { return x.id === FRS.aid && x.state === "asked"; })) { FRS.over = true; frSheetClose(); }
+  if (!a || document.hidden) return;
+  // not over something else the person is doing: once that is closed
+  if (document.querySelector("dialog[open]")) { setTimeout(function () { if (FR.run === run) frAsked(FR.adding); }, 1500); return; }
+  FR.seen[a.id] = 1;
+  frSheet({do: "device", state: "ask", aid: a.id, label: a.label});
+}
+function frDeviceHTML(v) {
+  var b = function (act, text, more) { return '<button type="button" class="btn ' + (more || "") + '" data-frs="' + act + '">' + esc(text) + "</button>"; };
+  if (v.state === "ask") return '<p class="fr-ask">' + esc(v.label) + "</p><p>" + esc(L("This device asks to show your messages with friends. Did you just start that?", "这台设备想显示你和朋友的消息。是你刚才在上面操作的吗？")) +
+    '</p><p class="fr-btns">' + b("itsme", L("It's Me", "是我"), "primary") + b("no", L("Not Me", "不是我")) + "</p>";
+  if (v.state === "wait") return "<p>" + esc(L("One moment…", "请稍候…")) + "</p>";
+  if (v.state === "pick") return "<p><b>" + esc(L("Which pictures does the new device show?", "新设备上显示的是哪些图案？")) + '</b></p><div class="group">' + v.rows.map(function (r, i) {
+    return '<button type="button" class="row-btn fr-to fr-row3" data-frs="pick:' + i + '">' + esc(r) + "</button>"; }).join("") + "</div><p>" + b("no", L("None of These", "都不是")) + "</p>";
+  return "<p>" + esc(v.err) + "</p>" + (v.warn ? '<p class="muted small">' + esc(L("If you didn't start this yourself, someone else may have your Local AI key: replace it under Settings → Key.",
+    "如果不是你自己操作的，别人可能有你的 Local AI 密钥：请在“设置 → 密钥”里更换。")) + "</p>" : "");
+}
+async function frDeviceAct(v, act) {
+  var path = "/devices/" + v.aid, end = function (text, warn) { v.over = true; v.state = "over"; v.err = text; v.warn = warn; if (FRS === v) frSheetDraw(); };
+  try {
+    if (act === "itsme") {
+      v.state = "wait"; frSheetDraw();
+      var o = await frKeyOf(frRandom(32)), nonce = frHex(frRandom(16)), a = await frFetch("GET", path);
+      if (a.state !== "asked") return end(L("Another of your devices is doing this already.", "你的另一台设备已经在处理了。"));
+      await frFetch("POST", path + "/answer", {pub: o.pub, nonce: nonce});
+      var r = await frAddWait(v, "answered");
+      if (r.state !== "shown") return end(L("The new device stopped.", "新设备已停止。"));
+      if (await sha256hex(frJ("commit", r.show.pub, r.show.nonce)) !== a.commit) { await frFetch("POST", path + "/refuse", {}); return end(L("That device doesn't check out. Nothing was shared.", "那台设备没有通过检查，没有分享任何内容。"), true); }
+      v.hash = await sha256hex(frJ("add", r.show.pub, r.show.nonce, o.pub, nonce)); v.key = o; v.pub = r.show.pub;
+      var right = await frPics(v.hash), used = right.slice(), rows = [right];
+      while (rows.length < 3) {
+        var row = [];
+        while (row.length < 3) { var x = FR_PICS[frRandom(1)[0] % 64]; if (used.indexOf(x) < 0) { row.push(x); used.push(x); } }
+        rows.push(row);
+      }
+      v.at = frRandom(4)[0] % 3; rows[0] = rows[v.at]; rows[v.at] = right;
+      v.rows = rows.map(function (x) { return x.join(" "); }); v.state = "pick";
+      if (FRS === v) frSheetDraw();
+      return;
+    }
+    if (act === "no") { frAddStop(v); return end(L("Nothing was shared.", "没有分享任何内容。"), true); }
+    if (act.indexOf("pick:") === 0 && v.state === "pick") {
+      if (+act.slice(5) !== v.at) { frAddStop(v); return end(L("Those aren't its pictures, so nothing was shared. If the device is yours, start again on it.", "这不是它显示的图案，所以没有分享任何内容。如果那台设备是你的，请在它上面重新开始。"), true); }
+      v.state = "wait"; frSheetDraw();
+      var box = await frSeal(await frHk(await frDh(v.key, v.pub), "give\n" + v.hash), JSON.stringify({secrets: FR.keys.map(function (k) { return k.hex; }).slice(-8)}));
+      await frFetch("POST", path + "/give", {box: frB64(box)});
+      return end(L("Added. Now press Yes on " + v.label + ".", "已添加。现在请在 " + v.label + " 上点“是的”。"));
+    }
+  } catch (e) { if (!e.closed) end(frErr(e)); }
+}
 async function frSaveFile(m, n) {
   try {
     var f = await frFile(m, n), a = document.createElement("a");
@@ -4572,7 +5005,7 @@ $("#msgs").addEventListener("click", function (ev) {
   if (file) return frSaveFile(m, +file.dataset.frf.split("/")[1]);
   if (act && act.dataset.fract === "again") return frPush(m);
   if (act && act.dataset.fract === "del") return frDelete(m);
-  if (m.status || (!act && !t.closest(".bubble")) || String(window.getSelection ? window.getSelection() : "")) return;
+  if (m.bad || m.status || (!act && !t.closest(".bubble")) || String(window.getSelection ? window.getSelection() : "")) return;
   frSheet({do: "use", m: m});                           // a tap on a message, or its Share
 });
 document.addEventListener("click", function (ev) {
@@ -4582,6 +5015,7 @@ document.addEventListener("click", function (ev) {
 ["visibilitychange", "online"].forEach(function (n) {
   (n === "online" ? window : document).addEventListener(n, function () {
     if (document.hidden) return;
+    if ((FR.adding || []).length) FR.listed = false;      // a new device may have asked while nobody was looking
     if (FR.wake) FR.wake();
     if (isFR(S.cur)) frRead(S.cur.friend);
   });
@@ -5239,6 +5673,8 @@ $("#conv-list").addEventListener("click", function (ev) {
     if (row.classList.contains("swiped") && !ev.target.closest(".conv-acts")) return unswipe();
     if (ev.target.closest(".conv-del")) return frRemove(fr);
     if (fr === "add") return frAdd();
+    if (fr === "join") return frJoinOpen();
+    if (fr === "earlier") return frJoin("home");
     return isFR(S.cur) && S.cur.friend === fr ? closeSide() : frOpen(fr);
   }
   if (row && row.dataset.oc) return S.cur && S.cur.oc === row.dataset.oc ? closeSide() : ocOpen(row.dataset.oc);
@@ -5871,8 +6307,8 @@ function renderComposer() {
     var fgone = !frFind(S.cur.friend) || frFind(S.cur.friend).gone;
     $("#input").placeholder = L("Message " + S.cur.title, "发消息给 " + S.cur.title);
     $("#hint").textContent = fgone ? L("You aren't connected any more.", "你们已不再是朋友。")
-      : frKept() ? L("Only you and " + S.cur.title + " see this. No agent reads it.", "只有你和 " + S.cur.title + " 能看到，智能体不会读。")
-      : L("Only you and " + S.cur.title + " see this. Kept in this browser; the host deletes its copy after 30 days.", "只有你和 " + S.cur.title + " 能看到。保存在这个浏览器里；主机上的副本 30 天后删除。");
+      : frKept() ? L("Only you and " + S.cur.title + " can open this: not the host, and no agent.", "只有你和 " + S.cur.title + " 能打开，主机和智能体都不能。")
+      : L("Only you and " + S.cur.title + " can open this. Kept in this browser; the host deletes its locked copy after 30 days.", "只有你和 " + S.cur.title + " 能打开。保存在这个浏览器里；主机上加密的那份会在 30 天后删除。");
     return;
   }
   $("#input").placeholder = ev ? L("Ask Everything", "问“总管”") : L("Message", "发消息");
