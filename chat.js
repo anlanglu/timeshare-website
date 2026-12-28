@@ -4822,8 +4822,9 @@ function frAddStop(v) {
   frAddFetch(v.via, "POST", "/devices/" + v.aid + "/refuse", {}).catch(function () {});
 }
 async function frAddWait(v, state) {
-  while (FRS === v && !v.over) {
-    var r = await frAddFetch(v.via, "GET", "/devices/" + v.aid + "?state=" + state + "&wait=20");
+  // of this turn: another way may have been picked meanwhile
+  for (var aid = v.aid, via = v.via; FRS === v && v.aid === aid && !v.over;) {
+    var r = await frAddFetch(via, "GET", "/devices/" + aid + "?state=" + state + "&wait=20");
     if (r.state !== state) return r;
   }
   throw Object.assign(new Error("closed"), {closed: true});
@@ -4887,7 +4888,7 @@ function frJoinHTML(v) {
   }
   if (v.state === "over") return "<p>" + esc(v.err) + "</p>";
   // the other ways only for who needs them: starting over by mistake would cost a new link for every friend
-  if ((v.state === "wait" || v.state === "start" || v.state === "failed") && !FR.keys.length) {
+  if ((v.state === "wait" || v.state === "start" || v.state === "failed") && !frHas()) {
     h += '<div class="group fr-other">' + (home ? frRowBtn("viahost", L("Use Another Device", "用另一台设备"), "") : "") +
       (!v.none ? frRowBtn("none", L("I Don't Have Another Device Here", "我手边没有其他设备"), "")
        : (v.home && !home ? frRowBtn("viahome", L("Use the Home Base's Screen", "用家庭基地的屏幕"), L("It keeps a copy, and gives it out only there", "它保存着一份，只能在那里确认")) : "") +
