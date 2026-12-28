@@ -24,10 +24,10 @@
 <!-- opens the connection to the host while the page's own files load -->
 <link rel="preconnect" href="https://mtplx-host.taild96075.ts.net" crossorigin>
 <link rel="stylesheet" href="app.css?v=20261226e">
-<link rel="stylesheet" href="chat.css?v=20261226d">
+<link rel="stylesheet" href="chat.css?v=20261228a">
 <script src="i18n.js?v=20261223a"></script>
 <!-- here and not at the end, so it is fetched along with the rest; defer runs it once the page is read -->
-<script src="chat.js?v=20261227a" defer></script>
+<script src="chat.js?v=20261228a" defer></script>
 </head>
 <body class="chat-page">
 
@@ -46,6 +46,8 @@
       <input id="key" name="password" type="password" placeholder="mtr_…" autocomplete="current-password"
              spellcheck="false" autocapitalize="off" autocorrect="off" required>
       <label class="check"><input type="checkbox" id="remember"><span data-lang="en">Remember me on this device</span><span data-lang="zh">在这台设备上记住我</span></label>
+      <p id="friend-note" class="small" hidden data-en="You opened a friend link. Sign in, or request a key below, and it opens then." data-zh="你打开了一个朋友链接。登录（或在下面申请密钥）后，它就会打开。">You opened a friend link. Sign in, or request a key below, and it opens then.</p>
+      <p id="friend-app" class="small"></p>
       <p id="signin-error" class="chat-error" role="alert" hidden></p>
       <button class="btn primary" id="signin-btn" type="submit" data-en="Sign In" data-zh="登录">Sign In</button>
     </form>
@@ -220,6 +222,15 @@
     </div>
     <p class="muted small"><span data-lang="en">Quiet checks post here only when they find or do something. Every run is listed below.</span><span data-lang="zh">安静检查只在有发现或做了事时才发到这个对话。每次运行都列在下面。</span></p>
     <div id="checks-body"></div>
+  </form>
+</dialog>
+<dialog id="fr-sheet" class="settings fr-sheet" aria-labelledby="fr-sheet-title">
+  <form method="dialog" class="settings-body">
+    <div class="sheet-head">
+      <h2 id="fr-sheet-title"></h2>
+      <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
+    </div>
+    <div id="fr-sheet-body"></div>
   </form>
 </dialog>
 <dialog id="settings" class="settings">

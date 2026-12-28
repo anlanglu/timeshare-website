@@ -628,6 +628,75 @@ body.in-everything #attach, body.in-everything #mem-chip { display: none; }
   content: ""; position: absolute; left: 0.38rem; top: 0.17rem; width: 0.3rem; height: 0.6rem;
   border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
+/* messages between friends: their group in the list, the message window, the sheet */
+.fr-row .conv-open { align-items: center; }
+.fr-row .conv-open > .t { display: flex; align-items: center; gap: 0.6rem; flex: 1 1 auto; }
+.fr-face {
+  flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: var(--fill2); color: var(--text); font-size: 0.94rem; font-weight: 600;
+}
+.fr-two { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.fr-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.fr-two .muted.small { padding: 0; }
+.fr-row.unread .fr-name { font-weight: 700; }
+.fr-row.unread .fr-sub { color: var(--text); }
+.fr-n {
+  display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.35rem; border-radius: 999px;
+  background: var(--accent-fill); color: #fff; font-size: 0.75rem; font-weight: 700;
+}
+#menu.fr-badge { position: relative; }
+#menu.fr-badge::before {
+  content: ""; position: absolute; top: 6px; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-fill);
+}
+body.in-friend .model-row, body.in-friend #tools, body.in-friend #mem-chip, body.in-friend #browser-chip, body.in-friend #checks-chip { display: none !important; }
+.fr-day { text-align: center; color: var(--muted); font-size: 0.78rem; font-weight: 600; margin: 0.6rem 0 0.8rem; }
+.fr-over { text-align: center; margin: 1rem 0; }
+.fr-empty { padding-top: 10vh; }
+.fr-col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(85%, 36rem); }
+.msg.user .fr-col { align-items: flex-end; }
+.msg.user .fr-col .bubble { max-width: 100%; }
+.msg.friend { display: flex; }
+.msg.friend .bubble {
+  max-width: 100%; min-width: 0; background: var(--panel); color: var(--text); border-radius: 20px 20px 20px 6px;
+  padding: 0.5rem 0.9rem; font-size: 1rem; line-height: 1.4;
+}
+.msg.friend .bubble a { color: var(--accent-soft); }
+.fr-col .bubble { cursor: pointer; overflow-wrap: anywhere; }
+.fr-col .meta { margin-top: 0.15rem; padding: 0 0.3rem; }
+.fr-col .meta.bad > span { color: var(--bad); }
+.fr-card {
+  margin: 0.35rem -0.45rem 0; padding: 0.15rem 0.8rem; border-radius: 14px; background: var(--bg); color: var(--text); font-size: 0.94rem;
+}
+.fr-col .bubble > .fr-card:first-child { margin-top: 0; }
+.msg.user .bubble .fr-card a { color: var(--accent-soft); }
+.msg.user .bubble .fr-card :not(pre) > code { background: var(--fill); color: var(--text); }
+.fr-part { padding: 0.55rem 0; }
+.fr-part + .fr-part { border-top: 0.5px solid var(--line); }
+.fr-who { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+.fr-body { overflow-x: auto; }
+.fr-body.folded { max-height: 13rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.fr-part > .linkish { padding: 0.35rem 0; }
+.fr-pics { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.35rem 0; }
+.fr-pic img, .fr-pic i { display: block; border-radius: 14px; }
+.fr-pic img { max-width: min(100%, 15rem); max-height: 15rem; object-fit: cover; }
+.fr-pic i { width: 10rem; height: 7.5rem; background: var(--fill); }
+.fr-chip {
+  display: flex; align-items: center; gap: 0.5rem; flex: 1 1 100%; min-width: 0; padding: 0.35rem 0.3rem 0.35rem 0.8rem;
+  border-radius: 14px; background: var(--fill); font-size: 0.88rem;
+}
+.fr-chip-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-chip .muted { flex: none; }
+.fr-chip .linkish { min-width: 40px; min-height: 40px; margin: -0.4rem 0; font-size: 1.1rem; }
+.fr-sheet .group .fr-to { display: block; width: 100%; }
+.fr-sheet .fr-to[data-danger] { color: var(--bad); }
+.fr-sheet label.check.fr-pick { align-items: center; gap: 0.7rem; min-height: 44px; padding: 0.45rem 0.9rem; margin: 0 !important; color: var(--text); font-size: 1rem; font-weight: 400 !important; }
+.fr-sheet .fr-pick input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent-fill); }
+.fr-sheet .fr-scroll { max-height: 38dvh; overflow-y: auto; }
+.fr-sheet .group > textarea { min-height: 3.6rem; }
+.fr-sheet #fr-sheet-body > label:not(.check) { display: block; font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0.3rem; padding: 0 0.9rem; }
+.fr-ask { font-size: 1.15rem; font-weight: 600; }
+.fr-btns { display: flex; gap: 0.6rem; }
+
 .oc-title { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
 .oc-title .t { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-title .sub { display: flex; align-items: center; justify-content: center; min-width: 0; max-width: 100%;
