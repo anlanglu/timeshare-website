@@ -4,7 +4,8 @@
 // "Notify this device when a schedule finishes"). The home base encrypts each message for
 // this browser (Web Push); the browser decrypts it and hands it to the "push" handler below.
 // A message is {title, body, tag, url}: the schedule's name and whether it worked, never
-// the result. Tapping it opens the chat page on that result's chat (url is /chat.html#chat=<id>).
+// the result. Tapping it opens the chat page on that result's chat (url is /chat.html#chat=<id>),
+// with &msg=<message id> when the home base names the exact result.
 //
 // There is no fetch handler on purpose: the site loads exactly as it would without this file.
 

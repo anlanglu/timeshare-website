@@ -49,7 +49,7 @@
    Notify    With a home base, a device can ask to be notified when a schedule finishes
              (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
              fetch handler) shows what the home base sends, and a tap opens the result's
-             chat (#chat=<id>). chat.webmanifest lets iPhones add the page to the Home
+             chat (#chat=<id>&msg=<message id>). chat.webmanifest lets iPhones add the page to the Home
              Screen, the only place Safari allows it.
    Voice     For keys with Studio access (GET /studio/v1/voice): a microphone in the message field
             (dictation: the recording goes to the host's speech-to-text; the microphone's stop puts
@@ -2260,6 +2260,7 @@ async function homeSync(asked) {
     fillCur();
     deskWatch();
     pushOpenPending();
+    pushRevealPending(false);
   } catch (e) { S.home.error = homeErrText(e); renderHome(); }
   finally { S.home.syncing = false; }
 }
@@ -2966,7 +2967,7 @@ function logMore() {
   logMoreSoon();
 }
 function logAtEnd() { var log = $("#log"); return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
-function renderLog(keepScroll) {
+function renderLog(keepScroll, messageId) {
   renderOCForms();
   clearTimeout(LOG.timer);
   if (isFR(S.cur)) {                                                  // a friend (see messages between friends)
@@ -2992,14 +2993,25 @@ function renderLog(keepScroll) {
   var msgs = S.cur ? S.cur.messages : [];
   $("#empty").hidden = convCount(S.cur) > 0 || isEverything(S.cur);
   $("#empty-ev").hidden = convCount(S.cur) > 0 || !isEverything(S.cur);
-  var log = $("#log"), at = log.scrollTop, first = Math.max(0, msgs.length - LOG_FIRST);
+  var revealAt = messageId ? msgs.findIndex(function (m) { return m.id === messageId; }) : -1;
+  var log = $("#log"), at = log.scrollTop, first = Math.max(0, msgs.length - LOG_FIRST), to = msgs.length;
+  // A notification names the result, not just its chat. Draw a small window around that message
+  // instead of only the newest end of a long chat, then put it in the middle of the log.
+  if (revealAt >= 0) {
+    first = Math.max(0, revealAt - 4);
+    to = Math.min(msgs.length, first + LOG_FIRST);
+  }
   // keeping the place: what is above it stays drawn, so the place stays the same
-  LOG.from = keepScroll && LOG.conv && S.cur && LOG.conv.id === S.cur.id ? Math.min(LOG.from, first) : first;
+  LOG.from = revealAt >= 0 ? first : keepScroll && LOG.conv && S.cur && LOG.conv.id === S.cur.id ? Math.min(LOG.from, first) : first;
   LOG.conv = S.cur;
-  $("#msgs").innerHTML = S.cur ? logHTML(LOG.from, msgs.length) : "";
+  $("#msgs").innerHTML = S.cur ? logHTML(LOG.from, to) : "";
   at += renderEarlier();
   renderChecks();
-  log.scrollTop = keepScroll ? at : log.scrollHeight;
+  log.scrollTop = keepScroll && revealAt < 0 ? at : log.scrollHeight;
+  if (revealAt >= 0) {
+    var target = document.querySelector('.msg[data-id="' + CSS.escape(messageId) + '"]');
+    if (target && target.scrollIntoView) target.scrollIntoView({block: "center"});
+  }
   loadThumbs(); watchPics();
   logMoreSoon();
 }
@@ -8254,11 +8266,16 @@ function schedOpsHTML(m) {
 // A device turns them on in Settings → Home base. The browser then gives the home base an
 // address at its push service plus two keys (pushManager.subscribe), and when a schedule
 // finishes the home base sends an encrypted message there (local-ai-assist.py, "phone
-// notifications"). chat-sw.js shows it, and a tap opens the result's chat (#chat=<id>).
+// notifications"). chat-sw.js shows it, and a tap opens the result's chat (#chat=<id>&msg=<message id>).
 // iPhone and iPad allow this only for the page added to the Home Screen and opened from
 // there, and that copy keeps its own storage: sign in and connect the home base there too.
 var PUSH = {reg: null, key: "", devices: [], sub: null, id: "", error: "", old: false, lib: true, loading: false,
-            busy: false, pending: ""};
+            busy: false, pending: "", pendingMsg: "", target: "", targetMsg: "", revealSeq: 0};
+function parseChatHash(hash) {
+  // Old links name only the chat; a schedule notification also names its result message.
+  var m = /^#chat=([A-Za-z0-9_-]{8,64})(?:&msg=([A-Za-z0-9_-]{1,128}))?$/.exec(hash || "");
+  return m ? {id: m[1], msg: m[2] || ""} : null;
+}
 function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
 function isIOS() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -8407,24 +8424,99 @@ $("#push-devices").addEventListener("click", async function (ev) {
   try { await hbFetch("DELETE", "/api/push/" + encodeURIComponent(b.dataset.pid)); } catch (e) { toast(homeErrText(e)); }
   pushLoad(false);
 });
+function pushMergeChat(c, fresh, part) {
+  // Add the home base's copy without throwing away a newer local edit. A part response already
+  // starts before the local messages; a whole response is taken only when it is not older.
+  if (part) { addBefore(c, fresh.messages || [], fresh.earlier); return; }
+  if (!(S.busy && S.busy.conv === c) && (fresh.updated || 0) >= (c.updated || 0)) {
+    replaceConv(c, fresh);
+    S.home.pushed[c.id] = fresh.updated || 0;
+    return;
+  }
+  var first = c.messages.length ? c.messages[0].id : "", at = -1;
+  if (first) at = (fresh.messages || []).findIndex(function (m) { return m.id === first; });
+  addBefore(c, at >= 0 ? fresh.messages.slice(0, at) : fresh.messages || [], fresh.earlier);
+}
+async function revealPushMessage(cid, mid) {
+  // A notification can outlive the two days kept on this device. Fetch from the named message
+  // (or the whole chat on an older home base), then reveal it in the open chat.
+  var c = S.convs.find(function (x) { return x.id === cid; });
+  if (!c || isOC(c)) return false;
+  // openConv starts filling a stub or an old part. Let that finish before drawing the target,
+  // or its completion could paint the newest end over the notification's window.
+  if (FILL[cid]) await Promise.race([
+    FILL[cid].catch(function () {}),
+    new Promise(function (resolve) { setTimeout(resolve, 1500); })
+  ]);
+  c = S.convs.find(function (x) { return x.id === cid; });
+  if (!c || isOC(c)) return false;
+  var has = function (x) { return x.messages.some(function (m) { return m.id === mid; }); };
+  if (!has(c)) {
+    var how = partOK() ? "?part=1&since=0&from=" + encodeURIComponent(mid) : "";
+    var fresh = await homeGetChat(cid, how);
+    if (!fresh) return false;
+    c = S.convs.find(function (x) { return x.id === cid; });
+    if (!c) return false;
+    pushMergeChat(c, fresh, partOK());
+  }
+  c = S.convs.find(function (x) { return x.id === cid; });
+  if (!c || S.cur !== c) return false;
+  if (!has(c)) {
+    // An older home base ignores `from`; the whole copy also covers a deleted or unknown id.
+    var whole = await homeGetChat(cid);
+    if (!whole) return false;
+    c = S.convs.find(function (x) { return x.id === cid; });
+    if (!c) return false;
+    pushMergeChat(c, whole, false);
+  }
+  c = S.convs.find(function (x) { return x.id === cid; });
+  if (!c || S.cur !== c || !has(c)) return false;
+  renderLog(false, mid);
+  return true;
+}
+function pushRevealPending(keep) {
+  // `keep` is for the first, local render while a home base sync is still coming. The sync's
+  // last pass makes the reveal final and clears the one-shot target.
+  if (!PUSH.target || !PUSH.targetMsg) return;
+  var cid = PUSH.target, mid = PUSH.targetMsg;
+  if (!S.cur || S.cur.id !== cid || isOC(S.cur)) {
+    if (!keep) { PUSH.target = ""; PUSH.targetMsg = ""; }
+    return;
+  }
+  var seq = ++PUSH.revealSeq, done = function () {
+    if (seq !== PUSH.revealSeq) return;
+    if (!keep && PUSH.target === cid && PUSH.targetMsg === mid) { PUSH.target = ""; PUSH.targetMsg = ""; }
+  };
+  revealPushMessage(cid, mid).then(done, done);
+}
 function pushOpenPending() {
   // the chat a tapped notification is for, once this device has it
   var id = PUSH.pending;
-  if (!id || !S.key || !S.convs.some(function (c) { return c.id === id; })) return;
-  PUSH.pending = "";
-  openConv(id);
+  if (id && S.key && S.convs.some(function (c) { return c.id === id; })) {
+    PUSH.pending = "";
+    PUSH.pendingMsg = "";
+    openConv(id);
+  }
+  if (PUSH.target && PUSH.targetMsg && S.cur && S.cur.id === PUSH.target) pushRevealPending(!!S.home.url);
 }
-function pushOpenChat(id) {
+function pushOpenChat(id, msg) {
   PUSH.pending = id;
+  PUSH.pendingMsg = msg || "";
+  PUSH.target = msg ? id : "";
+  PUSH.targetMsg = msg || "";
   pushOpenPending();
-  if (PUSH.pending && homeOn()) homeSync();     // a new result: fetch it first (homeSync opens it)
+  if (homeOn()) homeSync();     // a new result: fetch it first (homeSync opens it)
 }
 (function () {
-  var m = /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(location.hash);
-  if (m) { PUSH.pending = m[1]; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+  var link = parseChatHash(location.hash);
+  if (link) {
+    PUSH.pending = link.id; PUSH.pendingMsg = link.msg;
+    PUSH.target = link.msg ? link.id : ""; PUSH.targetMsg = link.msg;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  }
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (ev) {
-    var d = ev.data || {}, h = d.type === "open-chat" && /^#chat=([A-Za-z0-9_-]{8,64})$/.exec(d.hash || "");
-    if (h) pushOpenChat(h[1]);
+    var d = ev.data || {}, h = d.type === "open-chat" && parseChatHash(d.hash || "");
+    if (h) pushOpenChat(h.id, h.msg);
     var w = d.type === "open-chat" && /^#with=(f_[0-9a-f]{16})$/.exec(d.hash || "");
     if (w) { FR.want = w[1]; frOpenWanted(); }
     if (d.type === "open-chat" && d.hash === "#browser-ok") browserLoad();
