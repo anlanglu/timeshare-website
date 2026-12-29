@@ -49,6 +49,10 @@
              the result to the end of that chat and lists their ids in conv.schedIds; a copy
              saved by a device that never had them (it was busy in the chat) is merged, not
              overwritten, and the device then takes the merged copy.
+   Health    With Tools on and a home base that keeps the person's Apple Health numbers (their iPhone sends them),
+             the agent can look at them and log meals and weights (body.health; res.health, msg.healthOps). Only
+             the iPhone writes to Apple Health: the page hands what was logged to the home base
+             (POST /api/health/log), which wakes it, and says under the reply how it stands, with Undo.
    Notify    With a home base, a device can ask to be notified when a schedule has run, a reply
              finishes with nobody looking (awayMark), or a friend writes (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
              fetch handler) shows what the home base sends, and a tap opens the result's
@@ -1977,7 +1981,7 @@ async function homeConnect(url, again) {
   if (S.home.ok) await memMoveUp();
   await memLoad();
   renderHome(); renderModels();
-  if (S.home.ok) { await synced; watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); prefsLoad(); }
+  if (S.home.ok) { await synced; watchElsewhere(S.cur); pushLoad($("#settings").open); schedList().catch(function () {}); prefsLoad(); healthSync(); }
   if (everythingOK()) { everythingConv(); renderList(); }
   deskWatch();
   browserLoad();
@@ -2895,6 +2899,7 @@ function msgHTML(m) {
   }
   h += memOpsHTML(m);
   h += schedOpsHTML(m);
+  h += healthOpsHTML(m);
   h += memUsedHTML(m);
   if (!live) {
     var model = S.byId[m.model], bits = [];
@@ -3369,6 +3374,7 @@ function endReply(conv, msg, status, error) {
     // another device following this reply only watches it (audit W6: both applied the tags)
     memApply(conv, msg).catch(function () {});
     schedPropose(conv, msg);
+    healthPass(conv, msg);
     setTimeout(function () { maybeCompact(conv); }, 0);
     // "Read Replies Aloud": only a reply sent from this page (Send unlocked the sound) in the open chat
     if (conv === S.cur && V.ok && S.settings.voiceAuto && V.unlocked && msg.content &&
@@ -3594,6 +3600,8 @@ async function runAgent(conv, msg) {
   var body = {task: agentTask(conv, msg, files) + mh.said, model: model.id, session: conv.id, files: files.concat(mh.files),
               inherit: await quietCarry(conv, prev ? prev.agent.id : ""), max_minutes: +S.settings.minutes || 20};
   if (canSched) body.schedules = schedInfo(conv);
+  var hl = await healthForAgent(conv, user);
+  if (hl) body.health = hl;
   if (effortPicked(conv, model)) body.effort = effortPicked(conv, model);
   var sys = [conv.memory && conv.memory.text, !canSched && conv.sched && conv.sched.text,
              conv.system && conv.system.trim()].filter(Boolean).join("\n\n");
@@ -3668,6 +3676,7 @@ async function pollAgent(conv, msg, ctrl) {
       msg.agent.files = res.files || [];
       msg.agent.tools = (res.tools || []).map(function (x) { return {tool: x.tool, input: x.input, status: x.status}; });
       msg.agent.schedules = Array.isArray(res.schedules) ? res.schedules.slice(0, 10) : [];
+      if (Array.isArray(res.health) && res.health.length) msg.healthOps = res.health.slice(0, 200);
       msg.agent.steps = res.steps || msg.agent.steps;
       msg.usage = {completion_tokens: (res.tokens || {}).output || 0};
       return endReply(conv, msg, st === "done" ? "done" : st === "cancelled" ? "stopped" : "error",
@@ -5774,6 +5783,11 @@ $("#msgs").addEventListener("click", function (ev) {
       so.undone = true; sc.updated = Date.now(); saveConvs(); schedPaint(sc, sm);
       if ($("#settings").open) renderSchedules();
     }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
+  } else if (t.closest(".health-undo") || t.closest(".health-again")) {
+    var hm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
+    if (!hm || !hm.healthOps) return;
+    t.disabled = true;
+    if (t.closest(".health-again")) healthPass(S.cur, hm); else healthUndo(S.cur, hm, t.dataset.i === "all" ? hm.healthOps : [hm.healthOps[+t.dataset.i]]);
   } else if (t.closest(".mem-claim")) {
     // a reply that said it saved something with no save in it: the words to ask again, in the box, not sent
     var ci = $("#input"), ask = L("Please save that to memory.", "请把这个保存到记忆里。");
@@ -8268,6 +8282,109 @@ function schedOpsHTML(m) {
     else line = esc(L("Removing the schedule…", "正在删除定时任务…"));
     return opRow(m, "sched", i, line, undo ? '<button type="button" class="linkish sched-undo" data-i="' + i + '">' +
       esc(L("Undo", "撤销")) + "</button>" : "");
+  }).join("") + "</div>";
+}
+
+// ---------------------------------------------------------------- Apple Health (home base and an iPhone)
+// What an agent logged, by day and name, as the home base has it now (GET /api/health/log): `at` says which version, `state`
+// whether the iPhone has written it. One known here is asked for again when its chat is opened and on coming back.
+var HL = {rev: 0, by: {}, busy: null, tag: ""};
+function healthLogOK() { return homeOn() && (S.home.features || []).indexOf("health-log") >= 0; }
+function healthKey(o) { return o.date + "|" + String(o.name).trim().replace(/\s+/g, " ").toLowerCase(); }
+async function healthForAgent(conv, user) {
+  // the home base says whether this chat gets them (the choice made in the app, else what it is about)
+  if (!S.agent.health || !healthLogOK()) return null;
+  try {
+    return (await hbFetch("POST", "/api/health/agent", {title: convTitle(conv), health: typeof conv.health === "boolean" ? conv.health : null,
+                                                        text: (user && user.content) || ""})).data.health || null;
+  } catch (e) { return null; }
+}
+function healthSync() {
+  // what is new since last time, then the open chat's lines about it
+  if (!healthLogOK()) return Promise.resolve();
+  if (HL.tag !== S.tag + S.home.url) HL = {rev: 0, by: {}, busy: null, tag: S.tag + S.home.url};
+  if (HL.busy) return HL.busy;
+  var mine = HL;
+  mine.asked = Date.now();
+  mine.busy = hbFetch("GET", "/api/health/log?since=" + mine.rev).then(function (r) {
+    if (r.data.rev < mine.rev) { mine.rev = 0; mine.busy = null; return healthSync(); }      // it started its log anew
+    (r.data.entries || []).forEach(function (e) { mine.by[healthKey(e)] = e; });
+    var news = r.data.rev !== mine.rev;
+    mine.rev = r.data.rev || 0; mine.busy = null;
+    if (news && S.cur) S.cur.messages.forEach(function (m) { if (m.healthOps) paint(m); });
+  }, function () { mine.busy = null; });
+  return mine.busy;
+}
+function healthWatch(tries) {
+  // the iPhone needs a moment: look a few times after something was logged or undone
+  if (tries > 0) setTimeout(function () { healthSync().then(function () { healthWatch(tries - 1); }); }, tries > 4 ? 2000 : 15000);
+}
+async function healthPass(conv, msg) {
+  if (!msg.healthOps || !msg.healthOps.length) return;
+  delete msg.healthErr;
+  try {
+    if (!(await homeEnsure())) throw new Error(L("your home base can't be reached", "连不上你的家庭基地"));
+    await hbFetch("POST", "/api/health/log", {ops: msg.healthOps, chat: conv.id, msg: msg.id});
+    await healthSync(); healthWatch(6);
+  } catch (e) { msg.healthErr = homeErrText(e); }
+  conv.updated = Date.now(); saveConvs();
+  if (conv === S.cur) paint(msg);
+}
+async function healthUndo(conv, msg, ops) {
+  try {
+    await hbFetch("POST", "/api/health/log", {chat: conv.id, msg: msg.id, ops: ops.filter(function (o) { return o.op !== "remove"; }).map(function (o) {
+      return {op: "remove", date: o.date, name: o.name, at: Math.max(Date.now(), ((HL.by[healthKey(o)] || o).at || 0) + 1)};
+    })});
+    await healthSync(); healthWatch(6);
+  } catch (e) { toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); }
+  if (conv === S.cur) paint(msg);
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible" && S.cur && S.cur.messages.some(function (m) { return m.healthOps; })) healthSync();
+});
+var HEALTH_NAMES = {"day total": ["Day Total", "全天合计"], weight: ["Weight", "体重"], breakfast: ["Breakfast", "早餐"], lunch: ["Lunch", "午餐"], dinner: ["Dinner", "晚餐"], snack: ["Snack", "加餐"]};
+var HEALTH_AMOUNTS = [["calories", " kcal", " 千卡"], ["protein_g", " g protein", " 克蛋白质"], ["carbs_g", " g carbs", " 克碳水"], ["fat_g", " g fat", " 克脂肪"],
+  ["saturated_fat_g", " g saturated fat", " 克饱和脂肪"], ["fiber_g", " g fiber", " 克膳食纤维"], ["sugar_g", " g sugar", " 克糖"], ["sodium_mg", " mg sodium", " 毫克钠"],
+  ["caffeine_mg", " mg caffeine", " 毫克咖啡因"], ["water_ml", " ml water", " 毫升水"]];
+function healthWords(o) {
+  var n = HEALTH_NAMES[String(o.name).toLowerCase()], name = n ? L(n[0], n[1]) : o.name, v = o.values || {};
+  var day = new Date(o.date + "T12:00:00"), today = new Date().toDateString() === day.toDateString();
+  var num = function (x) { return (Math.round(x * 10) / 10).toLocaleString(); };
+  var how = o.kg ? num(o.kg) + L(" kg", " 公斤") : HEALTH_AMOUNTS.filter(function (a) { return v[a[0]] != null; }).map(function (a) { return num(v[a[0]]) + L(a[1], a[2]); }).join(L(", ", "，"));
+  return name + (today || isNaN(day) ? "" : L(", ", "，") + day.toLocaleDateString(L("en", "zh"), {month: "short", day: "numeric"})) + (how ? L(": ", "：") + how : "");
+}
+function healthStand(o) {
+  // [how it stands in words, whether Undo makes sense]
+  var e = HL.by[healthKey(o)];
+  if (!e || e.at < o.at) return [L("your iPhone adds it to Apple Health", "由你的 iPhone 写入 Apple Health"), true];
+  if (e.at > o.at) return [e.gone ? L("taken out again", "已撤销") : L("changed later", "之后有更改"), false];
+  if (o.op === "remove") return [e.state === "done" ? L("taken out of Apple Health", "已从 Apple Health 移除") : L("your iPhone takes it out of Apple Health", "由你的 iPhone 从 Apple Health 移除"), false];
+  if (e.state === "done") return [L("in Apple Health", "已在 Apple Health 中"), true];
+  if (e.state === "held" || e.state === "failed") return [L("not added: ", "没有添加：") + e.why + (e.state === "held" ? L(" (the app can add it anyway)", "（可以在 App 里仍然添加）") : ""), true];
+  return [L("your iPhone adds it to Apple Health", "由你的 iPhone 写入 Apple Health"), true];
+}
+function healthOpsHTML(m) {
+  // a day's meals taken out because its total took their place say nothing new
+  var ops = (m.healthOps || []).filter(function (o) {
+    return !(o.op === "remove" && m.healthOps.some(function (x) { return x.op !== "remove" && x.date === o.date && String(x.name).toLowerCase() === "day total"; }));
+  });
+  if (!ops.length) return "";
+  if (!m.healthErr && Date.now() - (HL.asked || 0) > 10000 && ops.some(function (o) { return !HL.by[healthKey(o)]; })) setTimeout(healthSync, 0);
+  var heart = '<span aria-hidden="true">❤️</span> ', undo = function (i) {
+    return '<button type="button" class="linkish health-undo" data-i="' + i + '">' + esc(L("Undo", "撤销")) + "</button>"; };
+  var h = '<div class="mem-ops health-ops">';
+  if (m.healthErr) return h + opRow(m, "health", "e", esc(L("Not passed on for Apple Health: ", "没有交给 Apple Health：") + m.healthErr),
+    '<button type="button" class="linkish health-again">' + esc(L("Retry", "重试")) + "</button>") + "</div>";
+  if (ops.length > 3) {
+    var all = ops.map(healthStand), done = all.filter(function (x) { return x[0] === L("in Apple Health", "已在 Apple Health 中"); }).length;
+    return h + opRow(m, "health", "all", heart + esc(L(ops.length + " entries for Apple Health, " + (done === ops.length ? "all added" : done + " added so far"),
+        ops.length + " 条 Apple Health 记录，" + (done === ops.length ? "已全部添加" : "已添加 " + done + " 条")) + L(": ", "：") +
+        ops.map(function (o, i) { return healthWords(o) + (all[i][1] && /^not|^没有/.test(all[i][0]) ? " (" + all[i][0] + ")" : ""); }).join("; ")),
+      all.some(function (x) { return x[1]; }) ? undo("all").replace(L("Undo", "撤销"), L("Undo All", "全部撤销")) : "") + "</div>";
+  }
+  return h + ops.map(function (o) {
+    var st = healthStand(o);
+    return opRow(m, "health", m.healthOps.indexOf(o), heart + esc((o.op === "remove" ? L("Take out ", "移除") : "") + healthWords(o) + " · " + st[0]), st[1] ? undo(m.healthOps.indexOf(o)) : "");
   }).join("") + "</div>";
 }
 
