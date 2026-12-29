@@ -5783,11 +5783,12 @@ $("#msgs").addEventListener("click", function (ev) {
       so.undone = true; sc.updated = Date.now(); saveConvs(); schedPaint(sc, sm);
       if ($("#settings").open) renderSchedules();
     }, function (e) { t.disabled = false; toast(L("Not undone: ", "没有撤销：") + homeErrText(e)); });
-  } else if (t.closest(".health-undo") || t.closest(".health-again")) {
+  } else if (t.closest(".health-undo") || t.closest(".health-again") || t.closest(".health-over")) {
     var hm = S.cur && S.cur.messages.find(function (x) { return x.id === t.closest(".msg").dataset.id; });
     if (!hm || !hm.healthOps) return;
     t.disabled = true;
-    if (t.closest(".health-again")) healthPass(S.cur, hm); else healthUndo(S.cur, hm, t.dataset.i === "all" ? hm.healthOps : [hm.healthOps[+t.dataset.i]]);
+    if (t.closest(".health-over")) healthOverride(S.cur, hm);
+    else if (t.closest(".health-again")) healthPass(S.cur, hm); else healthUndo(S.cur, hm, t.dataset.i === "all" ? hm.healthOps : [hm.healthOps[+t.dataset.i]]);
   } else if (t.closest(".mem-claim")) {
     // a reply that said it saved something with no save in it: the words to ask again, in the box, not sent
     var ci = $("#input"), ask = L("Please save that to memory.", "请把这个保存到记忆里。");
@@ -8330,6 +8331,16 @@ async function healthPass(conv, msg) {
   conv.updated = Date.now(); saveConvs();
   if (conv === S.cur) paint(msg);
 }
+async function healthOverride(conv, msg) {
+  // the held ones again, with the person's word that these amounts are the right ones
+  try {
+    await hbFetch("POST", "/api/health/log", {chat: conv.id, msg: msg.id, ops: msg.healthOps.filter(function (o) { return healthStand(o)[2]; }).map(function (o) {
+      return Object.assign({}, o, {over: "override", at: Math.max(Date.now(), HL.by[healthKey(o)].at + 1)});
+    })});
+    await healthSync(); healthWatch(6);
+  } catch (e) { toast(L("Not changed: ", "没有更改：") + homeErrText(e)); }
+  if (conv === S.cur) paint(msg);
+}
 async function healthUndo(conv, msg, ops) {
   try {
     await hbFetch("POST", "/api/health/log", {chat: conv.id, msg: msg.id, ops: ops.filter(function (o) { return o.op !== "remove"; }).map(function (o) {
@@ -8354,13 +8365,15 @@ function healthWords(o) {
   return name + (today || isNaN(day) ? "" : L(", ", "，") + day.toLocaleDateString(L("en", "zh"), {month: "short", day: "numeric"})) + (how ? L(": ", "：") + how : "");
 }
 function healthStand(o) {
-  // [how it stands in words, whether Undo makes sense]
+  // [how it stands in words, whether Undo makes sense, whether the person has to choose]
   var e = HL.by[healthKey(o)];
+  // the same amounts sent again with a choice about another app's food: still this line
+  if (e && e.at > o.at && !e.gone && o.op !== "remove" && JSON.stringify(e.values) === JSON.stringify(o.values) && e.kg === o.kg) o = Object.assign({}, o, {at: e.at});
   if (!e || e.at < o.at) return [L("your iPhone adds it to Apple Health", "由你的 iPhone 写入 Apple Health"), true];
   if (e.at > o.at) return [e.gone ? L("taken out again", "已撤销") : L("changed later", "之后有更改"), false];
   if (o.op === "remove") return [e.state === "done" ? L("taken out of Apple Health", "已从 Apple Health 移除") : L("your iPhone takes it out of Apple Health", "由你的 iPhone 从 Apple Health 移除"), false];
-  if (e.state === "done") return [L("in Apple Health", "已在 Apple Health 中"), true];
-  if (e.state === "held" || e.state === "failed") return [L("not added: ", "没有添加：") + e.why + (e.state === "held" ? L(" (the app can add it anyway)", "（可以在 App 里仍然添加）") : ""), true];
+  if (e.state === "done") return [L("in Apple Health", "已在 Apple Health 中") + (e.why ? L(", ", "，") + e.why : ""), true];
+  if (e.state === "held" || e.state === "failed") return [L("not added: ", "没有添加：") + e.why, true, e.state === "held"];
   return [L("your iPhone adds it to Apple Health", "由你的 iPhone 写入 Apple Health"), true];
 }
 function healthOpsHTML(m) {
@@ -8372,19 +8385,21 @@ function healthOpsHTML(m) {
   if (!m.healthErr && Date.now() - (HL.asked || 0) > 10000 && ops.some(function (o) { return !HL.by[healthKey(o)]; })) setTimeout(healthSync, 0);
   var heart = '<span aria-hidden="true">❤️</span> ', undo = function (i) {
     return '<button type="button" class="linkish health-undo" data-i="' + i + '">' + esc(L("Undo", "撤销")) + "</button>"; };
+  // iOS lets no app delete another's entries: the day is brought to these amounts by adding only what is missing
+  var over = '<button type="button" class="linkish health-over" title="' + esc(L("Make the day come to these amounts", "让这一天的合计等于这些数量")) + '">' + esc(L("Override", "以此为准")) + "</button> ";
   var h = '<div class="mem-ops health-ops">';
   if (m.healthErr) return h + opRow(m, "health", "e", esc(L("Not passed on for Apple Health: ", "没有交给 Apple Health：") + m.healthErr),
     '<button type="button" class="linkish health-again">' + esc(L("Retry", "重试")) + "</button>") + "</div>";
   if (ops.length > 3) {
-    var all = ops.map(healthStand), done = all.filter(function (x) { return x[0] === L("in Apple Health", "已在 Apple Health 中"); }).length;
+    var all = ops.map(healthStand), done = all.filter(function (x) { return x[0].indexOf(L("in Apple Health", "已在 Apple Health 中")) === 0; }).length;
     return h + opRow(m, "health", "all", heart + esc(L(ops.length + " entries for Apple Health, " + (done === ops.length ? "all added" : done + " added so far"),
         ops.length + " 条 Apple Health 记录，" + (done === ops.length ? "已全部添加" : "已添加 " + done + " 条")) + L(": ", "：") +
         ops.map(function (o, i) { return healthWords(o) + (all[i][1] && /^not|^没有/.test(all[i][0]) ? " (" + all[i][0] + ")" : ""); }).join("; ")),
-      all.some(function (x) { return x[1]; }) ? undo("all").replace(L("Undo", "撤销"), L("Undo All", "全部撤销")) : "") + "</div>";
+      (all.some(function (x) { return x[2]; }) ? over : "") + (all.some(function (x) { return x[1]; }) ? undo("all").replace(L("Undo", "撤销"), L("Undo All", "全部撤销")) : "")) + "</div>";
   }
   return h + ops.map(function (o) {
     var st = healthStand(o);
-    return opRow(m, "health", m.healthOps.indexOf(o), heart + esc((o.op === "remove" ? L("Take out ", "移除") : "") + healthWords(o) + " · " + st[0]), st[1] ? undo(m.healthOps.indexOf(o)) : "");
+    return opRow(m, "health", m.healthOps.indexOf(o), heart + esc((o.op === "remove" ? L("Take out ", "移除") : "") + healthWords(o) + " · " + st[0]), (st[2] ? over : "") + (st[1] ? undo(m.healthOps.indexOf(o)) : ""));
   }).join("") + "</div>";
 }
 
