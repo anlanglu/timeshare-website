@@ -4726,7 +4726,7 @@ async function frShareSend(v) {
 function frAppLink(code) {
   // on an iPhone or iPad: the app opens it itself (localai://), for people who use the app and not this page
   return /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-    ? '<a class="linkish" href="localai://friend/' + esc(code) + '">' + esc(L("Open in the Local AI App", "在 Local AI App 中打开")) + "</a>" : "";
+    ? '<a class="linkish" href="localai://friend/' + esc(code) + '">' + esc(L("Open in the L&S App", "在 L&S App 中打开")) + "</a>" : "";
 }
 async function frKeep(k, code) { return frB64(await frSeal(await frHk(frUnhex(k.hex), "keep"), code)); }
 function frLinkUrl(code) { return location.origin + location.pathname + "#friend=" + code; }
