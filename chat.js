@@ -49,8 +49,8 @@
              the result to the end of that chat and lists their ids in conv.schedIds; a copy
              saved by a device that never had them (it was busy in the chat) is merged, not
              overwritten, and the device then takes the merged copy.
-   Notify    With a home base, a device can ask to be notified when a schedule finishes
-             (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
+   Notify    With a home base, a device can ask to be notified when a schedule has run, a reply
+             finishes with nobody looking (awayMark), or a friend writes (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
              fetch handler) shows what the home base sends, and a tap opens the result's
              chat (#chat=<id>&msg=<message id>). chat.webmanifest lets iPhones add the page to the Home
              Screen, the only place Safari allows it.
@@ -2112,12 +2112,15 @@ async function picsBack(conv) {
     renderLog(!atEnd);
   }
 }
+// A home base tells this person's devices of a reply that finished while nobody was looking. This page in a tab behind others
+// has the reply too, but nobody sees it: it says so.
+function awayMark(sep) { return document.visibilityState === "hidden" ? sep + "away=1" : ""; }
 function homePut(c, a, b) {
   // saves the chat with the pictures of messages a to b only; the others are marked `dropped`, and the home base
   // puts those back from its own copy (`kept`: how many)
   var o = storedConv(c);
   stripImages({messages: o.messages.filter(function (m, i) { return i < a || i >= b; })});     // copies, not the chat's own
-  return hbFetch("PUT", "/api/chats/" + encodeURIComponent(c.id), o);
+  return hbFetch("PUT", "/api/chats/" + encodeURIComponent(c.id) + awayMark("?"), o);
 }
 async function homePutAll(c) {
   // one upload holds 25 MB: past PICS_MAX_HOME the oldest pictures aren't sent again
@@ -6475,6 +6478,7 @@ async function ocLoad() {
     S.oc.error = "";
   } catch (e) { S.oc = Object.assign(S.oc || {sessions: []}, {error: homeErrText(e)}); }
   renderOC(); renderList();
+  pushOpenSession();
 }
 function ocGroupHTML() {
   if (!ocOn()) return "";
@@ -6651,7 +6655,7 @@ async function ocWatch() {
   c.watch = token;
   while (S.cur === c && c.watch === token) {
     try {
-      var v = (await hbFetch("GET", ocPath(c.oc, "?wait=" + (c.stamp ? 20 : 0) + "&since=" + encodeURIComponent(c.stamp)))).data;
+      var v = (await hbFetch("GET", ocPath(c.oc, "?wait=" + (c.stamp ? 20 : 0) + "&since=" + encodeURIComponent(c.stamp) + awayMark("&")))).data;
       if (S.cur !== c || c.watch !== token) return;
       var changed = v.stamp !== c.stamp;
       ocMerge(c, v);
@@ -8275,11 +8279,19 @@ function schedOpsHTML(m) {
 // iPhone and iPad allow this only for the page added to the Home Screen and opened from
 // there, and that copy keeps its own storage: sign in and connect the home base there too.
 var PUSH = {reg: null, key: "", devices: [], sub: null, id: "", error: "", old: false, lib: true, loading: false,
-            busy: false, pending: "", pendingMsg: "", target: "", targetMsg: "", revealSeq: 0};
+            busy: false, pending: "", pendingMsg: "", target: "", targetMsg: "", revealSeq: 0, session: ""};
 function parseChatHash(hash) {
   // Old links name only the chat; a schedule notification also names its result message.
   var m = /^#chat=([A-Za-z0-9_-]{8,64})(?:&msg=([A-Za-z0-9_-]{1,128}))?$/.exec(hash || "");
   return m ? {id: m[1], msg: m[2] || ""} : null;
+}
+function parseSessionHash(hash) {
+  var m = /^#oc=(ses[A-Za-z0-9_-]{4,80})$/.exec(hash || "");
+  return m ? m[1] : "";
+}
+function pushOpenSession() {
+  // an OpenCode session a notification is about, once the home base has answered with its sessions
+  if (PUSH.session && ocOn()) { var sid = PUSH.session; PUSH.session = ""; ocOpen(sid); }
 }
 function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
 function isIOS() {
@@ -8363,11 +8375,12 @@ function renderPush() {
     msg = PUSH.loading ? L("Checking…", "正在检查…") : "";
   } else {
     can = true;
-    msg = on ? L("On. A notification shows the schedule's name and whether it worked, not the result.",
-                 "已开启。通知只显示定时任务的名称和是否成功，不显示结果内容。")
-             : L("Get a notification when a schedule finishes, even with this page closed.",
-                 "定时任务完成时收到通知，即使这个页面没有打开。");
+    msg = on ? L("On. A notification names the chat, schedule or friend, not what was written.",
+                 "已开启。通知只显示对话、定时任务或朋友的名字，不显示内容。") : "";
   }
+  $("#push-what").textContent = (S.home.features || []).indexOf("push-replies") >= 0
+    ? L("When a reply finishes while you're away, a schedule has run, or a friend writes.", "当你离开后回复写好了、定时任务运行完了，或朋友发来消息时。")
+    : L("When a schedule has run, or a friend writes.", "定时任务运行完了，或朋友发来消息时。");
   box.checked = on;
   box.disabled = PUSH.loading || PUSH.busy || (!can && !on);
   st.textContent = msg;
@@ -8519,11 +8532,16 @@ function pushOpenChat(id, msg) {
     PUSH.target = link.msg ? link.id : ""; PUSH.targetMsg = link.msg;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   }
+  if ((PUSH.session = parseSessionHash(location.hash))) {
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  }
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (ev) {
     var d = ev.data || {}, h = d.type === "open-chat" && parseChatHash(d.hash || "");
     if (h) pushOpenChat(h.id, h.msg);
     var w = d.type === "open-chat" && /^#with=(f_[0-9a-f]{16})$/.exec(d.hash || "");
     if (w) { FR.want = w[1]; frOpenWanted(); }
+    var sid = d.type === "open-chat" && parseSessionHash(d.hash || "");
+    if (sid) { PUSH.session = sid; pushOpenSession(); }
     if (d.type === "open-chat" && d.hash === "#browser-ok") browserLoad();
     if (d.type === "open-chat" && d.hash === "#key-requests") openKeyRequests();
   });

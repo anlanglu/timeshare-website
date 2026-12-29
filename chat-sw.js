@@ -1,9 +1,9 @@
-// chat-sw.js: shows the notifications a home base sends when a schedule finishes.
+// chat-sw.js: shows the notifications a home base sends (a schedule, a reply, a friend's message).
 //
 // The chat page registers it only for people who use a home base (Settings → Home base →
-// "Notify this device when a schedule finishes"). The home base encrypts each message for
+// "Notifications"). The home base encrypts each message for
 // this browser (Web Push); the browser decrypts it and hands it to the "push" handler below.
-// A message is {title, body, tag, url}: the schedule's name and whether it worked, never
+// A message is {title, body, tag, url}: the schedule's or chat's name and what happened, never
 // the result. Tapping it opens the chat page on that result's chat (url is /chat.html#chat=<id>),
 // with &msg=<message id> when the home base names the exact result.
 //
