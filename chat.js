@@ -31,6 +31,9 @@
              saves each finished chat there, and marks a chat being written (conv.live) so
              another device can follow it. It works without one: everything falls back to
              this browser.
+   Skills    Instructions the person adds for their agent (the Skills button beside Tools). The host
+             keeps them, sealed to the key, and gives them to every agent task by itself; this
+             page only has the menu (GET/POST/PUT/DELETE /v1/agent/skills).
    Schedules With a home base and Tools on, the agent can set up scheduled tasks: the page sends
              its home base's time zone and schedules (body.schedules), the host gives the
              agent schedule_add / schedule_remove / schedule_list (local_ai_agent.SCHED_RULES), and
@@ -2778,6 +2781,7 @@ function renderModels() {
 function renderTools() {
   var b = $("#tools");
   b.hidden = !S.agent.agent;
+  $("#skills-chip").hidden = !toolsOn() || !skillsOK();
   b.setAttribute("aria-pressed", toolsOn() ? "true" : "false");
   var tlist = S.agent.tools || "";
   b.title = !S.agent.agent ? "" : toolsOn()
@@ -5851,11 +5855,12 @@ $("#sign-out").addEventListener("click", function () {
 });
 async function renderConnections() {
   var box = $("#connections"), list = $("#conn-list"), r;
+  $("#skills-row").hidden = !skillsOK();
   try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); }
-  catch (e) { box.hidden = true; document.querySelector('.settings-tabs [data-tab="tools"]').hidden = true; return; }
+  catch (e) { box.hidden = true; document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !skillsOK(); return; }
   var d = r.ok ? await r.json() : {allowed: false};
   box.hidden = !d.allowed;
-  document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !d.allowed;
+  document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !d.allowed && !skillsOK();
   if (!d.allowed) return;
   S.presets = d.presets || [];
   $("#conn-presets").innerHTML = S.presets.length ? esc(L("Quick fill: ", "快速填入：")) + S.presets.map(function (p, i) {
@@ -8653,6 +8658,188 @@ $("#sched-add-btn").addEventListener("click", async function () {
   } catch (e) { toast(L("Not added: ", "没有添加：") + homeErrText(e)); }
   this.disabled = false;
   renderSchedules();
+});
+
+// ---- Skills (owner, 2026-12-28: "a nice menu in the app that adds skills to my agents") -------------------------------
+// Instructions the person gives their own agent for one kind of work. The host keeps them sealed to the key and puts the
+// switched-on ones in every agent task (local_ai_skills.py), so nothing is sent along from here: this is only the menu.
+// GET /v1/agent/skills {skills, catalog, max}; POST .../look shows one before it is added; POST, PUT, DELETE change them.
+var SK = {d: null, open: {}, looks: {}, found: null, busy: "", edit: "", why: ""};
+function skillsOK() { return !!(S.agent && S.agent.agent && S.agent.skills); }
+async function skCall(method, path, body) {
+  var r = await fetch(TASKS + "/v1/agent/skills" + path, {method: method, headers: authHeaders({"Content-Type": "application/json"}),
+    body: body ? JSON.stringify(body) : undefined}), d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((d.error && d.error.message) || L("the host answered " + r.status, "主机返回了 " + r.status));
+  return d;
+}
+async function skLoad() {
+  try { SK.d = await skCall("GET", ""); SK.why = ""; }
+  catch (e) { SK.why = e instanceof TypeError ? L("Can't reach the host.", "连不上主机。") : e.message; }
+  skDraw();
+}
+function skillsOpen() {
+  SK.open = {}; SK.found = null; skEdit(null);
+  skDraw();
+  openSheet($("#skills-view"));
+  skLoad();
+}
+function skSize(n) { return n < 1000 ? n + L(" bytes", " 字节") : n < 1e6 ? Math.round(n / 1000) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
+function skLink(url, text) {
+  return /^https:\/\/github\.com\//.test(url || "") ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>" : esc(text);
+}
+function skWhole(s) {        // all of it: what the agent is told, and which files come along
+  var fact = function (a, html) { return '<div class="sched-fact"><span>' + esc(a) + "</span><span>" + html + "</span></div>"; };
+  var src = s.source || (s.repo ? s : null);
+  return '<div class="sk-full">' + fact(L("Used when", "使用时机"), esc(s.description || "")) +
+    (src ? fact(L("From", "来源"), skLink(s.url || src.url, src.repo + (src.path ? " · " + src.path.split("/").pop() : ""))) : "") +
+    (s.file_list && s.file_list.length ? fact(L("Files", "文件"), esc(s.file_list.slice(0, 12).map(function (f) { return f.path; }).join(", ") +
+      (s.file_list.length > 12 ? L(" and " + (s.file_list.length - 12) + " more", " 等 " + s.file_list.length + " 个") : ""))) : "") +
+    '<div class="sched-does">' + esc(L("Instructions", "说明")) + '</div><div class="sk-text" tabindex="0">' + esc(s.text || "") + "</div></div>";
+}
+function skRow(key, name, sub, whole, end, foot) {
+  var open = !!SK.open[key];
+  return '<div class="conn sched-row sk-row' + (open ? " open" : "") + '" data-sk="' + esc(key) + '">' +
+    '<div class="conn-main sched-main" role="button" tabindex="0" aria-expanded="' + open + '"><b>' + esc(name) + '</b><div class="small muted' +
+    (open ? "" : " sk-sub") + '">' + esc(sub) + "</div></div>" + end +
+    (open ? (whole ? skWhole(whole) + (foot || "") : '<p class="small muted sk-full">' + esc(SK.looks[key] === false ? L("Couldn't load it.", "无法加载。") : L("Loading…", "正在加载…")) + "</p>") : "") + "</div>";
+}
+function skDraw() {
+  $("#skills-row").hidden = !skillsOK();
+  $("#sk-tools-off").hidden = toolsOn();
+  var mine = (SK.d && SK.d.skills) || [], cat = (SK.d && SK.d.catalog) || [];
+  var texts = Array.prototype.map.call(document.querySelectorAll("#skills-view .sk-text"), function (x) { return x.scrollTop; });
+  $("#sk-mine").innerHTML = !SK.d ? '<p class="muted small">' + esc(SK.why || L("Loading…", "正在加载…")) + "</p>"
+    : !mine.length ? '<p class="muted small">' + esc(L("None yet. Add one below.", "还没有。可以从下面添加。")) + "</p>"
+    : mine.map(function (s) {
+      var c = cat.find(function (x) { return s.source && s.source.catalog === x.id; }), name = c ? L(c.title, c.title_zh) : s.name;
+      return skRow("mine:" + s.id, name, c ? L(c.about, c.about_zh) : s.description, SK.looks["mine:" + s.id],
+        '<label class="check toggle sk-on"><input type="checkbox" role="switch" data-act="sk-on"' + (s.on ? " checked" : "") + ' aria-label="' + esc(L("Use " + name, "使用“" + name + "”")) + '"></label>',
+        '<div class="btns sk-full">' + (s.own ? '<button type="button" class="btn small" data-act="sk-edit">' + esc(L("Edit", "编辑")) + "</button>" : "") +
+        '<button type="button" class="btn small danger" data-act="sk-remove">' + esc(L("Remove", "移除")) + "</button></div>");
+    }).join("") + (SK.why ? '<p class="small conn-warn">' + esc(SK.why) + "</p>" : "");
+  var groups = [];
+  cat.forEach(function (c) { if (groups.indexOf(c.group) < 0) groups.push(c.group); });
+  $("#sk-catalog").innerHTML = groups.map(function (g) {
+    var l = cat.filter(function (c) { return c.group === g; });
+    return "<h3>" + esc(L(g, l[0].group_zh)) + '</h3><div class="sk-list">' + l.map(function (c) {
+      var got = mine.some(function (s) { return s.source && s.source.catalog === c.id; });
+      var name = L(c.title, c.title_zh);
+      return skRow("cat:" + c.id, name, L(c.about, c.about_zh), SK.looks["cat:" + c.id],
+        got ? '<span class="sk-got small">' + esc(L("Added", "已添加")) + "</span>"
+            : '<button type="button" class="btn small" data-act="sk-add"' + (SK.busy ? " disabled" : "") + ' aria-label="' + esc(L("Add " + name, "添加“" + name + "”")) + '">' +
+              esc(SK.busy === "cat:" + c.id ? L("Adding…", "正在添加…") : L("Add", "添加")) + "</button>",
+        '<p class="small muted sk-full">' + esc(L("By " + c.by + ", " + c.license + " license", c.by + " 发布，" + c.license + " 许可")) + "</p>");
+    }).join("") + "</div>";
+  }).join("");
+  skFound();
+  Array.prototype.forEach.call(document.querySelectorAll("#skills-view .sk-text"), function (x, i) { if (texts[i]) x.scrollTop = texts[i]; });
+}
+function skFound() {
+  var f = SK.found, box = $("#sk-found");
+  $("#sk-look").disabled = !!SK.busy;
+  if (!f) { box.innerHTML = ""; return; }
+  if (f.error) { box.innerHTML = '<p class="small conn-warn">' + esc(f.error) + "</p>"; return; }
+  if (f.choices) {
+    box.innerHTML = '<p class="small muted">' + esc(L(f.choices.length + (f.more ? "+" : "") + " skills there. Pick one to read it:", "这里有 " + f.choices.length + (f.more ? "+" : "") + " 个技能。选一个看看：")) + '</p><div class="sk-choices">' +
+      f.choices.map(function (c, i) { return '<button type="button" class="btn small" data-pick="' + i + '" title="' + esc(c.path) + '">' + esc(c.name) + "</button>"; }).join("") + "</div>";
+    return;
+  }
+  var s = f.skill, have = ((SK.d && SK.d.skills) || []).some(function (m) { return m.id === s.id; });
+  box.innerHTML = '<p class="sk-found-name"><b>' + esc(s.name) + '</b> <span class="muted small">' + esc(skSize(s.bytes)) + "</span></p>" + skWhole(s) +
+    '<p class="small conn-warn">' + esc(L("Read it first: your agent will follow these instructions, also with servers you gave full access.", "请先读一遍：你的智能体会照着这些说明做，也包括使用你开放了完全访问权限的服务器。")) + "</p>" +
+    '<div class="btns"><button type="button" class="btn small primary" data-act="sk-add-found"' + (SK.busy ? " disabled" : "") + ">" + esc(SK.busy ? L("Adding…", "正在添加…") : have ? L("Replace Yours", "替换已有的") : L("Add", "添加")) + "</button>" +
+    (f.back ? '<button type="button" class="btn small" data-act="sk-back">' + esc(L("Back to the List", "返回列表")) + "</button>" : "") + "</div>";
+}
+async function skAdd(key, body, done) {
+  if (SK.busy) return;
+  SK.busy = key; skDraw();
+  try {
+    var s = await skCall("POST", "", body);
+    toast(L(s.name + " added. Your agent has it from your next message.", "已添加“" + s.name + "”。从下一条消息起生效。"));
+    if (done) done(s);
+    delete SK.looks["mine:" + s.id];
+  } catch (e) { toast(L("Couldn't add it: ", "无法添加：") + e.message); }
+  SK.busy = "";
+  await skLoad();
+}
+async function skLook(body, back) {
+  if (SK.busy) return;
+  SK.busy = "look"; $("#sk-look").textContent = L("Looking…", "正在查看…"); skFound();
+  try { SK.found = await skCall("POST", "/look", body); SK.found.back = back || null; }
+  catch (e) { SK.found = {error: e.message}; }
+  SK.busy = ""; $("#sk-look").textContent = L("Look", "查看"); skDraw();
+}
+function skEdit(s) {         // the form below, for a new skill or one of the person's own
+  SK.edit = s ? s.id : "";
+  $("#sk-name").value = s ? s.name : ""; $("#sk-desc").value = s ? s.description : ""; $("#sk-text").value = s ? s.text : "";
+  $("#sk-save").textContent = s ? L("Save", "保存") : L("Add", "添加");
+  $("#sk-cancel").hidden = !s;
+  $("#sk-own").open = !!s;
+  if (s) { $("#sk-own").scrollIntoView({block: "nearest"}); $("#sk-text").focus({preventScroll: true}); }
+}
+async function skToggleRow(row) {
+  var key = row.dataset.sk;
+  if (SK.open[key]) { delete SK.open[key]; skDraw(); return; }
+  SK.open[key] = true;
+  if (!SK.looks[key]) {
+    delete SK.looks[key]; skDraw();
+    try { SK.looks[key] = key.indexOf("mine:") === 0 ? await skCall("GET", "/" + encodeURIComponent(key.slice(5))) : (await skCall("POST", "/look", {catalog: key.slice(4)})).skill; }
+    catch (e) { SK.looks[key] = false; }
+  }
+  skDraw();
+  var again = $("#skills-view").querySelector('[data-sk="' + key + '"] .sched-main');
+  if (again) again.focus({preventScroll: true});
+}
+$("#skills-chip").addEventListener("click", skillsOpen);
+$("#skills-open").addEventListener("click", skillsOpen);
+$("#sk-tools-on").addEventListener("click", function () { if (!toolsOn()) $("#tools").click(); skDraw(); });
+$("#skills-view").addEventListener("keydown", function (ev) {
+  var main = ev.target.closest(".sched-main");
+  if (main && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); skToggleRow(main.closest("[data-sk]")); }
+  else if (ev.key === "Enter" && ev.target.tagName === "INPUT") {       // Enter in a field isn't Done
+    ev.preventDefault();
+    if (ev.target.id === "sk-url") $("#sk-look").click();
+  }
+});
+$("#skills-view").addEventListener("change", async function (ev) {
+  var t = ev.target, row = t.closest("[data-sk]");
+  if (t.dataset.act !== "sk-on" || !row) return;
+  var s = SK.d.skills.find(function (x) { return "mine:" + x.id === row.dataset.sk; });
+  if (!s) return;
+  s.on = t.checked;
+  try { await skCall("PUT", "/" + encodeURIComponent(s.id), {on: t.checked}); }
+  catch (e) { s.on = !s.on; toast(L("Couldn't change it: ", "无法修改：") + e.message); skDraw(); }
+});
+$("#skills-view").addEventListener("click", async function (ev) {
+  var t = ev.target, row = t.closest("[data-sk]"), key = row && row.dataset.sk, act = t.dataset.act;
+  if (t.id === "sk-look") {
+    if (!$("#sk-url").value.trim()) { toast(L("Enter a GitHub address.", "请输入 GitHub 地址。")); return; }
+    SK.found = null; skLook({url: $("#sk-url").value.trim()});
+  } else if (t.dataset.pick != null) {
+    var f = SK.found; skLook({url: "https://github.com/" + f.repo + "/tree/" + f.commit, path: f.choices[+t.dataset.pick].path}, f);
+  } else if (act === "sk-back") { SK.found = SK.found.back; skFound();
+  } else if (act === "sk-add") skAdd(key, {catalog: key.slice(4)});
+  else if (act === "sk-add-found") {
+    var s = SK.found.skill;
+    skAdd("found", {repo: s.repo, commit: s.commit, path: s.path}, function () { SK.found = SK.found.back; if (!SK.found) $("#sk-url").value = ""; });
+  } else if (act === "sk-edit") skEdit(SK.looks[key]);
+  else if (act === "sk-remove") {
+    var name = row.querySelector("b").textContent;
+    if (!confirm(L("Remove “" + name + "”? Your agent won't have it any more.", "要移除“" + name + "”吗？你的智能体将不再使用它。"))) return;
+    try { await skCall("DELETE", "/" + encodeURIComponent(key.slice(5))); delete SK.open[key]; delete SK.looks[key]; if (SK.edit === key.slice(5)) skEdit(null); }
+    catch (e) { toast(L("Couldn't remove it: ", "无法移除：") + e.message); }
+    skLoad();
+  } else if (t.id === "sk-cancel") skEdit(null);
+  else if (t.id === "sk-save") {
+    var body = {name: $("#sk-name").value.trim(), description: $("#sk-desc").value.trim(), text: $("#sk-text").value};
+    if (!SK.edit) { skAdd("own", body, function () { skEdit(null); }); return; }
+    t.disabled = true;
+    try { SK.looks["mine:" + SK.edit] = await skCall("PUT", "/" + encodeURIComponent(SK.edit), body); toast(L("Saved", "已保存")); skEdit(null); }
+    catch (e) { toast(L("Couldn't save it: ", "无法保存：") + e.message); }
+    t.disabled = false;
+    skLoad();
+  } else if (t.closest(".sched-main")) skToggleRow(row);
 });
 
 // Settings tabs: Chat, Memory, Home base, Tools (only for keys that may use tools)

@@ -24,10 +24,10 @@
 <!-- opens the connection to the host while the page's own files load -->
 <link rel="preconnect" href="https://mtplx-host.taild96075.ts.net" crossorigin>
 <link rel="stylesheet" href="app.css?v=20261226e">
-<link rel="stylesheet" href="chat.css?v=20261228b">
+<link rel="stylesheet" href="chat.css?v=20261228d">
 <script src="i18n.js?v=20261223a"></script>
 <!-- here and not at the end, so it is fetched along with the rest; defer runs it once the page is read -->
-<script src="chat.js?v=20261228c" defer></script>
+<script src="chat.js?v=20261228d" defer></script>
 </head>
 <body class="chat-page">
 
@@ -150,6 +150,7 @@
                   data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           <input type="file" id="file" accept="image/*,.rw2" multiple hidden>
           <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
+          <button type="button" id="skills-chip" class="tools-btn" hidden data-en="Skills" data-zh="技能">Skills</button>
           <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
           <button type="button" id="browser-chip" class="tools-btn" hidden title="Watch or take over the browser on your home base"
                   data-en-title="Watch or take over the browser on your home base" data-zh-title="查看或接管家庭基地上的浏览器"
@@ -222,6 +223,38 @@
     </div>
     <p class="muted small"><span data-lang="en">Quiet checks post here only when they find or do something. Every run is listed below.</span><span data-lang="zh">安静检查只在有发现或做了事时才发到这个对话。每次运行都列在下面。</span></p>
     <div id="checks-body"></div>
+  </form>
+</dialog>
+<dialog id="skills-view" class="settings skills-view" aria-labelledby="skills-title">
+  <form method="dialog" class="settings-body">
+    <div class="sheet-head">
+      <h2 id="skills-title" data-en="Skills" data-zh="技能">Skills</h2>
+      <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
+    </div>
+    <p class="muted small"><span data-lang="en">A skill teaches your agent one kind of work, like making good charts. It uses one by itself when your request fits, or when you name it.</span><span data-lang="zh">技能教会你的智能体做好某一类工作，比如画出清楚的图表。请求合适时它会自己使用，你也可以直接点名。</span><span class="info" data-en-tip="Where they work|In every chat with Tools on, in scheduled runs with Tools, and in tasks other AI apps send with your key. They are kept on the host, locked to your key." data-zh-tip="在哪里生效|所有开启“工具”的对话、使用工具的定时任务，以及其他 AI 应用用你的密钥交来的任务。技能保存在主机上，用你的密钥加密。"></span></p>
+    <p id="sk-tools-off" class="small conn-warn" hidden><span data-lang="en">Tools is off, so no skill is used in chats.</span><span data-lang="zh">“工具”已关闭，对话中不会使用技能。</span> <button type="button" class="linkish small" id="sk-tools-on" data-en="Turn On Tools" data-zh="开启工具">Turn On Tools</button></p>
+    <h3 data-en="Your Skills" data-zh="你的技能">Your Skills</h3>
+    <div id="sk-mine" class="sk-list" aria-live="polite"></div>
+    <div id="sk-catalog"></div>
+    <h3 data-en="More Ways to Add" data-zh="其他添加方式">More Ways to Add</h3>
+    <details id="sk-git" class="conn-add">
+      <summary data-en="From GitHub" data-zh="从 GitHub 添加">From GitHub</summary>
+      <label for="sk-url" data-en="Address of a repo, or of one skill's folder" data-zh="仓库地址，或某个技能文件夹的地址">Address of a repo, or of one skill's folder</label>
+      <input id="sk-url" type="url" placeholder="https://github.com/anthropics/skills" spellcheck="false" autocapitalize="off" autocorrect="off">
+      <button type="button" id="sk-look" class="btn small primary" data-en="Look" data-zh="查看">Look</button>
+      <div id="sk-found" aria-live="polite"></div>
+    </details>
+    <details id="sk-own" class="conn-add">
+      <summary data-en="Write Your Own" data-zh="自己编写">Write Your Own</summary>
+      <label for="sk-name" data-en="Name" data-zh="名称">Name</label>
+      <input id="sk-name" maxlength="64" placeholder="Weekly report" data-en-ph="Weekly report" data-zh-ph="每周报告">
+      <label for="sk-desc" data-en="When to use it" data-zh="什么时候使用">When to use it</label>
+      <textarea id="sk-desc" rows="2" maxlength="1024" placeholder="Use when I ask for my weekly report." data-en-ph="Use when I ask for my weekly report." data-zh-ph="当我要每周报告时使用。"></textarea>
+      <label for="sk-text" data-en="Instructions" data-zh="说明">Instructions</label>
+      <textarea id="sk-text" rows="7" placeholder="What to do, step by step. You can also paste a whole SKILL.md here." data-en-ph="What to do, step by step. You can also paste a whole SKILL.md here." data-zh-ph="一步一步写清楚要做什么。也可以把整个 SKILL.md 粘贴到这里。"></textarea>
+      <div class="btns"><button type="button" id="sk-save" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
+        <button type="button" id="sk-cancel" class="btn small" hidden data-en="Cancel" data-zh="取消">Cancel</button></div>
+    </details>
   </form>
 </dialog>
 <dialog id="fr-sheet" class="settings fr-sheet" aria-labelledby="fr-sheet-title">
@@ -417,6 +450,11 @@
     </div>
     </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
+    <div id="skills-row" class="connections" hidden>
+      <h3 data-en="Skills" data-zh="技能">Skills</h3>
+      <p class="muted small" data-en="Teach your agent one kind of work, like making good charts." data-zh="教会你的智能体做好某一类工作，比如画出清楚的图表。">Teach your agent one kind of work, like making good charts.</p>
+      <button type="button" id="skills-open" class="btn small" data-en="Skills…" data-zh="技能…">Skills…</button>
+    </div>
     <div id="connections" class="connections" hidden>
       <h3 data-en="Connected MCP Servers" data-zh="已连接的 MCP 服务器">Connected MCP Servers</h3>
       <p class="muted small" data-en="Extra tools for the agent when Tools is on. Each one is locked to your key: nobody else can use it or see it." data-zh="开启“工具”后，智能体可以额外使用的工具。每个服务器都用你的密钥加密：其他人既用不了，也看不到。">Extra tools for the agent when Tools is on. Each one is locked to your key:
