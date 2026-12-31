@@ -110,6 +110,8 @@ lives in `~/repos/local-ai-host`.
   in `local-ai-assist.py`; how to use it: `MEMORY_AND_SCHEDULES.md` in the client repo.
   The note rules match the OpenCode plugin's and `local-ai-assist.py`'s: change them together.
   Read the header of `chat.js` before changing it.
+- `local-ai-host.json` — which host this site means, for the iPhone app: people type the site's name instead of the
+  host's address. `setup/set-host-url.sh` in the host repo changes it with everything else when the host moves.
 - `status.json` — live snapshot written every 60 s by
   `~/repos/local-ai-host/update_status.py` via the launchd job
   `com.anlanglu.local-ai-status-refresh`.
