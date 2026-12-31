@@ -24,10 +24,10 @@
 <!-- opens the connection to the host while the page's own files load -->
 <link rel="preconnect" href="https://mtplx-host.taild96075.ts.net" crossorigin>
 <link rel="stylesheet" href="app.css?v=20261226e">
-<link rel="stylesheet" href="chat.css?v=20261229a">
+<link rel="stylesheet" href="chat.css?v=20261231a">
 <script src="i18n.js?v=20261223a"></script>
 <!-- here and not at the end, so it is fetched along with the rest; defer runs it once the page is read -->
-<script src="chat.js?v=20261229b" defer></script>
+<script src="chat.js?v=20261231a" defer></script>
 </head>
 <body class="chat-page">
 
@@ -115,6 +115,7 @@
           <span id="model-state" class="model-state" aria-live="polite"></span>
           <span class="model-pick"><span id="model-name" class="model-name" aria-hidden="true"></span><select id="model" aria-label="This chat's model" data-en-aria="This chat's model" data-zh-aria="本对话的模型"></select></span>
           <span id="effort-pick" class="model-pick effort-pick" hidden><span id="effort-name" class="model-name" aria-hidden="true"></span><select id="effort" aria-label="How hard it thinks in this chat" data-en-aria="How hard it thinks in this chat" data-zh-aria="本对话的思考强度"></select></span>
+          <button type="button" id="instr" class="instr-btn" aria-label="Instructions for this chat" title="Instructions for this chat" data-en-aria="Instructions for this chat" data-zh-aria="本对话的指令" data-en-title="Instructions for this chat" data-zh-title="本对话的指令"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg><span data-en="Instructions" data-zh="指令">Instructions</span></button>
         </div>
         <div id="oc-title" class="oc-title" hidden><span class="t"></span><span class="sub"><span class="proj"></span><span id="oc-model-pick" class="model-pick" hidden><span id="oc-model-name" class="model-name" aria-hidden="true"></span><select id="oc-model" aria-label="This session's model" data-en-aria="This session's model" data-zh-aria="这个会话的模型"></select></span></span></div>
       </div>
@@ -150,7 +151,6 @@
                   data-en-aria="Attach a picture" data-zh-aria="添加图片" data-en-title="Attach a picture" data-zh-title="添加图片"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           <input type="file" id="file" accept="image/*,.rw2" multiple hidden>
           <button type="button" id="tools" class="tools-btn" aria-pressed="false" hidden data-en="Tools" data-zh="工具">Tools</button>
-          <button type="button" id="skills-chip" class="tools-btn" hidden data-en="Skills" data-zh="技能">Skills</button>
           <button type="button" id="mem-chip" class="tools-btn" aria-pressed="false" hidden data-en="Memory" data-zh="记忆">Memory</button>
           <button type="button" id="browser-chip" class="tools-btn" hidden title="Watch or take over the browser on your home base"
                   data-en-title="Watch or take over the browser on your home base" data-zh-title="查看或接管家庭基地上的浏览器"
@@ -225,13 +225,25 @@
     <div id="checks-body"></div>
   </form>
 </dialog>
+<dialog id="instr-view" class="settings" aria-labelledby="instr-title">
+  <form method="dialog" class="settings-body">
+    <div class="sheet-head">
+      <h2 id="instr-title" data-en="Instructions" data-zh="指令">Instructions</h2>
+      <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
+    </div>
+    <label for="system" data-en="For this chat only" data-zh="只用于本对话">For this chat only</label>
+    <div class="group"><textarea id="system" rows="7" placeholder="For example: answer briefly, in plain English."
+              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea></div>
+    <p class="note" data-en="The model follows them in every reply here. Your other chats don&#x27;t have them." data-zh="模型在这个对话的每条回复里都会遵守。其他对话不受影响。">The model follows them in every reply here. Your other chats don&#x27;t have them.</p>
+  </form>
+</dialog>
 <dialog id="skills-view" class="settings skills-view" aria-labelledby="skills-title">
   <form method="dialog" class="settings-body">
     <div class="sheet-head">
       <h2 id="skills-title" data-en="Skills" data-zh="技能">Skills</h2>
       <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
     </div>
-    <p class="muted small"><span data-lang="en">A skill teaches your agent one kind of work, like making good charts. It uses one by itself when your request fits, or when you name it.</span><span data-lang="zh">技能教会你的智能体做好某一类工作，比如画出清楚的图表。请求合适时它会自己使用，你也可以直接点名。</span><span class="info" data-en-tip="Where they work|In every chat with Tools on, in scheduled runs with Tools, and in tasks other AI apps send with your key. They are kept on the host, locked to your key." data-zh-tip="在哪里生效|所有开启“工具”的对话、使用工具的定时任务，以及其他 AI 应用用你的密钥交来的任务。技能保存在主机上，用你的密钥加密。"></span></p>
+    <p class="muted small"><span data-lang="en">A skill teaches your agent one kind of work, like making good charts. It uses one by itself when your request fits, or when you name it. This list is for all your chats.</span><span data-lang="zh">技能教会你的智能体做好某一类工作，比如画出清楚的图表。请求合适时它会自己使用，你也可以直接点名。这份列表对所有对话都有效。</span><span class="info" data-en-tip="Where they work|In every chat with Tools on, in scheduled runs with Tools, and in tasks other AI apps send with your key. They are kept on the host, locked to your key." data-zh-tip="在哪里生效|所有开启“工具”的对话、使用工具的定时任务，以及其他 AI 应用用你的密钥交来的任务。技能保存在主机上，用你的密钥加密。"></span></p>
     <p id="sk-tools-off" class="small conn-warn" hidden><span data-lang="en">Tools is off, so no skill is used in chats.</span><span data-lang="zh">“工具”已关闭，对话中不会使用技能。</span> <button type="button" class="linkish small" id="sk-tools-on" data-en="Turn On Tools" data-zh="开启工具">Turn On Tools</button></p>
     <h3 data-en="Your Skills" data-zh="你的技能">Your Skills</h3>
     <div id="sk-mine" class="sk-list" aria-live="polite"></div>
@@ -266,23 +278,29 @@
     <div id="fr-sheet-body"></div>
   </form>
 </dialog>
-<dialog id="settings" class="settings">
+<dialog id="settings" class="settings sections">
   <form method="dialog" class="settings-body">
     <div class="sheet-head">
-      <h2 data-en="Settings" data-zh="设置">Settings</h2>
+      <button type="button" id="settings-back" class="sheet-back"><svg viewBox="0 0 12 20" width="10" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span data-en="Settings" data-zh="设置">Settings</span></button>
+      <h2><span class="st-all" data-en="Settings" data-zh="设置">Settings</span><span class="st-page" id="settings-page"></span></h2>
       <button class="sheet-done" value="close" data-en="Done" data-zh="完成">Done</button>
     </div>
-    <div class="settings-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="chat" aria-selected="true" data-en="Chat" data-zh="对话">Chat</button>
-      <button type="button" role="tab" data-tab="memory" aria-selected="false" data-en="Memory" data-zh="记忆">Memory</button>
-      <button type="button" role="tab" data-tab="home" aria-selected="false" data-en="Home Base" data-zh="家庭基地">Home Base</button>
-      <button type="button" role="tab" data-tab="tools" aria-selected="false" hidden data-en="Tools" data-zh="工具">Tools</button>
-      <button type="button" role="tab" data-tab="key" aria-selected="false" id="key-tab"><span data-lang="en">Key</span><span data-lang="zh">密钥</span><span id="key-tab-count" class="tab-count" hidden></span></button>
+    <div class="settings-tabs" role="tablist" aria-orientation="vertical">
+      <div class="st-group" role="presentation">
+        <button type="button" role="tab" data-tab="chat" aria-selected="true"><span class="tn" data-en="Chats" data-zh="对话">Chats</span></button>
+        <button type="button" role="tab" data-tab="tools" aria-selected="false" hidden><span class="tn" data-en="Tools" data-zh="工具">Tools</span></button>
+        <button type="button" role="tab" data-tab="memory" aria-selected="false"><span class="tn" data-en="Memory" data-zh="记忆">Memory</span></button>
+      </div>
+      <div class="st-group" role="presentation">
+        <button type="button" role="tab" data-tab="home" aria-selected="false"><span class="tn" data-en="Home Base" data-zh="家庭基地">Home Base</span></button>
+        <button type="button" role="tab" data-tab="schedules" aria-selected="false"><span class="tn" data-en="Schedules" data-zh="定时任务">Schedules</span></button>
+        <button type="button" role="tab" data-tab="alerts" aria-selected="false"><span class="tn" data-en="Notifications" data-zh="通知">Notifications</span></button>
+      </div>
+      <div class="st-group" role="presentation">
+        <button type="button" role="tab" data-tab="key" aria-selected="false" id="key-tab"><span class="tn" data-en="Key" data-zh="密钥">Key</span><span id="key-tab-count" class="tab-count" hidden></span></button>
+      </div>
     </div>
     <section class="tab-panel active" data-panel="chat" role="tabpanel">
-    <label for="system"><span data-lang="en">Instructions for this chat</span><span data-lang="zh">本对话的指令</span> <span class="muted" data-lang="en">(optional system prompt)</span><span class="muted" data-lang="zh">（可选的系统提示词）</span></label>
-    <div class="group"><textarea id="system" rows="4" placeholder="For example: answer briefly, in plain English."
-              data-en-ph="For example: answer briefly, in plain English." data-zh-ph="例如：回答简短一些，说得通俗易懂。"></textarea></div>
     <div class="group">
       <div class="row-value"><label for="default-model" data-en="Default Model for New Chats" data-zh="新对话的默认模型">Default Model for New Chats</label>
       <select id="default-model"></select></div>
@@ -292,11 +310,6 @@
     <p class="note"><span data-lang="en">Each chat keeps its own model<span id="effort-note" hidden> and effort</span>; change them at the top of the chat.</span><span data-lang="zh">每个对话保留自己的模型和思考强度；在对话顶部更改。</span><span class="info" data-en-tip="With a home base|This default is kept there, so it&#x27;s the same on every device. Everything and schedules use it for chats that don&#x27;t have a model yet. The default effort works the same way." data-zh-tip="有家庭基地时|这个默认模型保存在家庭基地上，所以每台设备都一样。“总管”和定时任务也会把它用于还没有模型的对话。默认思考强度也一样。"></span></p>
     <div class="group">
       <label class="check toggle"><input type="checkbox" id="resume"><span data-lang="en">Keep Replies Going</span><span data-lang="zh">离开页面或断网时，让回复在主机上继续生成</span></label>
-      <div class="row-value"><label for="minutes"><span data-lang="en">Time Limit with Tools On</span><span data-lang="zh">开启工具时，每条消息的时间上限</span><span class="info" data-en-tip="Time Limit|Only the time it works counts, not the time it waits in line for the host (up to 2 hours)." data-zh-tip="时间上限|只计算实际工作的时间，不包括在主机上排队等待的时间（最多 2 小时）。"></span></label>
-      <select id="minutes">
-        <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
-        <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
-      </select></div>
     </div>
     <p class="note"><span data-lang="en">The host finishes a reply if you leave or lose the connection.</span><span data-lang="zh">你离开或断线时，主机会把回复写完。</span><span class="info" data-en-tip="Privacy|It&#x27;s locked to your key and deleted 15 minutes after it reaches you." data-zh-tip="隐私|回复用你的密钥加密，送达 15 分钟后删除。"></span></p>
     <div id="voice-set" hidden>
@@ -338,46 +351,6 @@
           <input id="home-invite" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="mti_…">
           <button type="button" id="home-join-btn" class="btn small primary" data-en="Join" data-zh="加入">Join</button>
         </div>
-      </div>
-      <div id="sched-box" class="sched-box" hidden>
-        <h3 data-en="Schedules" data-zh="定时任务">Schedules</h3>
-        <p class="muted small"><span data-lang="en">They run on your home base on time, and each result shows up in a chat.</span><span data-lang="zh">它们在你的家庭基地上按时运行，每次结果都会出现在一个对话里。</span><span class="info" data-en-tip="Details|In the home base&#x27;s local time, in the host&#x27;s background queue, so they never make a chat wait. Results go to a new chat each time, or one you pick." data-zh-tip="细节|按家庭基地的本地时间，排在主机的后台队列里，不会让任何对话等待。结果每次放进新对话，或你选定的对话。"></span></p>
-        <div id="push-box" class="push-box">
-          <label class="check toggle"><input type="checkbox" id="push-on"><span data-lang="en">Notifications</span><span data-lang="zh">通知这台设备</span></label>
-          <p class="small muted" id="push-what"></p>
-          <p class="small muted" id="push-state"></p>
-          <p class="small" id="push-devices"></p>
-          <button type="button" id="push-test" class="linkish small" hidden data-en="Send a Test Notification" data-zh="发送一条测试通知">Send a Test Notification</button>
-        </div>
-        <div id="sched-list"></div>
-        <details id="sched-add" class="conn-add">
-          <summary data-en="Add a Schedule" data-zh="添加定时任务">Add a Schedule</summary>
-          <label for="sched-when" data-en="When" data-zh="时间">When</label>
-          <input id="sched-when" placeholder="weekdays 08:00" spellcheck="false" autocapitalize="off" autocomplete="off">
-          <p class="muted small"><span data-lang="en">For example:</span><span data-lang="zh">格式示例（用英文写）：</span> daily 08:00 · weekdays 07:30 · mon,thu 18:00 · monthly 5 19:00 · hourly · every 15m · every 2h<span id="sched-ex-window" hidden> · weekdays 06:00-19:00 every 15m</span></p>
-          <label for="sched-task" data-en="Task" data-zh="任务">Task</label>
-          <textarea id="sched-task" rows="3" maxlength="20000" placeholder="For example: Summarise this week's news about home batteries."
-                    data-en-ph="For example: Summarise this week's news about home batteries." data-zh-ph="例如：总结本周关于家用电池的新闻。"></textarea>
-          <label class="check toggle"><input type="checkbox" id="sched-tools"><span data-lang="en">Use Tools</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
-          <p class="muted small"><span data-lang="en">Web search, files and your connected servers.</span></p>
-          <div id="sched-chat-wrap" hidden>
-            <label for="sched-chat-new" data-en="Results go to" data-zh="结果发到">Results go to</label>
-            <select id="sched-chat-new"><option value="">A New Chat Each Time</option></select>
-          </div>
-          <div id="sched-model-wrap" hidden>
-            <label for="sched-model-new" data-en="Model" data-zh="模型">Model</label>
-            <select id="sched-model-new"><option value="">Default Model</option></select>
-          </div>
-          <div id="sched-effort-wrap" hidden>
-            <label for="sched-effort-new" data-en="Effort" data-zh="思考强度">Effort</label>
-            <select id="sched-effort-new"><option value="">Default</option></select>
-          </div>
-          <div id="sched-quiet-wrap" hidden>
-            <label class="check toggle"><input type="checkbox" id="sched-quiet"><span data-lang="en">Only Post When It Finds Something</span><span data-lang="zh">只在有发现时发出来</span></label>
-            <p class="muted small"><span data-lang="en">For frequent checks. A run with nothing to report only updates when it last checked.</span><span data-lang="zh">适合频繁的检查。没有可报告内容的运行只更新“上次检查”的时间。</span><span class="info" data-en-tip="Quiet checks|Each run is told to answer “nothing to report” when nothing needs you and it did nothing. Those runs add nothing to the chat and send no notification; the chat shows one line with when it last checked. A run that found or did something is posted and notifies you. A failure is posted once, not at every run." data-zh-tip="安静检查|每次运行时，如果没有需要你处理的事、它也没做任何事，就回答“无事可报”。这样的运行不会往对话里加消息，也不发通知；对话里只显示一行“上次检查”的时间。有发现或做了事的运行才会发出来并通知你。出错只发一次，不会每次都发。"></span></p>
-          </div>
-          <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
-        </details>
       </div>
       <div id="browser-box" class="sched-box browser-box" hidden>
         <h3 data-en="Browser" data-zh="浏览器">Browser</h3>
@@ -449,10 +422,66 @@
       </div>
     </div>
     </section>
+    <section class="tab-panel" data-panel="schedules" role="tabpanel">
+    <p class="small need-home" id="sched-need" hidden><span data-lang="en">Schedules run on your home base, and you don&#x27;t have one connected.</span><span data-lang="zh">定时任务在你的家庭基地上运行，而你还没有连接。</span> <button type="button" class="linkish small" data-go="home" data-en="Set Up Home Base" data-zh="设置家庭基地">Set Up Home Base</button></p>
+    <div id="sched-box" class="sched-box" hidden>
+      <p class="muted small"><span data-lang="en">They run on your home base on time, and each result shows up in a chat.</span><span data-lang="zh">它们在你的家庭基地上按时运行，每次结果都会出现在一个对话里。</span><span class="info" data-en-tip="Details|In the home base&#x27;s local time, in the host&#x27;s background queue, so they never make a chat wait. Results go to a new chat each time, or one you pick." data-zh-tip="细节|按家庭基地的本地时间，排在主机的后台队列里，不会让任何对话等待。结果每次放进新对话，或你选定的对话。"></span></p>
+      <div id="sched-list"></div>
+      <details id="sched-add" class="conn-add">
+        <summary data-en="Add a Schedule" data-zh="添加定时任务">Add a Schedule</summary>
+        <label for="sched-when" data-en="When" data-zh="时间">When</label>
+        <input id="sched-when" placeholder="weekdays 08:00" spellcheck="false" autocapitalize="off" autocomplete="off">
+        <p class="muted small"><span data-lang="en">For example:</span><span data-lang="zh">格式示例（用英文写）：</span> daily 08:00 · weekdays 07:30 · mon,thu 18:00 · monthly 5 19:00 · hourly · every 15m · every 2h<span id="sched-ex-window" hidden> · weekdays 06:00-19:00 every 15m</span></p>
+        <label for="sched-task" data-en="Task" data-zh="任务">Task</label>
+        <textarea id="sched-task" rows="3" maxlength="20000" placeholder="For example: Summarise this week's news about home batteries."
+                  data-en-ph="For example: Summarise this week's news about home batteries." data-zh-ph="例如：总结本周关于家用电池的新闻。"></textarea>
+        <label class="check toggle"><input type="checkbox" id="sched-tools"><span data-lang="en">Use Tools</span><span data-lang="zh">使用工具（上网搜索、文件、你连接的服务器）</span></label>
+        <p class="muted small"><span data-lang="en">Web search, files and your connected servers.</span></p>
+        <div id="sched-chat-wrap" hidden>
+          <label for="sched-chat-new" data-en="Results go to" data-zh="结果发到">Results go to</label>
+          <select id="sched-chat-new"><option value="">A New Chat Each Time</option></select>
+        </div>
+        <div id="sched-model-wrap" hidden>
+          <label for="sched-model-new" data-en="Model" data-zh="模型">Model</label>
+          <select id="sched-model-new"><option value="">Default Model</option></select>
+        </div>
+        <div id="sched-effort-wrap" hidden>
+          <label for="sched-effort-new" data-en="Effort" data-zh="思考强度">Effort</label>
+          <select id="sched-effort-new"><option value="">Default</option></select>
+        </div>
+        <div id="sched-quiet-wrap" hidden>
+          <label class="check toggle"><input type="checkbox" id="sched-quiet"><span data-lang="en">Only Post When It Finds Something</span><span data-lang="zh">只在有发现时发出来</span></label>
+          <p class="muted small"><span data-lang="en">For frequent checks. A run with nothing to report only updates when it last checked.</span><span data-lang="zh">适合频繁的检查。没有可报告内容的运行只更新“上次检查”的时间。</span><span class="info" data-en-tip="Quiet checks|Each run is told to answer “nothing to report” when nothing needs you and it did nothing. Those runs add nothing to the chat and send no notification; the chat shows one line with when it last checked. A run that found or did something is posted and notifies you. A failure is posted once, not at every run." data-zh-tip="安静检查|每次运行时，如果没有需要你处理的事、它也没做任何事，就回答“无事可报”。这样的运行不会往对话里加消息，也不发通知；对话里只显示一行“上次检查”的时间。有发现或做了事的运行才会发出来并通知你。出错只发一次，不会每次都发。"></span></p>
+        </div>
+        <button type="button" id="sched-add-btn" class="btn small primary" data-en="Add" data-zh="添加">Add</button>
+      </details>
+    </div>
+    </section>
+    <section class="tab-panel" data-panel="alerts" role="tabpanel">
+    <p class="small need-home" id="push-need" hidden><span data-lang="en">Your home base sends notifications, and you don&#x27;t have one connected.</span><span data-lang="zh">通知由你的家庭基地发送，而你还没有连接。</span> <button type="button" class="linkish small" data-go="home" data-en="Set Up Home Base" data-zh="设置家庭基地">Set Up Home Base</button></p>
+    <div id="push-box" class="push-box" hidden>
+      <label class="check toggle"><input type="checkbox" id="push-on"><span data-lang="en">Notifications</span><span data-lang="zh">通知这台设备</span></label>
+      <p class="small muted" id="push-what"></p>
+      <p class="small muted" id="push-state"></p>
+      <p class="small" id="push-devices"></p>
+      <button type="button" id="push-test" class="linkish small" hidden data-en="Send a Test Notification" data-zh="发送一条测试通知">Send a Test Notification</button>
+    </div>
+    </section>
     <section class="tab-panel" data-panel="tools" role="tabpanel">
+    <div id="tools-set" hidden>
+    <div class="group">
+      <label class="check toggle"><input type="checkbox" id="tools-on"><span data-lang="en">Use Tools</span><span data-lang="zh">使用工具</span></label>
+      <div class="row-value"><label for="minutes"><span data-lang="en">Time Limit</span><span data-lang="zh">每条消息的时间上限</span><span class="info" data-en-tip="Time Limit|Only the time it works counts, not the time it waits in line for the host (up to 2 hours)." data-zh-tip="时间上限|只计算实际工作的时间，不包括在主机上排队等待的时间（最多 2 小时）。"></span></label>
+      <select id="minutes">
+        <option value="10" data-en="10 minutes" data-zh="10 分钟">10 minutes</option><option value="20" data-en="20 minutes" data-zh="20 分钟">20 minutes</option>
+        <option value="60" data-en="1 hour" data-zh="1 小时">1 hour</option><option value="120" data-en="2 hours" data-zh="2 小时">2 hours</option>
+      </select></div>
+    </div>
+    <p class="note" data-en="With Tools on, the agent can search the web, run code, make files and use your servers. It counts for all your chats, like the Tools button in a chat." data-zh="开启后，智能体可以上网搜索、运行代码、生成文件、使用你的服务器。对所有对话都有效，和对话里的“工具”按钮是同一个开关。">With Tools on, the agent can search the web, run code, make files and use your servers. It counts for all your chats, like the Tools button in a chat.</p>
+    </div>
     <div id="skills-row" class="connections" hidden>
       <h3 data-en="Skills" data-zh="技能">Skills</h3>
-      <p class="muted small" data-en="Teach your agent one kind of work, like making good charts." data-zh="教会你的智能体做好某一类工作，比如画出清楚的图表。">Teach your agent one kind of work, like making good charts.</p>
+      <p class="muted small" data-en="Teach your agent one kind of work, like making good charts. Your skills are the same in every chat." data-zh="教会你的智能体做好某一类工作，比如画出清楚的图表。所有对话都使用同一份技能列表。">Teach your agent one kind of work, like making good charts. Your skills are the same in every chat.</p>
       <button type="button" id="skills-open" class="btn small" data-en="Skills…" data-zh="技能…">Skills…</button>
     </div>
     <div id="connections" class="connections" hidden>

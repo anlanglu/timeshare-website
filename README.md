@@ -51,6 +51,10 @@ lives in `~/repos/local-ai-host`.
   everything else; contractions; no period after a fragment ("Copied"); schedules in words
   ("every day at 6:27 AM", `whenText`). app.css already has a `.sw` class (chart swatches),
   so the switches are `label.check.toggle`.
+  Settings is one page per kind of setting (Chats, Tools, Memory, Home Base, Schedules, Notifications,
+  Key), the same pages in the same order as in the iPhone app: a list beside the page, or on a phone the
+  list first. Only what counts for every chat goes there. What is one chat's own (model, effort,
+  instructions) is at the top of that chat.
   No key yet: "Request one" makes the key in the browser and sends the host only its
   SHA-256, a name and a note; an approver (a key marked so on the host) approves it in
   Settings → Key after comparing a check code, and the page signs in. Settings → Key also

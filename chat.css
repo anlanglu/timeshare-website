@@ -6,7 +6,7 @@
    - Glass only on the bars and controls that float over the chat (the top bar and the message
      field), never on the content; it turns solid with Reduce Transparency or Increase Contrast.
    - Borderless filled controls in capsule shapes; one filled button for the main action (Send);
-     switches for settings; settings as a sheet of grouped rows with a segmented control.
+     switches for settings; settings as a sheet of grouped rows, one page per kind.
    - Text follows the iPhone's text size setting (Dynamic Type); every button shows a press state;
      Reduce Motion turns the slides off.
    - Phones: the chat list is its own screen and a chat slides in over it, with Back, as in
@@ -37,7 +37,6 @@
   --good: #30d158; --warn: #ff9f0a; --bad: #ff453a;
   --bad-tint: rgba(255, 69, 58, 0.16); --warn-tint: rgba(255, 159, 10, 0.14); --good-tint: rgba(48, 209, 88, 0.14);
   --switch-on: #30d158; --switch-off: rgba(120, 120, 128, 0.32);
-  --seg-on: #636366;
   --bar: rgba(22, 22, 24, 0.72);       /* glass */
   --bar-solid: #161618;
   --shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
@@ -56,7 +55,6 @@
     --good: #1f7a35; --warn: #c93400; --bad: #d70015;
     --bad-tint: rgba(215, 0, 21, 0.08); --warn-tint: rgba(255, 149, 0, 0.14); --good-tint: rgba(52, 199, 89, 0.14);
     --switch-on: #34c759; --switch-off: rgba(120, 120, 128, 0.16);
-    --seg-on: #ffffff;
     --bar: rgba(249, 249, 249, 0.78); --bar-solid: #f9f9f9;
     --shadow: 0 10px 34px rgba(0, 0, 0, 0.14);
   }
@@ -262,6 +260,12 @@ label.check input { margin-top: 0.2rem; accent-color: var(--accent); }
 }
 .effort-pick { flex: none; }
 .effort-pick:not([hidden])::before { content: "·"; margin-right: 0.35rem; }
+/* this chat's instructions: beside its model, lit when it has some; only the symbol on a phone */
+.instr-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.25rem; margin: 0 0 0 0.3rem; padding: 0.1rem 0.2rem; border: 0; border-radius: 6px;
+  background: none; font: inherit; color: inherit; cursor: pointer; }
+.instr-btn::after { content: ""; position: absolute; inset: -4px -6px -10px; }      /* a bigger target, as for the model */
+.instr-btn.set { color: var(--accent-soft); }
+.instr-btn:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 .model-name {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 0.9rem;
   background: var(--chevron-down) no-repeat right center / 8px 5px;
@@ -461,17 +465,24 @@ pre { background: var(--panel); border: 0; border-radius: 12px; }
   grid-column: 3; justify-self: end; background: none; border: 0; color: var(--accent-soft); font: inherit;
   font-size: 1rem; font-weight: 600; padding: 0.4rem 0.1rem; min-height: 40px; cursor: pointer;
 }
-/* the sections: a segmented control */
-.settings-tabs {
-  display: flex; gap: 2px; padding: 2px; margin: 0 0 1rem; background: var(--fill); border-radius: 9px;
-  overflow-x: auto; scrollbar-width: none;
-}
+/* the pages: a list beside the page; on a phone the list first, then the page (.in-page) */
+.sections { width: min(94vw, 47rem); height: min(88dvh, 44rem); }
+.sections > .settings-body { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 1.3rem; align-items: start; }
+.sections .sheet-head { grid-column: 1 / -1; }
+.settings-tabs { position: sticky; top: 4rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.st-group { display: flex; flex-direction: column; gap: 2px; }
 .settings-tabs button {
-  flex: 1 1 auto; background: none; border: 0; border-radius: 7px; padding: 0.4rem 0.6rem; margin: 0;
-  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text); cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; width: 100%; background: none; border: 0; border-radius: 8px; padding: 0.45rem 0.7rem; margin: 0; min-height: 36px;
+  font: inherit; font-size: 0.94rem; color: var(--text); text-align: left; cursor: pointer;
 }
-.settings-tabs button[aria-selected="true"] { background: var(--seg-on); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+.settings-tabs button[aria-selected="true"] { background: var(--fill2); font-weight: 600; }
 .settings-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .settings-tabs button:not([aria-selected="true"]):hover { background: var(--fill); } }
+.sheet-back { display: none; grid-column: 1; grid-row: 1; justify-self: start; align-items: center; gap: 0.35rem; background: none; border: 0;
+  color: var(--accent-soft); font: inherit; font-size: 1rem; padding: 0.4rem 0.1rem; min-height: 40px; cursor: pointer; }
+.st-page { display: none; }
+#sched-box { margin-top: 0; }
+#tools-set + .connections { margin-top: 0; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 .tab-panel > .connections { margin-top: 0; }
@@ -892,6 +903,7 @@ body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !i
   .composer .row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "input" "tools"; gap: 0.45rem; }
   .field { grid-area: input; }
   .tool-row { display: flex; grid-area: tools; align-items: center; gap: 0.4rem; }
+  .instr-btn span { display: none; }
   .tool-row .icon-btn { width: 34px; height: 34px; }
   .tool-row .tools-btn { height: 34px; padding: 0 0.85rem; font-size: 0.82rem; }
   .msg.user .bubble { max-width: 85%; }
@@ -900,6 +912,17 @@ body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !i
   .settings[open] { animation: sheet-up 0.45s var(--ease); }
   .settings-body { padding-bottom: max(1.4rem, env(safe-area-inset-bottom)); }
   .sheet-head { padding-top: 1.1rem; }
+  .sections { height: 94dvh; }
+  .sections > .settings-body { display: block; }
+  .settings-tabs { position: static; gap: 1.3rem; padding-top: 0.3rem; }
+  .st-group { gap: 0; background: var(--group); border-radius: 12px; overflow: hidden; }
+  .settings-tabs button, .settings-tabs button[aria-selected="true"] { background: none; border-radius: 0; font-size: 1rem; font-weight: 400; min-height: 46px; padding: 0.5rem 0.9rem; }
+  .settings-tabs button:active { background: var(--fill); }
+  .settings-tabs button:not([hidden]) ~ button { border-top: 0.5px solid var(--line); }
+  .settings-tabs button::after { content: ""; width: 0.5rem; height: 0.5rem; margin-left: auto; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .sections:not(.in-page) .tab-panel, .sections.in-page .settings-tabs, .sections.in-page .st-all { display: none; }
+  .sections.in-page .sheet-back { display: flex; }
+  .sections.in-page .st-page { display: inline; }
   .sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--fill2); }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }

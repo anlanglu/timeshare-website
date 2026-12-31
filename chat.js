@@ -31,7 +31,7 @@
              saves each finished chat there, and marks a chat being written (conv.live) so
              another device can follow it. It works without one: everything falls back to
              this browser.
-   Skills    Instructions the person adds for their agent (the Skills button beside Tools). The host
+   Skills    Instructions the person adds for their agent (Settings > Tools; one list for all chats). The host
              keeps them, sealed to the key, and gives them to every agent task by itself; this
              page only has the menu (GET/POST/PUT/DELETE /v1/agent/skills).
    Schedules With a home base and Tools on, the agent can set up scheduled tasks: the page sends
@@ -54,7 +54,7 @@
              the iPhone writes to Apple Health: the page hands what was logged to the home base
              (POST /api/health/log), which wakes it, and says under the reply how it stands, with Undo.
    Notify    With a home base, a device can ask to be notified when a schedule has run, a reply
-             finishes with nobody looking (awayMark), or a friend writes (Settings → Home base). This is Web Push: chat-sw.js (the service worker, no
+             finishes with nobody looking (awayMark), or a friend writes (Settings → Notifications). This is Web Push: chat-sw.js (the service worker, no
              fetch handler) shows what the home base sends, and a tap opens the result's
              chat (#chat=<id>&msg=<message id>). chat.webmanifest lets iPhones add the page to the Home
              Screen, the only place Safari allows it.
@@ -2736,6 +2736,8 @@ function finishRename(save) {
 function renderHead() {
   var t = $("#chat-title"), name = S.cur ? convLabel(S.cur) : L("New Chat", "新建对话");
   if (t.textContent !== name) { t.textContent = name; t.title = name; }
+  $("#instr").hidden = !!S.cur && isEverything(S.cur);
+  $("#instr").classList.toggle("set", !!(S.cur && (S.cur.system || "").trim()));
 }
 function renderModels() {
   renderHead();
@@ -2787,8 +2789,9 @@ function renderModels() {
 }
 function renderTools() {
   var b = $("#tools");
+  $("#tools-set").hidden = !S.agent.agent;
+  $("#tools-on").checked = toolsOn();
   b.hidden = !S.agent.agent;
-  $("#skills-chip").hidden = !toolsOn() || !skillsOK();
   b.setAttribute("aria-pressed", toolsOn() ? "true" : "false");
   var tlist = S.agent.tools || "";
   b.title = !S.agent.agent ? "" : toolsOn()
@@ -5612,6 +5615,7 @@ $("#tools").addEventListener("click", function () {
       (S.agent.comfy ? L(" and make pictures", "、生成图片") : "") + L(".", "。")
     : L("Tools off: plain chat with the model.", "工具已关闭：直接和模型对话。"));
 });
+$("#tools-on").addEventListener("change", function () { S.settings.tools = this.checked; saveSettings(); renderModels(); });
 $("#file").addEventListener("change", function () { addFiles(Array.from(this.files)); this.value = ""; });
 $("#previews").addEventListener("click", function (ev) {
   var b = ev.target.closest("button[data-i]");
@@ -5874,11 +5878,12 @@ $("#sign-out").addEventListener("click", function () {
 async function renderConnections() {
   var box = $("#connections"), list = $("#conn-list"), r;
   $("#skills-row").hidden = !skillsOK();
+  var tab = document.querySelector('.settings-tabs [data-tab="tools"]');
   try { r = await fetch(TASKS + "/v1/agent/connections", {headers: authHeaders()}); }
-  catch (e) { box.hidden = true; document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !skillsOK(); return; }
+  catch (e) { box.hidden = true; tab.hidden = !S.agent.agent; return; }
   var d = r.ok ? await r.json() : {allowed: false};
   box.hidden = !d.allowed;
-  document.querySelector('.settings-tabs [data-tab="tools"]').hidden = !d.allowed && !skillsOK();
+  tab.hidden = !d.allowed && !S.agent.agent;
   if (!d.allowed) return;
   S.presets = d.presets || [];
   $("#conn-presets").innerHTML = S.presets.length ? esc(L("Quick fill: ", "快速填入：")) + S.presets.map(function (p, i) {
@@ -6106,7 +6111,8 @@ function renderHome() {
     : homeOn() ? L("Connected. Memory, chats and schedules are kept there.", "已连接。记忆、对话和定时任务都保存在那里。")
     : L("Connecting…", "正在连接…");
   $("#home-join").hidden = !(S.home.url && !homeOn() && S.home.invite);
-  $("#sched-box").hidden = !homeOn();
+  $("#sched-box").hidden = $("#push-box").hidden = !homeOn();
+  $("#sched-need").hidden = $("#push-need").hidden = homeOn();
   if (homeOn() && $("#settings").open) renderSchedules();
   renderPush();
   renderBrowser();
@@ -8404,7 +8410,7 @@ function healthOpsHTML(m) {
 }
 
 // ---------------------------------------------------------------- notifications (Web Push, home base only)
-// A device turns them on in Settings → Home base. The browser then gives the home base an
+// A device turns them on in Settings → Notifications. The browser then gives the home base an
 // address at its push service plus two keys (pushManager.subscribe), and when a schedule
 // finishes the home base sends an encrypted message there (local-ai-assist.py, "phone
 // notifications"). chat-sw.js shows it, and a tap opens the result's chat (#chat=<id>&msg=<message id>).
@@ -8813,6 +8819,7 @@ $("#sched-add-btn").addEventListener("click", async function () {
 // ---- Skills (owner, 2026-12-28: "a nice menu in the app that adds skills to my agents") -------------------------------
 // Instructions the person gives their own agent for one kind of work. The host keeps them sealed to the key and puts the
 // switched-on ones in every agent task (local_ai_skills.py), so nothing is sent along from here: this is only the menu.
+// One list for all chats, so it is in Settings only: a button in the chat looked like a choice for that chat (owner, 2026-12-31).
 // GET /v1/agent/skills {skills, catalog, max}; POST .../look shows one before it is added; POST, PUT, DELETE change them.
 var SK = {d: null, open: {}, looks: {}, found: null, busy: "", edit: "", why: ""};
 function skillsOK() { return !!(S.agent && S.agent.agent && S.agent.skills); }
@@ -8941,7 +8948,6 @@ async function skToggleRow(row) {
   var again = $("#skills-view").querySelector('[data-sk="' + key + '"] .sched-main');
   if (again) again.focus({preventScroll: true});
 }
-$("#skills-chip").addEventListener("click", skillsOpen);
 $("#skills-open").addEventListener("click", skillsOpen);
 $("#sk-tools-on").addEventListener("click", function () { if (!toolsOn()) $("#tools").click(); skDraw(); });
 $("#skills-view").addEventListener("keydown", function (ev) {
@@ -8992,39 +8998,47 @@ $("#skills-view").addEventListener("click", async function (ev) {
   } else if (t.closest(".sched-main")) skToggleRow(row);
 });
 
-// Settings tabs: Chat, Memory, Home base, Tools (only for keys that may use tools)
-function settingsTab(name) {
-  var tabs = Array.prototype.slice.call(document.querySelectorAll(".settings-tabs [data-tab]"));
-  var want = tabs.find(function (b) { return b.dataset.tab === name && !b.hidden; }) ? name : "chat";
-  tabs.forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === want ? "true" : "false"); });
-  var sel = tabs.find(function (b) { return b.dataset.tab === want; });
-  if (sel && sel.scrollIntoView) try { sel.scrollIntoView({block: "nearest", inline: "nearest"}); } catch (e) {}   // phones: the row scrolls
+// Settings: one page per kind of setting, the same ones in the same order as in the app. Beside the list on a wide screen;
+// on a phone the list comes first and a page opens over it (.in-page). Only what counts for every chat belongs here: what is
+// one chat's own (model, effort, instructions) is at the top of that chat. `stay`: choose the page without opening it on a phone.
+function settingsTab(name, stay) {
+  var box = $("#settings"), tabs = Array.prototype.slice.call(document.querySelectorAll(".settings-tabs [data-tab]"));
+  var sel = tabs.find(function (b) { return b.dataset.tab === name && !b.hidden; }) || tabs[0], want = sel.dataset.tab;
+  tabs.forEach(function (b) { b.setAttribute("aria-selected", b === sel ? "true" : "false"); });
   document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.dataset.panel === want); });
+  $("#settings-page").textContent = sel.querySelector(".tn").textContent;
+  if (!stay) { box.classList.add("in-page"); box.scrollTop = 0; }
   try { sessionStorage.setItem("mtplx.chat.tab", want); } catch (e) {}
-  if (want === "home" && homeOn() && $("#settings").open) { renderSchedules(); pushLoad(true); }   // fresh each time it is shown
+  if (homeOn() && box.open) {                                       // fresh each time it is shown
+    if (want === "schedules") renderSchedules();
+    if (want === "alerts") pushLoad(true);
+  }
   if (want === "key") { renderKey(); krLoad(); }
 }
+function settingsCur() { return document.querySelector('.settings-tabs [aria-selected="true"]').dataset.tab; }
 document.querySelector(".settings-tabs").addEventListener("click", function (ev) {
   var b = ev.target.closest("[data-tab]");
   if (b) settingsTab(b.dataset.tab);
+});
+$("#settings").addEventListener("click", function (ev) {
+  var go = ev.target.closest("[data-go]");
+  if (go) settingsTab(go.dataset.go);
+});
+$("#settings-back").addEventListener("click", function () {
+  $("#settings").classList.remove("in-page"); $("#settings").scrollTop = 0;
+  document.querySelector('.settings-tabs [aria-selected="true"]').focus({preventScroll: true});
 });
 $("#open-settings").addEventListener("click", function () {
   // reopen on the tab used last; Tools appears once the key's tool access is known
   var last = "chat";
   try { last = sessionStorage.getItem("mtplx.chat.tab") || "chat"; } catch (e) {}
-  settingsTab(last);
+  $("#settings").classList.remove("in-page");
+  settingsTab(last, true);
   renderConnections().then(function () {
-    var cur = document.querySelector('.settings-tabs [aria-selected="true"]');
-    var tab = cur ? cur.dataset.tab : "chat";
-    settingsTab(last === "tools" && tab === "chat" ? "tools" : tab);
+    if (last === "tools" && settingsCur() === "chat") settingsTab("tools", true);
   });
   renderMemory(); renderHome(); evLoad(); ocLoad(); peopleLoad();
   closeSide();
-  $("#system").value = (S.cur && S.cur.system) || "";
-  $("#system").disabled = !S.cur || !isChat(S.cur);
-  $("#system").placeholder = S.cur
-    ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
-    : L("Start a chat first.", "请先开始一个对话。");
   $("#resume").checked = !!S.settings.resume;
   $("#minutes").value = String(S.settings.minutes || 20);
   $("#voice-auto").checked = !!S.settings.voiceAuto;
@@ -9036,13 +9050,24 @@ $("#open-settings").addEventListener("click", function () {
   if (homeOn()) { renderSchedules(); pushLoad(true); }
 });
 $("#settings").addEventListener("close", function () {
-  if (S.cur && (S.cur.system || "") !== $("#system").value) {
-    S.cur.system = $("#system").value; S.cur.updated = Date.now(); saveConvs();
-  }
   S.settings.resume = $("#resume").checked;
   S.settings.minutes = +$("#minutes").value || 20;
   S.settings.voiceAuto = $("#voice-auto").checked;
   S.settings.voiceDesc = $("#voice-desc").value.trim().slice(0, 300); saveSettings();
+});
+// A chat's own instructions: opened from the top of the chat, like its model.
+var INSTR = null;
+$("#instr").addEventListener("click", function () {
+  if (!S.cur) { newConv(); renderList(); }
+  INSTR = S.cur;
+  $("#system").value = INSTR.system || "";
+  openSheet($("#instr-view"));
+});
+$("#instr-view").addEventListener("close", function () {
+  var c = INSTR, v = $("#system").value; INSTR = null;
+  c = c && S.convs.find(function (x) { return x.id === c.id; });        // it may have been fetched again meanwhile
+  if (!c || (c.system || "") === v) return;
+  c.system = v; c.updated = Date.now(); saveConvs(); renderHead();
 });
 $("#delete-all").addEventListener("click", async function () {
   if (!confirm(homeOn() ? L("Delete every chat for this key, in this browser and on your home base?",
@@ -9175,9 +9200,7 @@ LocalAiI18n.onChange(function () {
   renderList(); renderModels(); setBusyUI(); renderRec(); renderPageNew(); renderHostDown();
   renderLog(true);
   if ($("#settings").open) {
-    $("#system").placeholder = S.cur
-      ? L("For example: answer briefly, in plain English.", "例如：回答简短一些，说得通俗易懂。")
-      : L("Start a chat first.", "请先开始一个对话。");
+    settingsTab(settingsCur(), true);
     renderConnections();
     renderMemory(); renderHome();
   }

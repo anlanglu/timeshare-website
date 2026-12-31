@@ -1,7 +1,7 @@
 // chat-sw.js: shows the notifications a home base sends (a schedule, a reply, a friend's message).
 //
-// The chat page registers it only for people who use a home base (Settings → Home base →
-// "Notifications"). The home base encrypts each message for
+// The chat page registers it only for people who use a home base (Settings →
+// Notifications). The home base encrypts each message for
 // this browser (Web Push); the browser decrypts it and hands it to the "push" handler below.
 // A message is {title, body, tag, url}: the schedule's or chat's name and what happened, never
 // the result. Tapping it opens the chat page on that result's chat (url is /chat.html#chat=<id>),
