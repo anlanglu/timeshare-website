@@ -7865,7 +7865,7 @@ function renderKeys() {
   var v = KEYS.v, box = $("#keys-list"), inv = $("#keys-invite");
   if (!v) return;
   if (!inv.contains(document.activeElement) || KEYS.link) {
-    inv.innerHTML = KEYS.link ? "<p class=\"small\">" + esc(L("Send " + KEYS.link.name + " this link. It works once, for 7 days: whoever opens it first gets the key.", "把这个链接发给 " + KEYS.link.name + "。它只能用一次，7 天内有效：最先打开的人会得到密钥。")) +
+    inv.innerHTML = KEYS.link ? "<p class=\"small\">" + esc(L("Send " + KEYS.link.name + " this link. It works once and has to be opened within 7 days: whoever opens it first gets the key. Once accepted, the key doesn't expire.", "把这个链接发给 " + KEYS.link.name + "。链接只能用一次，须在 7 天内打开：最先打开的人会得到密钥。接受之后，密钥不会过期。")) +
       '</p><div class="key-show"><code>' + esc(KEYS.link.url) + '</code><button type="button" class="btn small primary" data-keys="copy">' + esc(L("Copy", "复制")) + "</button>" +
       (navigator.share ? '<button type="button" class="btn small" data-keys="share">' + esc(L("Send…", "发送…")) + "</button>" : "") + '</div><div class="btns"><button type="button" class="btn small" data-keys="another">' + esc(L("Done", "完成")) + "</button></div>"
     : '<div class="home-row"><input type="text" id="keys-name" maxlength="40" autocomplete="off" placeholder="' + esc(L("Name, like Sam Lee", "名字，例如小明")) + '" aria-label="' + esc(L("Who the key is for", "密钥给谁用")) + '" value="' + esc(KEYS.name) + '">' +
