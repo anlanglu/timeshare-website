@@ -55,7 +55,10 @@ lives in `~/repos/local-ai-host`.
   Key), the same pages in the same order as in the iPhone app: a list beside the page, or on a phone the
   list first. Only what counts for every chat goes there. What is one chat's own (model, effort,
   instructions) is at the top of that chat.
-  No key yet: "Request one" makes the key in the browser and sends the host only its
+  Keys come from the host's owner: an invite link (Settings → Key → Invite) gives whoever opens it first a
+  key made in their own browser. The owner sees the list of keys there, turns them off, changes what they
+  may use, removes them, and reads reports about friends' messages. Everyone can delete their own key.
+  Only where a host lets strangers ask (not ours): "Request one" makes the key in the browser and sends the host only its
   SHA-256, a name and a note; an approver (a key marked so on the host) approves it in
   Settings → Key after comparing a check code, and the page signs in. Settings → Key also
   replaces a key (a new one made in the browser; the host swaps the hash, the home base and

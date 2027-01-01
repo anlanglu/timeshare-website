@@ -110,8 +110,13 @@
              added from either place (schedHome). Requests from other AI
              agents arrive the same way, over the home base's /everything/mcp (msg.desk.via
              names the agent). See "Everything (home base)" below.
-   Keys      Made in the person's own browser (makeKey), never on the host. "Request one" on
-             the sign-in card sends the host only the key's SHA-256 with a name and a note
+   Keys      Made in the person's own browser (makeKey), never on the host. Each host's owner (a key
+             marked "approver") decides who gets one: an invite link (#invite=mti_..., once, 7 days;
+             "an invite" below, kept with its key in mtplx.invite until it worked) becomes a key with
+             POST /v1/keys/join. Settings → Key has the owner's list (KEYS: invite, turn off, change
+             access, remove, reports about friends' messages) and everyone's Delete My Key (DELETE
+             /v1/key; wipeLocal). On a host that lets strangers ask (GET /router/info says "keys":
+             "open"; ours doesn't), "Request one" on the sign-in card sends the host only the key's SHA-256 with a name and a note
              (POST /v1/key-requests) and keeps {id, key, check} in localStorage (mtplx.keyreq)
              while it polls GET /v1/key-requests/<id> with the new key; approved, it signs in.
              Settings → Key: "Replace my key" (POST /v1/keys/replace with the old key; the home
@@ -152,6 +157,9 @@ function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slic
 function bErr(en, zh) { var e = new Error(L(en, zh)); e.en = en; e.zh = zh; return e; }
 
 var HOST = "https://mtplx-host.taild96075.ts.net";
+var APP_PAGES = "";       // the app's own: privacy, terms, help (the same for every host). https://luckysourdough.com/app/ once they are up
+var SITE = "Lucky & Sourdough";              // until the host has said its name (hostInfo). Another host's own copy of
+                                             // this page has its address and name here instead (serve_site.py)
 var API = location.origin === HOST ? "" : HOST;
 var TASKS = HOST + "/tasks";                 // the task server (agent mode)
 var PREFERRED = ["local-ai-mistral-5-nano-95b-a7b-openuncensored", "local-ai-qwen4-35b-a3b-openuncensored-8bit",
@@ -579,6 +587,15 @@ async function idbMove(from, to) {
       }), {});
       await idbDrop(db, rows.map(function (r) { return r.k; }));
     });
+  } catch (e) {}
+}
+async function wipeLocal(tag) {
+  // this key was deleted for good: what this browser kept for it goes, for nobody could open it again
+  await chatsFlush();
+  try { await idbDo(async function (db) { var rows = await idbAll(db, "convs", tag); await idbDrop(db, rows.map(function (r) { return r.k; })); }); } catch (e) {}
+  try { await frDo("readwrite", function (st) { ["state", "msgs", "files"].forEach(function (n) { st(n).delete(tagRange(tag)); }); }); } catch (e) {}
+  try {
+    for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf(tag) >= 0) localStorage.removeItem(k); }
   } catch (e) {}
 }
 window.addEventListener("storage", function (e) {
@@ -4173,7 +4190,7 @@ async function frList(run) {
     var l = frMsgs(r.id), out = l.filter(function (m) { return m.at <= r.at; });
     if (out.length) { gone = gone.concat(out); FR.msgs[r.id] = l.filter(function (m) { return m.at > r.at; }); }
   });
-  FR.removed = v.removed || [];
+  FR.removed = v.removed || []; FR.blocked = v.blocked; FR.reasons = v.reasons || [];
   if (gone.length) frForget(gone);
   frSaveState(); frHomeKey(); frAsked(v.adding || []);
   if (isFR(S.cur)) {
@@ -4552,6 +4569,31 @@ async function frRemove(id) {
   } catch (e) { toast(L("Not removed: ", "没有移除：") + frErr(e)); }
 }
 
+async function frBlock(id, sure) {
+  // ends it like Remove, and no link connects the two again until it is lifted; the other isn't told
+  var f = frFind(id);
+  if (!f || !sure && !confirm(L("Block " + f.name + "? You won't be connected any more, and no friend link connects you again until you unblock them. Your messages are deleted on all your devices. " + f.name + " isn't told.",
+      "拉黑 " + f.name + "？你们会断开连接，在你解除之前，任何朋友链接都不能让你们重新连接。你这边的消息会从所有设备上删除。" + f.name + " 不会收到通知。"))) return;
+  try {
+    await frFetch("POST", "/" + id + "/block");
+    var l = frMsgs(id);
+    FR.msgs[id] = []; frForget(l);
+    FR.friends = FR.friends.filter(function (x) { return x !== f; });
+    FR.blocked = (FR.blocked || []).concat([{id: id, name: f.name, at: Date.now()}]);
+    if (isFR(S.cur) && S.cur.friend === id) S.cur = null;
+    frSaveState(); renderAll(); frBadge();
+    toast(L("Blocked", "已拉黑"));
+  } catch (e) { toast(L("Not blocked: ", "没有拉黑：") + frErr(e)); }
+}
+function frReportOpen(id, m) {
+  // what the host's owner will see: nothing but what is ticked here, as this browser opened it
+  var l = frMsgs(id).filter(function (x) { return !x.status && !x.bad && (frAll(x) || (x.files || []).length); }).slice(-12), f = frFind(id);
+  if (!f) return;
+  if (m && l.indexOf(m) < 0) l.unshift(m);
+  frSheet({do: "report", id: id, name: f.name, msgs: l, on: m ? [m.id] : [], reason: "", note: "", block: true});
+}
+$("#fr-more").addEventListener("click", function () { if (isFR(S.cur)) frSheet({do: "friend", id: S.cur.friend, name: S.cur.title}); });
+
 // --- a friend's message into one of my chats: the person picks where, adds their own words, and sends it
 function frQuote(m, name) {
   // what the model reads: marked as someone else's words, every line of them quoted. Mistral with made-up meals, "log this
@@ -4630,7 +4672,24 @@ function frSheetDraw() {
       chats.slice(0, 60).map(function (c) { return frRowBtn("conv:" + c.id, convLabel(c), ago(convTime(c))); }).join("") + "</div>";
     h += '<div class="group">' + (frAll(v.m) ? frRowBtn("copy", L("Copy Text", "复制文字"), "") : "") +
       ((v.m.files || []).length ? frRowBtn("save", L("Save Pictures and Files", "保存图片和文件"), "") : "") +
+      (v.m.from !== "me" && FR.blocked ? frRowBtn("report", L("Report…", "举报…"), L("To the person who runs this host", "发给这台主机的主人"), ' data-danger="1"') : "") +
       frRowBtn("del", L("Delete…", "删除…"), L(name + " keeps their copy", name + " 那边的仍会保留"), ' data-danger="1"') + "</div>";
+  } else if (v.do === "friend") {
+    t = v.name;
+    h = '<div class="group">' + (FR.blocked ? frRowBtn("report", L("Report…", "举报…"), L("To the person who runs this host", "发给这台主机的主人"), ' data-danger="1"') +
+      frRowBtn("block", L("Block…", "拉黑…"), L("No link connects you again until you unblock them", "在你解除之前，任何链接都不能让你们重新连接"), ' data-danger="1"') : "") +
+      frRowBtn("remove", L("Remove Friend…", "移除朋友…"), "", ' data-danger="1"') + "</div>";
+  } else if (v.do === "report") {
+    t = L("Report " + v.name, "举报 " + v.name);
+    h = '<p class="muted small">' + esc(L("Goes to the person who runs this host. They can turn off " + v.name + "'s key. " + v.name + " isn't told.", "会发给这台主机的主人，对方可以停用 " + v.name + " 的密钥。" + v.name + " 不会收到通知。")) + "</p>" +
+      "<label>" + esc(L("What's Wrong", "什么问题")) + '</label><div class="group">' + FR.reasons.map(function (r) {
+        return '<label class="check fr-pick"><input type="radio" name="fr-reason" value="' + esc(r) + '"' + (v.reason === r ? " checked" : "") + "><span>" + esc(reasonLabel(r)) + "</span></label>"; }).join("") + "</div>" +
+      (v.msgs.length ? "<label>" + esc(L("Messages to Show Them", "展示哪些消息")) + '</label><p class="muted small">' + esc(L("They see only the ones you tick. Pictures aren't sent along.", "对方只能看到你勾选的消息，图片不会发送。")) + '</p><div class="group fr-scroll">' + v.msgs.map(function (m) {
+        return '<label class="check fr-pick"><input type="checkbox" name="fr-show" value="' + esc(m.id) + '"' + (v.on.indexOf(m.id) >= 0 ? " checked" : "") + '><span class="fr-two"><span class="muted small">' + esc((m.from === "me" ? L("You", "你") : v.name) + " · " + ago(m.at)) + "</span><span>" +
+          esc((frAll(m) || L("Pictures", "图片")).slice(0, 160)) + "</span></span></label>"; }).join("") + "</div>" : "") +
+      '<label for="fr-rnote">' + esc(L("Anything to Add (Optional)", "补充说明（可选）")) + '</label><div class="group"><textarea id="fr-rnote" rows="2" maxlength="2000">' + esc(v.note) + "</textarea></div>" +
+      '<div class="group"><label class="check fr-pick"><input type="checkbox" id="fr-rblock"' + (v.block ? " checked" : "") + "><span>" + esc(L("Block " + v.name + " too", "同时拉黑 " + v.name)) + "</span></label></div>" +
+      '<p class="chat-error" role="alert"' + (v.err ? "" : " hidden") + ">" + esc(v.err || "") + '</p><p><button type="button" class="btn primary" data-frs="reportsend"' + (v.busy ? " disabled" : "") + ">" + esc(L("Send Report", "发送举报")) + "</button></p>";
   } else if (v.do === "share") {
     t = L("Share with a Friend", "分享给朋友");
     if (!FR.friends.some(function (f) { return !f.gone; })) {
@@ -4657,9 +4716,12 @@ function frSheetDraw() {
       (navigator.share ? '<button type="button" class="btn small" data-frs="linkshare">' + esc(L("Send…", "发送…")) + "</button>" : "") + "</div>" +
       '<p class="muted small">' + esc(L("It works once, for 7 days. Whoever opens it first is connected with you, so send it to one person only.",
                                         "链接只能用一次，7 天内有效。最先打开的人会和你连接，所以只发给一个人。")) + "</p>"
-      : '<p><button type="button" class="btn primary" data-frs="linkmake"' + (v.busy ? " disabled" : "") + ">" + esc(L("Make a Friend Link", "生成朋友链接")) + "</button></p>";
+      : '<p><button type="button" class="btn primary" data-frs="linkmake"' + (v.busy ? " disabled" : "") + ">" + esc(L("Make a Friend Link", "生成朋友链接")) + "</button></p>" + frRules();
     if ((v.links || []).length) h += "<label>" + esc(L("Links Not Used Yet", "还没用过的链接")) + '</label><div class="group">' + v.links.map(function (l) {
       return '<div class="row-value"><span>' + esc(L("Made ", "生成于 ") + ago(l.made)) + '</span><button type="button" class="linkish" data-frs="linkdel:' + esc(l.id) + '">' + esc(L("Cancel", "取消")) + "</button></div>";
+    }).join("") + "</div>";
+    if ((FR.blocked || []).length) h += "<label>" + esc(L("Blocked", "已拉黑")) + '</label><div class="group">' + FR.blocked.map(function (b) {
+      return '<div class="row-value"><span>' + esc(b.name) + '</span><button type="button" class="linkish" data-frs="unblock:' + esc(b.id) + '">' + esc(L("Unblock", "解除")) + "</button></div>";
     }).join("") + "</div>";
     h += '<label for="fr-paste">' + esc(L("Got a Link?", "收到了链接？")) + '</label><div class="home-row"><input id="fr-paste" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#friend=mtf_…">' +
       '<button type="button" class="btn small" data-frs="paste">' + esc(L("Open", "打开")) + "</button></div>";
@@ -4676,11 +4738,15 @@ function frSheetDraw() {
               "你们可以互发消息，分享对话里的内容。只有你们两个能打开这些消息，主机和智能体都不能。双方都看不到对方的对话。" + v.name + " 会看到你的名字：" + (FR.me ? FR.me.name : "") + "。")) + "</p>" + (frLocked() ? "<p>" +
         esc(L("You already have messages with friends on another device. Show them here first, then this link opens again.", "你的另一台设备上已有朋友消息。先让它们显示在这里，然后这个链接会再次打开。")) +
         '</p><p><button type="button" class="btn primary" data-frs="joinfirst">' + esc(L("Show Them Here", "显示在这里")) + "</button></p>" :
-        '<p class="fr-btns"><button type="button" class="btn primary" data-frs="accept"' + (v.busy ? " disabled" : "") + ">" + esc(L("Connect", "连接")) + '</button><button type="button" class="btn" data-frs="notnow">' + esc(L("Not Now", "以后再说")) + "</button></p>") + frAppLink(v.code);
+        '<p class="fr-btns"><button type="button" class="btn primary" data-frs="accept"' + (v.busy ? " disabled" : "") + ">" + esc(L("Connect", "连接")) + '</button><button type="button" class="btn" data-frs="notnow">' + esc(L("Not Now", "以后再说")) + "</button></p>" + frRules()) + frAppLink(v.code);
   }
   $("#fr-sheet-title").textContent = t;
-  $("#fr-sheet .sheet-done").textContent = v.do === "share" || v.do === "use" || (v.do === "join" && v.state !== "over") ? L("Cancel", "取消") : L("Done", "完成");
+  $("#fr-sheet .sheet-done").textContent = v.do === "share" || v.do === "report" || v.do === "use" || (v.do === "join" && v.state !== "over") ? L("Cancel", "取消") : L("Done", "完成");
   $("#fr-sheet-body").innerHTML = h;
+}
+function frRules() {
+  return '<p class="muted small">' + esc(L("No harassment, hate, threats, or sexual or illegal content. ", "不允许骚扰、仇恨、威胁，以及色情或违法内容。")) +
+    (APP_PAGES ? '<a href="' + APP_PAGES + 'terms.html" target="_blank" rel="noopener">' + esc(L("Rules", "规则")) + "</a>" : "") + "</p>";
 }
 function frAll(m) { return [m.text].concat((m.shared || []).map(function (p) { return p.content; })).filter(Boolean).join("\n\n"); }
 function frShareFrom(id) {
@@ -4726,9 +4792,10 @@ async function frShareSend(v) {
   if (files.length > FR.limits.files || frBytes(files) > FR.limits.bytes) throw bErr("The pictures and files are too big for one message: untick something.", "图片和文件加起来太大：请取消勾选一些。");
   return frPost(v.to, {text: v.note.trim(), shared: shared, files: files});
 }
+function appleDevice() { return /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
 function frAppLink(code) {
   // on an iPhone or iPad: the app opens it itself (localai://), for people who use the app and not this page
-  return /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  return appleDevice()
     ? '<a class="linkish" href="localai://friend/' + esc(code) + '">' + esc(L("Open in the L&S App", "在 L&S App 中打开")) + "</a>" : "";
 }
 async function frKeep(k, code) { return frB64(await frSeal(await frHk(frUnhex(k.hex), "keep"), code)); }
@@ -4748,6 +4815,10 @@ function frKeepInputs() {
   if (n) FRS.note = n.value;
   if (to) FRS.to = to.value;
   document.querySelectorAll("#fr-sheet [data-part]").forEach(function (b) { FRS.parts[+b.dataset.part].on = b.checked; });
+  if (FRS.do === "report") {
+    var why = document.querySelector("#fr-sheet input[name=fr-reason]:checked");
+    FRS.reason = why ? why.value : ""; FRS.on = ticked($("#fr-sheet"), "fr-show"); FRS.note = $("#fr-rnote").value; FRS.block = $("#fr-rblock").checked;
+  }
 }
 async function frLinkOpen() {
   // a friend link: from the address bar, kept while signing in, or pasted
@@ -4782,9 +4853,12 @@ $("#fr-sheet").addEventListener("click", async function (ev) {
   if (act === "del") { frSheetClose(); return frDelete(v.m); }
   if (act === "save") { frSheetClose(); for (var n = 0; n < v.m.files.length; n++) await frSaveFile(v.m, n); return; }
   if (act === "add") return frAdd();
+  if (act === "report") return frReportOpen(v.do === "use" ? v.m.peer : v.id, v.m);
+  if (act === "block") { frSheetClose(); return frBlock(v.id); }
+  if (act === "remove") { frSheetClose(); return frRemove(v.id); }
   if (act === "notnow") return frSheetClose();
   if (act === "linkcopy") return copyText(v.link);
-  if (act === "linkshare") return navigator.share({text: L("Let's connect on Lucky & Sourdough: ", "在 Lucky & Sourdough 上加个朋友："), url: v.link}).catch(function () {});
+  if (act === "linkshare") return navigator.share({text: L("Let's connect on " + hostName() + ": ", "在 " + hostName() + " 上加个朋友："), url: v.link}).catch(function () {});
   if (act === "joinfirst") return frJoinOpen(v.code);
   if (v.do === "join") return frJoinAct(v, act);
   if (v.do === "device") return frDeviceAct(v, act);
@@ -4811,6 +4885,16 @@ $("#fr-sheet").addEventListener("click", async function (ev) {
         mac: await frHmac(await frHk(code, "bond"), frJ("maker", me.id, me.name, k.pub))});
       v.link = frLinkUrl(code);
     }
+    if (act === "reportsend") {
+      if (!v.reason) throw bErr("Choose what's wrong first.", "请先选择什么问题。");
+      await frFetch("POST", "/" + v.id + "/report", {reason: v.reason, note: v.note, messages: v.msgs.filter(function (m) { return v.on.indexOf(m.id) >= 0; }).map(function (m) {
+        return {at: m.at, from: m.from, text: frAll(m), files: (m.files || []).length}; })});
+      frSheetClose();
+      toast(L("Report sent", "举报已发送"));
+      if (v.block) await frBlock(v.id, true);
+      return;
+    }
+    if (act.indexOf("unblock:") === 0) { await frFetch("DELETE", "/" + act.slice(8) + "/block"); FR.blocked = FR.blocked.filter(function (b) { return b.id !== act.slice(8); }); }
     if (act.indexOf("linkdel:") === 0) { await frFetch("DELETE", "/links/" + act.slice(8)); v.links = v.links.filter(function (l) { return l.id !== act.slice(8); }); }
     if (act === "accept") {
       await frEnsure();
@@ -5445,8 +5529,8 @@ function showSignin(en, zh) {
   var kept = FR.link || (loadJSON(localStorage, FR_KEEP_LINK, null) || {}).code;
   $("#friend-note").hidden = !kept;
   $("#friend-app").innerHTML = kept ? frAppLink(kept) : "";
-  reqRender();
-  setTimeout(function () { $("#key").focus(); }, 50);
+  reqRender(); invRender(); hostInfo().then(hostShown);
+  setTimeout(function () { if (!INV.code) $("#key").focus(); }, 50);
 }
 function paintSigninErr() {
   var e = $("#signin-error");
@@ -5532,7 +5616,7 @@ function signOut(en, zh) {
   } catch (e) {}
   clearTimeout(HOSTC.timer); HOSTC.down = false; HOSTC.todo = false;
   S.key = ""; S.hash = ""; S.homeToken = ""; S.convs = []; S.cur = null; S.me = null;
-  KR.list = []; KR.known = null; krBadge(0);
+  KR.list = []; KR.known = null; krBadge(0); KEYS.v = null; KEYS.open = {}; KEYS.link = null;
   S.mem = {profile: "", notes: [], ok: false, error: "", hist: {}, history: {}};
   S.home = {url: "", ok: false, error: "", pushed: {}, timer: 0, syncing: false, lastSync: 0};
   showSignin(en || "", zh || "");
@@ -5558,8 +5642,8 @@ function signinFailure(e) {
     "Could not reach the host. It may be restarting, or you are offline.",
     "无法连接主机。可能正在重启，或者你离线了。"];
   var detail = (e && (e.message || e.name)) || String(e);
-  return ["Sign-in failed (" + detail + "). Try again, or tell Lucky or Sourdough what it says.",
-          "登录失败（" + detail + "）。请再试一次，或者把这条信息告诉 Lucky 或 Sourdough。"];
+  return ["Sign-in failed (" + detail + "). Try again, or tell the host's owner what it says.",
+          "登录失败（" + detail + "）。请再试一次，或者把这条信息告诉主机的主人。"];
 }
 
 $("#signin-form").addEventListener("submit", async function (ev) {
@@ -6331,6 +6415,7 @@ function renderComposer() {
   document.body.classList.toggle("in-everything", ev);
   document.body.classList.toggle("in-opencode", oc);
   document.body.classList.toggle("in-friend", isFR(S.cur));
+  $("#fr-more").hidden = !isFR(S.cur);
   if (S.attach) renderPreviews();                 // a friend's message goes along in its own chat only
   $("#oc-title").hidden = !oc;
   $("#oc-perm").hidden = !(oc && S.cur.permissions && S.cur.permissions.length);
@@ -7391,7 +7476,7 @@ function showNewKey(nk, note) {
   $("#key-new-note").textContent = note;
   $("#key-new").hidden = false;
 }
-var CLASS_NAMES = ["unrestricted", "testing", "restricted"];
+var CLASS_NAMES = ["unrestricted", "testing", "restricted", "demo"];
 function makeKey() {
   // like the host's own keys: mtr_ and 32 URL-safe characters (24 random bytes)
   var b = new Uint8Array(24);
@@ -7409,7 +7494,7 @@ function copyText(t) {
           function () { toast(L("Select it and copy it yourself.", "请手动选中并复制。")); });
 }
 function classLabel(c) {
-  return {unrestricted: L("standard models", "标准模型"), testing: L("models in testing", "测试中的模型"),
+  return {unrestricted: L("standard models", "标准模型"), testing: L("models in testing", "测试中的模型"), demo: L("the demo model", "演示模型"),
           restricted: L("uncensored models, images, video, 3D", "无审查模型、图像、视频、3D")}[c] || c;
 }
 // this device's own data for a key lives under its tag: move it when the key changes
@@ -7480,7 +7565,104 @@ async function keyWhoami() {
   if (S.me && S.me.approver) krLoad();
 }
 
-// -- asking for a key (the sign-in card)
+// -- what this host says about itself, before anyone signs in (GET /router/info)
+var HOSTINFO = null;
+function hostName() { return (HOSTINFO && HOSTINFO.name) || SITE; }
+async function hostInfo() {
+  if (HOSTINFO) return HOSTINFO;
+  try {
+    var r = await fetch(API + "/router/info", {cache: "no-store"});
+    if (r.ok) HOSTINFO = await r.json();
+  } catch (e) {}
+  return HOSTINFO || {};
+}
+function hostShown() {
+  // people ask for a key themselves only where the host's owner lets them; a host from before 2027 doesn't say
+  var open = !!HOSTINFO && (HOSTINFO.keys === "open" || HOSTINFO.keys === undefined);
+  $("#req-open").hidden = !open;
+  $("#req-ask-owner").hidden = open;
+}
+
+// -- an invite: a link from the host's owner, good once. The key is made here, and the host gets its hash.
+var INV_NAME = "mtplx.invite", INV = {code: "", who: null, err: "", busy: false};
+(function () {
+  var m = /^#invite=(mti_[A-Za-z0-9_-]{32})$/.exec(location.hash), kept = loadJSON(localStorage, INV_NAME, null);
+  if (m) {
+    INV.code = m[1];
+    // a key made for this invite before is kept: its answer may have been lost on the way
+    if (!(kept && kept.code === INV.code)) { try { localStorage.setItem(INV_NAME, JSON.stringify({code: INV.code, at: Date.now()})); } catch (e) {} }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  } else if (kept && kept.code && Date.now() - (kept.at || 0) < 7 * 86400e3) INV.code = kept.code;
+})();
+function invForget() { INV.code = ""; INV.who = null; INV.err = ""; try { localStorage.removeItem(INV_NAME); } catch (e) {} }
+async function invPost(path, body) {
+  var r = await fetch(API + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  var d = await r.json().catch(function () { return {}; });
+  if (!r.ok) {
+    if (r.status === 404 && /unknown path/i.test((d.error || {}).message || "")) throw new Error(L("this host doesn't take invites yet", "这台主机还不支持邀请"));
+    var e = new Error((d.error && d.error.message) || "HTTP " + r.status);
+    e.over = r.status === 404;
+    throw e;
+  }
+  return d;
+}
+function invDraw() {
+  var on = !!INV.code && !S.key && !reqGet(), box = $("#inv-box");
+  box.hidden = !on;
+  if (!on) return;
+  $("#signin-form").hidden = true; $("#req-intro").hidden = true;
+  $("#inv-title").textContent = L("You're Invited", "你收到了邀请");
+  $("#inv-text").textContent = INV.who ? L("This link gives you a key to " + hostName() + ", named " + INV.who.name + ". The key is made in this browser; nobody else sees it, not even whoever invited you.",
+    "这个链接会给你一个 " + hostName() + " 的密钥，名称是 " + INV.who.name + "。密钥由这个浏览器生成，其他人都看不到，邀请你的人也看不到。")
+    : INV.err ? "" : L("Checking the invite…", "正在检查邀请…");
+  $("#inv-error").hidden = !INV.err; $("#inv-error").textContent = INV.err;
+  $("#inv-go").disabled = !INV.who || INV.busy;
+  $("#inv-go").hidden = !INV.who;
+  $("#inv-app").innerHTML = INV.who ? invAppLink() : "";
+}
+function invAppLink() {
+  var at = API ? location.origin : HOST;         // the app finds the host by its website's name too
+  return appleDevice() ? '<a class="linkish" href="localai://invite/' + esc(INV.code) + "?url=" + encodeURIComponent(at) + '">' + esc(L("Open in the L&S App", "在 L&S App 中打开")) + "</a>" : "";
+}
+async function invRender() {
+  invDraw();
+  if (!INV.code || S.key) return;
+  var kept = loadJSON(localStorage, INV_NAME, null);
+  if (kept && kept.key) return invGo();          // it was used here, and the answer was lost
+  try { await hostInfo(); INV.who = await invPost("/v1/keys/look", {invite: INV.code}); INV.err = ""; }
+  catch (e) {
+    INV.who = null;
+    INV.err = isNetworkFailure(e) ? L("The host couldn't be reached. Reload to try again.", "无法连接主机。请刷新重试。") : cap(e.message) + ".";
+    if (e.over) { try { localStorage.removeItem(INV_NAME); } catch (e2) {} }
+  }
+  invDraw();
+}
+async function invGo() {
+  if (INV.busy) return;
+  INV.busy = true; INV.err = ""; invDraw();
+  try {
+    var kept = loadJSON(localStorage, INV_NAME, null) || {code: INV.code, at: Date.now()};
+    if (!kept.key) { kept.key = makeKey(); localStorage.setItem(INV_NAME, JSON.stringify(kept)); }     // saved before the host hears of it
+    var d = await invPost("/v1/keys/join", {invite: INV.code, hash: await sha256hex(kept.key)});
+    localStorage.setItem(KEY_NAME, kept.key);
+    await start(kept.key);
+    invForget();
+    invDraw(); reqShow(null);
+    openKeyRequests();
+    showNewKey(kept.key, L("Welcome, " + d.name + "! This browser keeps the key. You need your own copy to sign in on other devices.",
+                           "欢迎，" + d.name + "！这个浏览器会保存密钥。在其他设备上登录时，你需要自己另存的那一份。"));
+  } catch (e) {
+    S.key = "";
+    INV.err = isNetworkFailure(e) ? L("The host couldn't be reached. Try again.", "无法连接主机。请重试。") : cap(e.message || String(e)) + ".";
+    if (e.over) invForget0();
+  }
+  INV.busy = false; invDraw();
+}
+function invForget0() { INV.who = null; try { localStorage.removeItem(INV_NAME); } catch (e) {} }
+$("#inv-go").addEventListener("click", invGo);
+$("#inv-have").addEventListener("click", function () { invForget(); invDraw(); reqShow(null); $("#key").focus(); });
+
+// -- asking for a key (the sign-in card), on a host whose owner lets people ask
 var REQ = {timer: 0};
 function reqGet() { return loadJSON(localStorage, REQ_NAME, null); }
 function reqSave(r) { try { localStorage.setItem(REQ_NAME, JSON.stringify(r)); } catch (e) {} }
@@ -7518,8 +7700,8 @@ function reqState(st) {
   $("#req-state").textContent = st === "pending"
     ? L("Checking every 10 seconds. You can close this page: come back later and it picks up here.",
         "每 10 秒检查一次。你可以关掉这个页面，之后回来会从这里继续。")
-    : st === "declined" ? L("Your request was declined. Talk to Lucky or Sourdough, then start over.",
-                            "你的申请被拒绝了。先和 Lucky 或 Sourdough 聊聊，再重新开始。")
+    : st === "declined" ? L("Your request was declined. Talk to the host's owner, then start over.",
+                            "你的申请被拒绝了。先和主机的主人聊聊，再重新开始。")
     : L("This request was cancelled or dropped (a request waits up to 7 days). Start over to ask again.",
         "这个申请已被取消或移除（申请最多等待 7 天）。重新开始即可再次申请。");
 }
@@ -7618,11 +7800,148 @@ function renderKey() {
   var me = S.me;
   $("#key-who").textContent = !me ? L("Signed in", "已登录。")
     : L("Signed in as ", "当前身份：") + me.name + (me.classes ? L(". Access: ", "。权限：") + me.classes.map(classLabel).join(L(", ", "、")) : "") +
-      (me.approver ? L(". You approve key requests.", "。你可以批准密钥申请。") : L(".", "。"));
-  $("#key-replace").disabled = !me || me.name === "admin" || me.name === "no-auth";
-  $("#keyreq-box").hidden = !(me && me.approver);
+      (me.approver ? L(". You run this host.", "。你是这台主机的主人。") : L(".", "。"));
+  $("#key-replace").disabled = $("#key-delete").disabled = !me || me.name === "admin" || me.name === "no-auth";
+  $("#key-delete-note").textContent = L("Your key stops working everywhere, for good. The host deletes your connected servers, skills and messages with friends at once, and results it still holds within 48 hours. ",
+      "你的密钥会在所有地方永久失效。主机会立刻删除你连接的服务器、技能和朋友消息，并在 48 小时内删除它还保留的结果。") +
+    (S.home.url ? homeLeave() ? L("Everything of yours on the home base goes too.", "你在家庭基地上的所有内容也会删除。")
+      : L("Your home base keeps its copies until you uninstall it.", "你的家庭基地会保留它的副本，直到你卸载它。") : L("The chats in this browser go too.", "这个浏览器里的聊天也会删除。"));
+  $("#keyreq-box").hidden = !(me && me.approver) || !KR.list.length && !KR.open;
+  $("#keys-box").hidden = !(me && me.approver && KEYS.v);
   if (!(me && me.approver)) krBadge(0);
 }
+function homeLeave() { return homeOn() && (S.home.features || []).indexOf("leave") >= 0; }     // a guest on someone's home base
+$("#key-delete").addEventListener("click", async function () {
+  if (S.busy) return toast(L("Wait until the reply has finished.", "请等回复结束后再操作。"));
+  if (!confirm(L("Delete your key? It stops working on every device, and nobody can bring it back. To use this host again you would need a new invite.",
+                 "删除你的密钥吗？它会在所有设备上失效，谁都无法恢复。要再使用这台主机，你需要新的邀请。"))) return;
+  this.disabled = true;
+  try {
+    var leave = homeLeave(), tag = S.tag;
+    var r = await fetch(API + "/v1/key", {method: "DELETE", headers: authHeaders()});
+    if (!r.ok) throw new Error((await errText(r)) || "HTTP " + r.status);
+    if (leave) await hbFetch("DELETE", "/api/people/me").catch(function () {});
+    frStop();
+    await wipeLocal(tag);
+    S.convs = [];
+    signOut("Your key was deleted.", "你的密钥已删除。");
+  } catch (e) { toast(L("Your key wasn't deleted: ", "密钥没有删除：") + e.message); }
+  this.disabled = false;
+});
+
+// -- the host's owner: who has a key, invites, reports about messages
+var KEYS = {v: null, open: {}, link: null, name: "", classes: null, err: ""};
+async function keysLoad() {
+  if (!S.me || !S.me.approver) return;
+  try {
+    var r = await fetch(API + "/v1/keys", {headers: authHeaders(), cache: "no-store"});
+    if (!r.ok) return;                       // a host from before 2027: key requests only
+    KEYS.v = await r.json();
+  } catch (e) { return; }
+  KR.open = !!KEYS.v.requests;
+  renderKeys(); renderKey();
+}
+async function keysDo(method, path, body, done) {
+  try {
+    var r = await fetch(API + "/v1/keys/" + path, {method: method, headers: authHeaders({"Content-Type": "application/json"}), body: body ? JSON.stringify(body) : undefined});
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error((d.error && d.error.message) || "HTTP " + r.status);
+    if (done) toast(done);
+    await keysLoad();
+    return d;
+  } catch (e) { toast(L("Couldn't do it: ", "操作失败：") + e.message); await keysLoad(); return null; }
+}
+function classBoxes(on, name) {
+  return '<div class="kr-classes">' + (KEYS.v.classes || CLASS_NAMES).map(function (c) {
+    return '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(c) + '"' + (on.indexOf(c) >= 0 ? " checked" : "") + "><span>" + esc(cap(classLabel(c))) + "</span></label>";
+  }).join("") + "</div>";
+}
+function keyDay(d) {
+  // "2026-12-31" as people say it
+  var t = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""), x = t && new Date(+t[1], t[2] - 1, +t[3]);
+  return x ? x.toLocaleDateString(LocalAiI18n.lang() === "zh" ? "zh-CN" : undefined, {month: "short", day: "numeric", year: x.getFullYear() === new Date().getFullYear() ? undefined : "numeric"}) : "";
+}
+function renderKeys() {
+  var v = KEYS.v, box = $("#keys-list"), inv = $("#keys-invite");
+  if (!v) return;
+  if (!inv.contains(document.activeElement) || KEYS.link) {
+    inv.innerHTML = KEYS.link ? "<p class=\"small\">" + esc(L("Send " + KEYS.link.name + " this link. It works once, for 7 days: whoever opens it first gets the key.", "把这个链接发给 " + KEYS.link.name + "。它只能用一次，7 天内有效：最先打开的人会得到密钥。")) +
+      '</p><div class="key-show"><code>' + esc(KEYS.link.url) + '</code><button type="button" class="btn small primary" data-keys="copy">' + esc(L("Copy", "复制")) + "</button>" +
+      (navigator.share ? '<button type="button" class="btn small" data-keys="share">' + esc(L("Send…", "发送…")) + "</button>" : "") + '</div><div class="btns"><button type="button" class="btn small" data-keys="another">' + esc(L("Done", "完成")) + "</button></div>"
+    : '<div class="home-row"><input type="text" id="keys-name" maxlength="40" autocomplete="off" placeholder="' + esc(L("Name, like Sam Lee", "名字，例如小明")) + '" aria-label="' + esc(L("Who the key is for", "密钥给谁用")) + '" value="' + esc(KEYS.name) + '">' +
+      '<button type="button" class="btn small primary" data-keys="invite">' + esc(L("Invite", "邀请")) + "</button></div>" +
+      '<details class="conn-adv"' + (KEYS.more ? " open" : "") + "><summary>" + esc(L("What they can use", "可以使用什么")) + "</summary>" + classBoxes(KEYS.classes || v.default || [], "inv-class") + "</details>" +
+      (KEYS.err ? '<p class="chat-error">' + esc(KEYS.err) + "</p>" : "");
+  }
+  if (box.contains(document.activeElement) && document.activeElement.type === "text") return;
+  box.innerHTML = (v.invites || []).map(function (i) {
+    return '<div class="keyreq key-row"><div class="kr-head"><span class="kr-name">' + esc(i.name) + '</span><button type="button" class="linkish small" data-keys="uninvite" data-id="' + esc(i.id) + '">' + esc(L("Cancel Invite", "取消邀请")) + "</button></div>" +
+      '<div class="muted small">' + esc(L("Invited, not used yet. Until ", "已邀请，还没有使用。有效期至 ") + keyDay(new Date(i.expires * 1000).toLocaleDateString("sv"))) + "</div></div>";
+  }).join("") + (v.keys || []).map(function (k) {
+    var open = KEYS.open[k.name], sub = [k.you ? L("You", "你") : k.owner ? L("Runs this host too", "也是这台主机的主人") : "", k.disabled ? L("Turned off", "已停用") : "",
+      k.used ? L("last used ", "最近使用 ") + keyDay(k.used) : k.you ? "" : L("not used yet", "还没有使用过")].filter(Boolean);
+    return '<div class="keyreq key-row' + (k.disabled ? " off" : "") + '" data-key="' + esc(k.name) + '"><div class="kr-head"><span class="kr-name">' + esc(k.name) + "</span>" +
+      (k.you || k.owner ? "" : '<button type="button" class="linkish small" data-keys="edit" aria-expanded="' + (open ? "true" : "false") + '">' + esc(open ? L("Done", "完成") : L("Change", "更改")) + "</button>") + "</div>" +
+      '<div class="muted small">' + esc(cap(sub.join(L(" · ", " · ")))) + "</div>" +
+      (open && !k.you && !k.owner ? classBoxes(k.classes || [], "key-class") + '<div class="btns"><button type="button" class="btn small" data-keys="toggle">' + esc(k.disabled ? L("Turn On", "启用") : L("Turn Off", "停用")) +
+        '</button><button type="button" class="btn small danger" data-keys="remove">' + esc(L("Remove…", "移除…")) + "</button></div>" : "") + "</div>";
+  }).join("");
+  $("#reports-list").innerHTML = !(v.reports || []).length ? "" : "<h3>" + esc(L("Reports", "举报")) + '</h3><p class="muted small">' +
+    esc(L("Someone asked you to look at a friend's messages. You see only what they chose to show.", "有人请你查看某位朋友的消息。你只能看到对方选择展示的内容。")) + "</p>" + v.reports.map(function (r) {
+      return '<div class="keyreq" data-report="' + esc(r.id) + '" data-about="' + esc(r.about) + '"><div class="kr-head"><span class="kr-name">' + esc(L(r.by + " reported " + r.about, r.by + " 举报了 " + r.about)) + '</span><span class="muted small">' + esc(ago(r.at)) + "</span></div>" +
+        '<div class="small">' + esc(reasonLabel(r.reason)) + "</div>" + (r.note ? '<div class="kr-note small">' + esc(r.note) + "</div>" : "") +
+        (r.messages || []).map(function (m) { return '<blockquote class="small"><b>' + esc(m.from === "me" ? r.by : r.about) + "</b> " + esc(m.text) + (m.files ? esc(L(" (" + m.files + " file" + (m.files > 1 ? "s)" : ")"), "（" + m.files + " 个文件）")) : "") + "</blockquote>"; }).join("") +
+        '<div class="btns"><button type="button" class="btn small danger" data-keys="reportoff">' + esc(L("Turn Off " + r.about + "'s Key", "停用 " + r.about + " 的密钥")) + '</button><button type="button" class="btn small" data-keys="reportdone">' + esc(L("Delete Report", "删除举报")) + "</button></div></div>";
+    }).join("");
+}
+function reasonLabel(r) {
+  return {spam: L("Spam", "垃圾信息"), harassment: L("Harassment or bullying", "骚扰或欺凌"), sexual: L("Sexual content", "色情内容"), violence: L("Violence or threats", "暴力或威胁"),
+          illegal: L("Something illegal", "违法内容"), other: L("Something else", "其他")}[r] || r;
+}
+function ticked(el, name) { return Array.prototype.map.call(el.querySelectorAll("input[name=" + name + "]:checked"), function (c) { return c.value; }); }
+$("#keys-box").addEventListener("keydown", function (ev) {
+  if (ev.key === "Enter" && ev.target.id === "keys-name") { ev.preventDefault(); $("#keys-invite [data-keys=invite]").click(); }
+});
+$("#keys-box").addEventListener("change", function (ev) {
+  if (ev.target.name === "inv-class") { KEYS.classes = ticked($("#keys-invite"), "inv-class"); KEYS.more = true; return; }
+  if (ev.target.name !== "key-class") return;
+  var row = ev.target.closest("[data-key]"), on = ticked(row, "key-class");
+  if (!on.length) { ev.target.checked = true; return toast(L("Give the key access to at least one group of models.", "请至少给这个密钥一组模型的权限。")); }
+  keysDo("POST", "change", {name: row.dataset.key, classes: on});
+});
+$("#keys-box").addEventListener("click", async function (ev) {
+  var b = ev.target.closest("[data-keys]"), act = b && b.dataset.keys;
+  if (!b) return;
+  var row = b.closest("[data-key]"), name = row && row.dataset.key, rep = b.closest("[data-report]");
+  if (act === "invite") {
+    KEYS.name = $("#keys-name").value.trim(); KEYS.err = "";
+    if (!KEYS.name) return $("#keys-name").focus();
+    b.disabled = true;
+    try {
+      var r = await fetch(API + "/v1/keys/invites", {method: "POST", headers: authHeaders({"Content-Type": "application/json"}), body: JSON.stringify({name: KEYS.name, classes: KEYS.classes || undefined})});
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error((d.error && d.error.message) || "HTTP " + r.status);
+      KEYS.link = {name: d.name, url: location.origin + location.pathname + "#invite=" + d.code}; KEYS.name = ""; KEYS.classes = null; KEYS.more = false;
+    } catch (e) { KEYS.err = cap(e.message) + "."; }
+    if (document.activeElement) document.activeElement.blur();
+    return keysLoad().then(renderKeys);
+  }
+  if (act === "copy") return copyText(KEYS.link.url);
+  if (act === "share") return navigator.share({text: L("Your invite to " + hostName() + ": ", "你的 " + hostName() + " 邀请："), url: KEYS.link.url}).catch(function () {});
+  if (act === "another") { KEYS.link = null; return renderKeys(); }
+  if (act === "uninvite") return keysDo("DELETE", "invites/" + encodeURIComponent(b.dataset.id), null, L("Invite cancelled", "邀请已取消"));
+  if (act === "edit") { KEYS.open[name] = !KEYS.open[name]; return renderKeys(); }
+  if (act === "toggle") { var k = KEYS.v.keys.find(function (x) { return x.name === name; }); return keysDo("POST", "change", {name: name, disabled: !k.disabled}, k.disabled ? L("On again", "已启用") : L("Turned off", "已停用")); }
+  if (act === "remove") {
+    if (!confirm(L("Remove " + name + "? Their key stops working for good, and what the host has of theirs is deleted. To only pause it, turn it off.", "移除 " + name + " 吗？对方的密钥会永久失效，主机上属于对方的内容会被删除。如果只想暂停，请选择停用。"))) return;
+    return keysDo("POST", "remove", {name: name}, L("Removed", "已移除"));
+  }
+  if (act === "reportoff") {
+    if (!confirm(L("Turn off " + rep.dataset.about + "'s key? You can turn it on again below.", "停用 " + rep.dataset.about + " 的密钥吗？你可以在下面重新启用。"))) return;
+    return keysDo("POST", "change", {name: rep.dataset.about, disabled: true}, L("Turned off", "已停用"));
+  }
+  if (act === "reportdone") return keysDo("DELETE", "reports/" + encodeURIComponent(rep.dataset.report), null, L("Deleted", "已删除"));
+});
 $("#key-replace").addEventListener("click", async function () {
   if (S.busy) return toast(L("Wait until the reply has finished.", "请等回复结束后再操作。"));
   if (!confirm(L("Replace your key now? This browser gets a new key for you to save, and your old key stops working everywhere.",
@@ -7698,7 +8017,7 @@ $("#key-replace").addEventListener("click", async function () {
 $("#key-new-copy").addEventListener("click", function () { copyText($("#key-new-value").textContent); });
 
 // -- key requests (approvers only)
-var KR = {list: [], def: CLASS_NAMES.slice(), known: null};
+var KR = {list: [], def: ["unrestricted", "testing", "restricted"], known: null, open: false};
 function krBadge(n) {
   $("#key-tab-count").hidden = !n; $("#key-tab-count").textContent = n ? String(n) : "";
   $("#menu").classList.toggle("badge", !!n); $("#open-settings").classList.toggle("badge", !!n);
@@ -7716,8 +8035,9 @@ async function krLoad() {
     if (KR.known.indexOf(x.id) < 0) toast(L("Key request from ", "收到密钥申请：") + x.name);
   });
   KR.known = waiting.map(function (x) { return x.id; });
-  krBadge(waiting.length);
-  renderKeyRequests();
+  await keysLoad();
+  krBadge(waiting.length + ((KEYS.v || {}).reports || []).length);
+  renderKeyRequests(); renderKey();
 }
 function renderKeyRequests() {
   var box = $("#keyreq-list");
@@ -8507,8 +8827,8 @@ function renderPush() {
   } else if (PUSH.error) {
     msg = PUSH.error;
   } else if (Notification.permission === "denied") {
-    msg = L("Notifications are blocked for this site. Allow them in this browser's settings for luckysourdough.com, then reload.",
-            "这个网站的通知被屏蔽了。请在浏览器设置里允许 luckysourdough.com 发送通知，然后刷新页面。");
+    msg = L("Notifications are blocked for this site. Allow them in this browser's settings for " + location.host + ", then reload.",
+            "这个网站的通知被屏蔽了。请在浏览器设置里允许 " + location.host + " 发送通知，然后刷新页面。");
   } else if (PUSH.loading || !PUSH.reg || !PUSH.key) {
     msg = PUSH.loading ? L("Checking…", "正在检查…") : "";
   } else {
@@ -9223,6 +9543,10 @@ LocalAiI18n.onChange(function () {
                         "other devices, and paste it into the installer on your other computers.",
                         "你的密钥已更换，这个浏览器已经在用新密钥。请现在保存它：在其他设备上用它登录，并在其他电脑上运行安装脚本时粘贴它。"));
     } else if (location.hash === "#key-requests") openKeyRequests();
+    if (INV.code) {                         // an invite, in a browser that has a key already: it isn't used up
+      invForget();
+      toast(L("You already have a key here. The invite is still good for someone else, or for after you sign out.", "你在这里已经有密钥了。这个邀请仍然有效，可以给别人用，或在你退出登录后使用。"));
+    }
   }
   catch (e) {
     console.error("sign-in failed:", e);

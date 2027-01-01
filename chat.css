@@ -933,3 +933,12 @@ body.in-opencode #browser-chip, body.in-opencode #checks-chip { display: none !i
   .side, .side.open, .main, .side.open ~ .main, .conv-open, label.toggle input[type=checkbox], label.toggle input[type=checkbox]::before { transition: none !important; }
   .settings[open] { animation: none; }
 }
+
+/* the host's owner: who has a key (Settings > Key) */
+.key-row.off .kr-name { color: var(--muted); text-decoration: line-through; }
+.key-row .kr-head .linkish { min-height: 32px; }
+#keys-invite .home-row { margin: 0; }
+#keys-invite .kr-classes { margin-top: 0.4rem; }
+#reports-list blockquote { margin: 0.35rem 0; padding: 0 0 0 0.6rem; border-left: 3px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+#reports-list .keyreq { box-shadow: inset 3px 0 0 var(--bad); }
+body.in-friend #new-chat2 { display: none; }
