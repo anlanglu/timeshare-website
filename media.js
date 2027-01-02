@@ -47,7 +47,7 @@ var BUDGET = 100;
 var CHAT = [ // weights only; a long conversation reserves extra on top (retired models left out)
   { name: "Mistral 5 4-bit OU", def: true, gb: 66.5 },
   { name: "Qwen4 8-bit OU", gb: 68 },
-  { name: "Glimmer 16-bit OU", gb: 67.5 }
+  { name: "Glimmer 8-bit OU", gb: 41 }
 ];
 var TOOLS = {
   video: {

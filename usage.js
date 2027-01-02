@@ -88,7 +88,7 @@ var MODELS = {
   "local-ai-mistral5u": { name: "Mistral 5 4-bit OU", color: "var(--m-mistral5u)", port: 8019 },
   "local-ai-qwen4ou8":  { name: "Qwen4 8-bit OU", color: "var(--m-qwen4ou8)", port: 8012 },
   // Studio's blue, in stripes (app.css); `line` is the solid colour for strokes such as gauges
-  "local-ai-glimmerou": { name: "Glimmer 16-bit OU", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 }
+  "local-ai-glimmerou": { name: "Glimmer 8-bit OU", color: "var(--m-glimmerou)", line: "var(--m-studio)", port: 8018 }
 };
 // Models removed from the host are left out of stats.json altogether (owner, 2026-12-22), and so is
 // the image service retired on 2026-12-19; their log lines stay on the host.
